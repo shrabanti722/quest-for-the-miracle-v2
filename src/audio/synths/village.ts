@@ -3,9 +3,9 @@
  * Owned by the village world; AudioDirector builds the 'village' soundscape from
  * `villageBed`. A far bell or dog can be added here later; keep it quiet.
  */
-import type { BedFactory } from '../AudioDirector';
+import type { BedFactory, OneShot } from '../AudioDirector';
 import { wind, type Bed } from './beds';
-import { rand } from './noise';
+import { loopSource, rand } from './noise';
 
 /** Distant crickets: groups of short, high, band-limited sine chirps, sparse and soft. */
 export const crickets: BedFactory = (ctx, dest): Bed => {
@@ -69,4 +69,23 @@ export const villageBed: BedFactory = (ctx, dest, noise): Bed => {
       c.stop(fade);
     },
   };
+};
+
+/** The cloud bank parting overhead (village): a slow airy swell. */
+export const skySwell: OneShot = (ctx, dest, noise) => {
+  const s = loopSource(ctx, noise.pink, 1);
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.value = 0.7;
+  const t = ctx.currentTime + 0.02;
+  bp.frequency.setValueAtTime(380, t);
+  bp.frequency.exponentialRampToValueAtTime(900, t + 3.2);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(0.03, t + 1.6);
+  g.gain.linearRampToValueAtTime(0, t + 4.2);
+  s.connect(bp).connect(g).connect(dest);
+  s.start(t);
+  s.stop(t + 4.4);
+  window.setTimeout(() => g.disconnect(), 5000);
 };

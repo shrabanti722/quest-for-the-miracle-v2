@@ -1,0 +1,118 @@
+/**
+ * Forest of Whispers sounds (owned by the forest world; the village brook uses `brook` too).
+ *
+ *   brook()        a small babbling stream; setLevel(0..1) = how close the traveller is
+ *   glimmerRise    a soft rising shimmer (fireflies lifting from the flowers)
+ *   waterGlint     one tiny high glint (the warm light flickering in the stream)
+ *   chimeStir      a few very soft rods (the chime stirring before it rings)
+ *
+ * The chime motif itself is shared (AudioDirector.motif / WorldScene.motif).
+ */
+import type { BedFactory, OneShot } from '../AudioDirector';
+import type { Bed } from './beds';
+import { loopSource, rand } from './noise';
+import { bell } from './oneshots';
+
+/** Babbling brook: two band-passed noise layers whose bands wander, plus sparse droplets. */
+export function brook(maxLevel = 0.05): BedFactory {
+  return (ctx, dest, noise): Bed => {
+    const out = ctx.createGain();
+    out.gain.value = 0;
+    const prox = ctx.createGain();
+    prox.gain.value = 0;
+    prox.connect(out).connect(dest);
+    const mk = (buf: AudioBuffer, f: number, q: number, g: number) => {
+      const s = loopSource(ctx, buf, 1);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = f;
+      bp.Q.value = q;
+      const gg = ctx.createGain();
+      gg.gain.value = g;
+      s.connect(bp).connect(gg).connect(prox);
+      s.start();
+      return { s, bp, gg };
+    };
+    const a = mk(noise.pink, 700, 1.4, 0.9);
+    const b = mk(noise.white, 2400, 2.2, 0.25);
+    const c = mk(noise.brown, 260, 0.8, 0.7);
+    out.gain.linearRampToValueAtTime(1, ctx.currentTime + 3);
+    let next = 0;
+    let nextDrop = 0;
+    let level = 0;
+    const drop = (t: number) => {
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      const f = rand(900, 1700);
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.exponentialRampToValueAtTime(f * 1.9, t + 0.06);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.012 * (0.4 + level), t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      o.connect(g).connect(prox);
+      o.start(t);
+      o.stop(t + 0.12);
+    };
+    return {
+      out,
+      tick(now) {
+        if (now >= next) {
+          const dur = rand(0.25, 0.7);
+          next = now + dur;
+          a.bp.frequency.setTargetAtTime(rand(520, 980), now, dur / 2);
+          b.bp.frequency.setTargetAtTime(rand(1800, 3200), now, dur / 2);
+          a.gg.gain.setTargetAtTime(rand(0.6, 1.1), now, dur / 2);
+        }
+        if (now >= nextDrop && level > 0.05) {
+          nextDrop = now + rand(0.15, 0.9);
+          drop(now + 0.02);
+        }
+      },
+      setLevel(v) {
+        level = Math.max(0, Math.min(1, v));
+        prox.gain.setTargetAtTime(maxLevel * level, ctx.currentTime, 0.4);
+      },
+      stop(fade = 3) {
+        const t = ctx.currentTime;
+        out.gain.cancelScheduledValues(t);
+        out.gain.setValueAtTime(out.gain.value, t);
+        out.gain.linearRampToValueAtTime(0, t + fade);
+        window.setTimeout(() => {
+          for (const n of [a.s, b.s, c.s]) {
+            try {
+              n.stop();
+            } catch {
+              /* already stopped */
+            }
+          }
+          out.disconnect();
+        }, (fade + 0.2) * 1000);
+      },
+    };
+  };
+}
+
+/** Fireflies lifting from the flowers: a soft rising five-note shimmer. */
+export function glimmerRise(pan = 0): OneShot {
+  return (ctx, dest) => {
+    const notes = [1318.5, 1568, 1760, 2093, 2349.3];
+    notes.forEach((f, i) => bell(ctx, dest, f, 0.008 * (1 - i * 0.12), pan + rand(-0.2, 0.2), 2.2, 5200, i * 0.14 + rand(0, 0.04)));
+  };
+}
+
+/** The warm light flickering in the stream: one tiny glint and its echo. */
+export function waterGlint(pan = 0): OneShot {
+  return (ctx, dest) => {
+    bell(ctx, dest, 1975.5, 0.012, pan, 2.6, 4200, 0);
+    bell(ctx, dest, 1975.5, 0.005, pan, 2.2, 3000, 0.42);
+  };
+}
+
+/** The chime stirring before it rings (stillness building in the clearing). */
+export function chimeStir(pan = 0, gain = 0.01): OneShot {
+  return (ctx, dest) => {
+    const f = [1396.9, 1568, 1760][Math.floor(Math.random() * 3)];
+    bell(ctx, dest, f, gain, pan, 2.4, 3200, 0);
+  };
+}
