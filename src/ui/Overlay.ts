@@ -548,6 +548,7 @@ export class Overlay {
    * (Tab reaches it), then shown as a column of pills. Replaces the previous list.
    */
   setA11yActions(actions: A11yAction[]): void {
+    const hadFocus = this.a11yEl.contains(document.activeElement);
     this.a11yEl.innerHTML = '';
     this.a11yActions = actions.map((a) => {
       const btn = el('button', { class: 'pill', type: 'button', text: a.label }, this.a11yEl);
@@ -558,9 +559,15 @@ export class Overlay {
       return { a, btn };
     });
     this.refreshA11y();
+    // the route was replaced while the player was using it: keep focus there (or on Pause)
+    if (hadFocus && !this.pausedNow && this.playing) {
+      const next = this.a11yActions.find(({ btn }) => !btn.hidden)?.btn ?? this.pauseBtn;
+      next.focus({ preventScroll: true });
+    }
   }
 
   private refreshA11y(): void {
+    let lostFocus = false;
     for (const { a, btn } of this.a11yActions) {
       let on = true;
       try {
@@ -568,7 +575,14 @@ export class Overlay {
       } catch {
         on = false;
       }
-      btn.hidden = !on || !this.playing;
+      const hide = !on || !this.playing;
+      if (hide && !btn.hidden && document.activeElement === btn) lostFocus = true;
+      btn.hidden = hide;
+    }
+    // the focused action just went away (it ran): keep keyboard focus in the route
+    if (lostFocus && !this.pausedNow) {
+      const next = this.a11yActions.find(({ btn }) => !btn.hidden)?.btn ?? this.pauseBtn;
+      next.focus({ preventScroll: true });
     }
   }
 

@@ -483,6 +483,8 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+/* button.pill sets display, which would override the [hidden] attribute */
+#a11y button[hidden], button.pill[hidden] { display: none !important; }
 #a11y:focus-within button:not([hidden]) {
   position: static;
   width: auto;
