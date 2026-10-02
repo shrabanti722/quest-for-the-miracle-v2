@@ -3,7 +3,9 @@
  *
  * The camera zoom is Q·z (Q = raster quality, z = framing zoom ≥ 1). Parallax
  * is applied manually from the "design window" left edge D (see Parallax), so
- * zooming about the camera centre never reveals layer edges.
+ * zooming in about the camera centre never reveals layer edges. Keep z ≥ 1: below 1
+ * the view is taller than the 720 px world and the band under the ground layer shows
+ * (the mountain's dolly compensates horizontally only).
  */
 import Phaser from 'phaser';
 
@@ -21,6 +23,9 @@ export class CameraRig {
   /** 0..1: how much the frame follows the player vertically outside the finale (sloped worlds) */
   followY = 0;
   lookAhead = 0;
+  /** horizontal framing offset (design px at z = 1): frame the player off-centre (clearing ending, summit) */
+  offsetX = 0;
+  targetOffsetX = 0;
   reducedMotion = false;
   private cam: Phaser.Cameras.Scene2D.Camera;
   private Q: number;
@@ -50,7 +55,10 @@ export class CameraRig {
     this.apply();
   }
 
-  update(dt: number, px: number, py: number, vx: number, facing: number): void {
+  update(dt: number, pxIn: number, py: number, vx: number, facing: number): void {
+    const ok = this.reducedMotion ? 1 - Math.exp(-dt * 1.2) : 1 - Math.exp(-dt * 0.55);
+    this.offsetX += (this.targetOffsetX - this.offsetX) * ok;
+    const px = pxIn + this.offsetX;
     const la = this.reducedMotion ? 0 : (Math.abs(vx) > 20 ? 110 : 40) * facing;
     this.lookAhead += (la - this.lookAhead) * (1 - Math.exp(-dt * 0.9));
     const zk = this.reducedMotion ? 1 : 1 - Math.exp(-dt * 0.45);

@@ -27,7 +27,7 @@
 import Phaser from 'phaser';
 import { audio, type Material } from '../audio/AudioDirector';
 import { leafSettle, poolGlint, warmBloom } from '../audio/synths/clearing';
-import { BASE_ZOOM } from '../core/CameraRig';
+import { BASE_ZOOM, CameraRig } from '../core/CameraRig';
 import { Discovery } from '../core/Discovery';
 import { gameState } from '../core/GameState';
 import type { Zone } from '../core/Interactables';
@@ -41,7 +41,6 @@ import { LINES } from '../data/lines';
 import { CLEARING_TEXT } from '../data/text/clearing';
 import { assetBase, CLEARING_POINTS, type ClearingPoints } from '../data/worlds';
 import { openMeditation } from '../services/meditation';
-import { ClearingRig } from './clearing/ClearingRig';
 import { Constellation, ensureStarTextures, JOURNEY_STARS, transform, type Pt } from './sky/constellation';
 
 const ID = 'clearing-light';
@@ -75,7 +74,7 @@ export class ClearingScene extends WorldScene {
   /** after the ending (stay, back from meditation, or a reload after the reveal began) */
   private after = false;
   private found!: Discovery;
-  private crig!: ClearingRig;
+  private crig!: CameraRig;
   private token = 0;
   private revealing = false;
   private resolveReveal: (() => void) | null = null;
@@ -132,7 +131,7 @@ export class ClearingScene extends WorldScene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => services.overlay.hideSkip());
 
     // the camera can frame the traveller beside the centred invitation
-    this.crig = new ClearingRig(this.cameras.main, this.Q, this.layout.width, this.player.x);
+    this.crig = new CameraRig(this.cameras.main, this.Q, this.layout.width, this.player.x);
     this.crig.reducedMotion = this.reduced;
     this.rig = this.crig;
 

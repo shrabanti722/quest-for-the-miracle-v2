@@ -93,8 +93,15 @@ function defaultPoints(width: number): MountainPoints {
   };
 }
 
-const SUMMIT_ZOOM = 0.92;
-const OVERLOOK_ZOOM = 0.96;
+/**
+ * The summit reveal widens the frame (1.06 → 1.0, never below 1: the world is 720 px
+ * tall, so a lower zoom shows the band under the ground layer) and pans so the seated
+ * traveller sits in the left third with the vista opening to the right (board 02).
+ */
+const SUMMIT_ZOOM = 1.0;
+/** where the traveller sits on screen during the summit reveal (design px from the left) */
+const SUMMIT_SCREEN_X = 400;
+const OVERLOOK_ZOOM = 1.0;
 const ABYSS = 0xecd2cf;
 /** where the badge-like constellation sits in the sky (design px of the fixed sky layer) */
 const BADGE_AT = { x: 1050, y: 118 };
@@ -400,6 +407,12 @@ export class MountainScene extends WorldScene {
     audio.duck('music', 0.7, 1.5);
     this.tweens.add({ targets: this.shadowK, v: 1, duration: reduced ? 400 : 1600, ease: 'Sine.easeInOut' });
     if (!reduced) this.rig.targetZ = SUMMIT_ZOOM;
+    this.rig.targetOffsetX = (640 - SUMMIT_SCREEN_X) / SUMMIT_ZOOM;
+    // the cloud over the far steps thins at once (it parts fully when the ribbon turns)
+    for (const m of this.descentMist) {
+      const a = Math.min(m.baseAlpha, 0.3);
+      this.tweens.add({ targets: m, baseAlpha: a, alpha: a, duration: reduced ? 400 : 2400, ease: 'Sine.easeInOut' });
+    }
     const sit = how === 'assist' || (how === 'verb' && this.via === 'sit');
     if (how === 'verb' && this.via === 'examine') services.overlay.caption(MOUNTAIN_TEXT.capExamine, 3200);
     this.via = 'sit';
@@ -637,7 +650,10 @@ export class MountainScene extends WorldScene {
 
   protected override onStillEnd(): void {
     super.onStillEnd();
-    if (this.phase !== 'reveal') this.rig.targetZ = BASE_ZOOM;
+    if (this.phase !== 'reveal') {
+      this.rig.targetZ = BASE_ZOOM;
+      this.rig.targetOffsetX = 0;
+    }
   }
 
   // ------------------------------------------------------------ loop
