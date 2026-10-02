@@ -96,7 +96,7 @@ export function brook(maxLevel = 0.05): BedFactory {
 /** Fireflies lifting from the flowers: a soft rising five-note shimmer. */
 export function glimmerRise(pan = 0): OneShot {
   return (ctx, dest) => {
-    const notes = [1318.5, 1568, 1760, 2093, 2349.3];
+    const notes = [1318.5, 1480, 1661.2, 1975.5, 2217.5]; // E major pentatonic (the motif's key)
     notes.forEach((f, i) => bell(ctx, dest, f, 0.008 * (1 - i * 0.12), pan + rand(-0.2, 0.2), 2.2, 5200, i * 0.14 + rand(0, 0.04)));
   };
 }
@@ -112,7 +112,7 @@ export function waterGlint(pan = 0): OneShot {
 /** The chime stirring before it rings (stillness building in the clearing). */
 export function chimeStir(pan = 0, gain = 0.01): OneShot {
   return (ctx, dest) => {
-    const f = [1396.9, 1568, 1760][Math.floor(Math.random() * 3)];
+    const f = [1318.5, 1480, 1661.2][Math.floor(Math.random() * 3)];
     bell(ctx, dest, f, gain, pan, 2.4, 3200, 0);
   };
 }

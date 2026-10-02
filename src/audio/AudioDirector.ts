@@ -19,6 +19,7 @@ export type { Bed, NoiseBank };
 import { birdPhrase, distantBell, footstep, softTick, stoneRise, windChime, type Material } from './synths/oneshots';
 import { motif, type MotifLevel } from './synths/motif';
 import { villageBed } from './synths/village';
+import { valleyPad, valleyWind } from './synths/valley';
 export type { MotifLevel };
 
 /** 'sfx' is labelled "Cues" in the UI. */
@@ -44,7 +45,6 @@ class AudioDirectorImpl {
   private built: Soundscape | null = null;
   private timer = 0;
   private nextBird = 0;
-  private nextSignature = 0;
   private birdDensity = 0;
   /** paused by the game (pause menu / background); only resume() restarts audio */
   paused = false;
@@ -176,7 +176,6 @@ class AudioDirectorImpl {
     const mus = this.dest('music');
     const now = ctx.currentTime;
     this.birdDensity = 0;
-    this.nextSignature = Infinity;
     switch (s) {
       case 'village':
         this.beds.push(villageBed(ctx, amb, this.noise));
@@ -186,7 +185,6 @@ class AudioDirectorImpl {
         this.rustleBed = rustle(ctx, amb, this.noise);
         this.beds.push(this.rustleBed);
         this.birdDensity = 1;
-        this.nextSignature = now + 18;
         break;
       case 'lake':
         this.waterBed = water(ctx, amb, this.noise, 0.14);
@@ -197,10 +195,10 @@ class AudioDirectorImpl {
             ctx,
             mus,
             [
-              [50, 57, 62, 66],
-              [47, 54, 59, 62],
-              [43, 50, 57, 62],
-              [45, 52, 57, 61],
+              [52, 59, 64, 68],
+              [49, 56, 61, 64],
+              [45, 52, 59, 64],
+              [47, 54, 59, 63],
             ],
             20,
             0.035,
@@ -212,24 +210,13 @@ class AudioDirectorImpl {
         // high, open air: a broad wind bed the scene can swell for gusts; one thin drone
         this.windBed = wind(ctx, amb, this.noise, 0.06, 560);
         this.beds.push(this.windBed);
-        this.beds.push(pad(ctx, mus, [[45, 52, 57], [43, 50, 55]], 28, 0.022, 700));
+        this.beds.push(pad(ctx, mus, [[45, 52, 57], [40, 47, 52]], 28, 0.022, 700));
         break;
       case 'valley':
-        // fog: muffled low wind and a slow, unresolved pad
-        this.beds.push(wind(ctx, amb, this.noise, 0.035, 220));
-        this.beds.push(
-          pad(
-            ctx,
-            mus,
-            [
-              [41, 48, 56, 60],
-              [40, 47, 55, 62],
-            ],
-            24,
-            0.026,
-            520,
-          ),
-        );
+        // fog: muffled low wind and a slow, open pad in E / A (under the motif); the
+        // valley scene adds its stream
+        this.beds.push(valleyWind(ctx, amb, this.noise));
+        this.beds.push(valleyPad(ctx, mus, this.noise));
         break;
       case 'sky':
         // near silence: the sparsest bed of the journey
@@ -237,7 +224,7 @@ class AudioDirectorImpl {
         break;
       case 'clearing':
         this.beds.push(wind(ctx, amb, this.noise, 0.018, 260));
-        this.beds.push(pad(ctx, mus, [[38, 50]], 26, 0.03, 600));
+        this.beds.push(pad(ctx, mus, [[40, 52]], 26, 0.03, 600));
         break;
       case 'clearing-warm':
         this.beds.push(wind(ctx, amb, this.noise, 0.02, 320));
@@ -246,7 +233,7 @@ class AudioDirectorImpl {
             ctx,
             mus,
             [
-              [50, 57, 62, 66, 69],
+              [52, 59, 64, 68, 71],
               [45, 52, 57, 61, 64],
             ],
             22,
@@ -270,11 +257,6 @@ class AudioDirectorImpl {
     if (this.birdDensity > 0 && now >= this.nextBird) {
       birdPhrase(ctx, this.dest('ambience'), rand(0.008, 0.022));
       this.nextBird = now + rand(1.2, 4.5) / this.birdDensity;
-    }
-    if (now >= this.nextSignature) {
-      // the faint motif: present all along, audible mostly when the forest quiets
-      motif(ctx, this.dest('sfx'), 'faint', rand(-0.4, 0.6));
-      this.nextSignature = now + rand(22, 28);
     }
   }
 

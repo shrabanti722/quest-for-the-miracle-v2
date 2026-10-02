@@ -25,7 +25,7 @@
  */
 import Phaser from 'phaser';
 import { audio, type Bed, type Material } from '../audio/AudioDirector';
-import { beckonAir, echoStep, fogBreath, ghostStep, streamBed, valleyPad, valleyWind } from '../audio/synths/valley';
+import { beckonAir, echoStep, fogBreath, ghostStep, streamBed } from '../audio/synths/valley';
 import { VISTA_ZOOM } from '../core/CameraRig';
 import { tier } from '../core/GameState';
 import { Discovery, type StartHow } from '../core/Discovery';
@@ -72,8 +72,9 @@ const metric = (a: NetPt, b: NetPt) => Math.hypot(a.x - b.x, (a.y - b.y) * 2);
 
 export class ValleyScene extends WorldScene {
   readonly world = 'valley' as const;
-  // the valley's own beds (synths/valley.ts) sit under the shared chime motif; see onEnter()
-  readonly soundscape = 'silence' as const;
+  // the shared 'valley' soundscape is built from synths/valley.ts (pad in E/A under the
+  // chime motif + misty wind); the scene adds the stream by the bridge (see onEnter())
+  readonly soundscape = 'valley' as const;
 
   private P!: ValleyPoints;
   private net!: WalkNet;
@@ -391,13 +392,9 @@ export class ValleyScene extends WorldScene {
 
   private startBeds(): void {
     if (!this.bedsWanted || this.beds.length) return;
-    const pad = audio.addBed('music', valleyPad);
-    if (!pad) return; // audio not running yet: retried from the update loop
-    this.beds.push(pad);
-    const w = audio.addBed('ambience', valleyWind);
-    if (w) this.beds.push(w);
     this.stream = audio.addBed('ambience', streamBed);
-    if (this.stream) this.beds.push(this.stream);
+    if (!this.stream) return; // audio not running yet: retried from the update loop
+    this.beds.push(this.stream);
   }
 
   private teardown(): void {

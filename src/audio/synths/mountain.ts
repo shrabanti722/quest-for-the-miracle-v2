@@ -107,5 +107,5 @@ export function ribbonTurn(ctx: AudioContext, dest: AudioNode, noise: NoiseBank)
   src.connect(bp).connect(g).connect(pan).connect(dest);
   src.start(t, Math.random() * 2);
   src.stop(at + 0.5);
-  bell(ctx, dest, 587.3, 0.014, 0.25, 4, 2200, 0.4);
+  bell(ctx, dest, 659.3, 0.014, 0.25, 4, 2200, 0.4); // E5: in the motif's key
 }

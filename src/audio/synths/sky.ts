@@ -11,10 +11,10 @@ export const skyPad: BedFactory = (ctx, dest) =>
     ctx,
     dest,
     [
-      [50, 57, 64, 69],
-      [45, 52, 59, 64],
-      [47, 54, 62, 66],
-      [43, 50, 57, 64],
+      [52, 59, 66, 71],
+      [47, 54, 61, 66],
+      [49, 56, 64, 68],
+      [45, 52, 59, 66],
     ],
     30,
     0.02,
@@ -24,8 +24,8 @@ import type { BedFactory, OneShot } from '../AudioDirector';
 import { pad, type Bed } from './beds';
 import { loopSource, rand } from './noise';
 
-/** D major pentatonic, high and glassy. */
-const GLINT = [1174.7, 1318.5, 1480.0, 1760.0, 1975.5, 2349.3];
+/** E major pentatonic (the motif's key), high and glassy. */
+const GLINT = [1318.5, 1480.0, 1661.2, 1975.5, 2217.5, 2637.0];
 
 function panTo(ctx: AudioContext, pan: number, dest: AudioNode): StereoPannerNode {
   const p = ctx.createStereoPanner();
@@ -90,7 +90,7 @@ export function shootingHush(panFrom: number, panTo_: number, gain = 0.012): One
 }
 
 /**
- * A thin high drone (D-A-D-E) that breathes very slowly. Silent until setLevel();
+ * A thin high drone (E-B-E-F♯) that breathes very slowly. Silent until setLevel();
  * it is created when the stars begin to gather and stopped with the soundscape.
  */
 export const skyDrone: BedFactory = (ctx, dest): Bed => {
@@ -102,11 +102,11 @@ export const skyDrone: BedFactory = (ctx, dest): Bed => {
   lp.connect(out).connect(dest);
   const oscs: OscillatorNode[] = [];
   for (const [f, a] of [
-    [293.66, 0.5],
-    [440.0, 0.32],
-    [587.33, 0.26],
-    [659.25, 0.12],
-    [880.0, 0.08],
+    [329.63, 0.5],
+    [493.88, 0.32],
+    [659.25, 0.26],
+    [739.99, 0.12],
+    [987.77, 0.08],
   ] as const) {
     const o = ctx.createOscillator();
     o.type = 'sine';
@@ -151,7 +151,7 @@ export const skyDrone: BedFactory = (ctx, dest): Bed => {
   };
 };
 
-/** A warm, slow chord that opens like light (D, F#, A, D, E): the tree on the horizon. */
+/** A warm, slow chord that opens like light (E, G♯, B, E, F♯): the tree on the horizon. */
 export const dawnSwell: OneShot = (ctx, dest) => {
   const t = ctx.currentTime + 0.05;
   const attack = 7;
@@ -169,12 +169,12 @@ export const dawnSwell: OneShot = (ctx, dest) => {
   lp.connect(m).connect(dest);
   const end = t + attack + hold + rel + 0.2;
   for (const [f, a, type] of [
-    [146.83, 0.5, 'sine'],
-    [185.0, 0.3, 'sine'],
-    [220.0, 0.32, 'triangle'],
-    [293.66, 0.28, 'sine'],
-    [329.63, 0.14, 'sine'],
-    [440.0, 0.1, 'sine'],
+    [164.81, 0.5, 'sine'],
+    [207.65, 0.3, 'sine'],
+    [246.94, 0.32, 'triangle'],
+    [329.63, 0.28, 'sine'],
+    [369.99, 0.14, 'sine'],
+    [493.88, 0.1, 'sine'],
   ] as const) {
     for (const det of [-0.002, 0.002]) {
       const o = ctx.createOscillator();

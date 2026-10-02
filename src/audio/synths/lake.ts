@@ -17,8 +17,8 @@ function panner(ctx: AudioContext, pan: number, dest: AudioNode): StereoPannerNo
   return p;
 }
 
-// D major pentatonic, high (the motif lives around D)
-const GLINT = [1174.7, 1318.5, 1480.0, 1760.0, 1975.5, 2349.3, 2637.0];
+// E major pentatonic, high (the key of the shared motif: E · B · G♯ · E)
+const GLINT = [1318.5, 1480.0, 1661.2, 1975.5, 2217.5, 2637.0, 2960.0];
 
 export function droplet(pan: number, gain = 0.05): OneShot {
   return (ctx, dest) => {
@@ -78,7 +78,7 @@ export function settleSwell(gain = 0.03): OneShot {
     s.start(t);
     s.stop(t + 3.6);
     // a low consonant fifth underneath
-    for (const fr of [146.8, 220.0]) {
+    for (const fr of [164.8, 246.9]) {
       const o = ctx.createOscillator();
       o.type = 'sine';
       o.frequency.value = fr;
@@ -93,16 +93,16 @@ export function settleSwell(gain = 0.03): OneShot {
   };
 }
 
-/** Very quiet dusk pad (open fifths on D / G), slow. */
+/** Very quiet dusk pad (open fifths on E / A, under the motif), slow. */
 export const duskPad: BedFactory = (ctx, dest) =>
   pad(
     ctx,
     dest,
     [
-      [50, 57, 62, 69],
-      [43, 50, 59, 66],
-      [50, 57, 64, 69],
-      [45, 52, 59, 64],
+      [52, 59, 64, 71],
+      [45, 52, 61, 68],
+      [52, 59, 66, 71],
+      [47, 54, 61, 66],
     ],
     18,
     0.016,
