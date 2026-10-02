@@ -1,7 +1,9 @@
 /**
- * Mountain of Effort: the gust bed (a thin, high wind the scene swells before
- * and during each gust) and the two soft tones of the summit light.
- * Everything is kept quiet and rounded: the wind should feel like breath, not noise.
+ * Mountain of Echoes: the gust bed (a thin, high wind the scene swells now and
+ * then; it moves ribbons and grass, never the traveller), the small tone of the
+ * light appearing beside the shadow, and the soft flutter of the ribbon that turns
+ * toward the valley. Everything is kept quiet and rounded: the wind should feel
+ * like breath, not noise.
  */
 import type { Bed } from './beds';
 import { loopSource, rand, type NoiseBank } from './noise';
@@ -80,29 +82,30 @@ export function lightAppears(ctx: AudioContext, dest: AudioNode): void {
   bell(ctx, dest, 1975.5, 0.012, 0.15, 5, 3200, 0.9);
 }
 
-/** The light touching the chest: a low, warm, slowly blooming chord. */
-export function lightTouches(ctx: AudioContext, dest: AudioNode): void {
-  const t = ctx.currentTime + 0.05;
-  const lp = ctx.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.value = 1100;
-  lp.connect(dest);
-  for (const [f, g] of [
-    [220, 0.024],
-    [329.6, 0.018],
-    [440, 0.012],
-    [659.3, 0.006],
-  ] as [number, number][]) {
-    const o = ctx.createOscillator();
-    o.type = 'sine';
-    o.frequency.value = f;
-    const gn = ctx.createGain();
-    gn.gain.setValueAtTime(0, t);
-    gn.gain.linearRampToValueAtTime(g, t + 1.2);
-    gn.gain.setTargetAtTime(0, t + 1.6, 1.4);
-    o.connect(gn).connect(lp);
-    o.start(t);
-    o.stop(t + 9);
+/** The ribbon turning toward the valley: a soft cloth flutter and one low, warm partial. */
+export function ribbonTurn(ctx: AudioContext, dest: AudioNode, noise: NoiseBank): void {
+  const t = ctx.currentTime + 0.03;
+  const src = ctx.createBufferSource();
+  src.buffer = noise.pink;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 900;
+  bp.Q.value = 0.8;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  // a few soft flaps that slow down
+  let at = t;
+  for (let i = 0; i < 6; i++) {
+    const k = 1 - i / 6;
+    g.gain.linearRampToValueAtTime(0.05 * k, at + 0.05);
+    g.gain.linearRampToValueAtTime(0.008 * k, at + 0.16 + i * 0.04);
+    at += 0.2 + i * 0.07;
   }
-  window.setTimeout(() => lp.disconnect(), 9500);
+  g.gain.linearRampToValueAtTime(0, at + 0.3);
+  const pan = ctx.createStereoPanner();
+  pan.pan.value = 0.2;
+  src.connect(bp).connect(g).connect(pan).connect(dest);
+  src.start(t, Math.random() * 2);
+  src.stop(at + 0.5);
+  bell(ctx, dest, 587.3, 0.014, 0.25, 4, 2200, 0.4);
 }
