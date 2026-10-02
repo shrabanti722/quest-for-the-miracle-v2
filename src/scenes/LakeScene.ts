@@ -1,5 +1,6 @@
 /**
- * Lake of Reflections — settle the water.
+ * Lake of Reflections — settle the water. (v1 scene, minimally converted in v2
+ * Phase 1: the reveal is the Discovery 'lake-settle'; the lake agent reworks it.)
  *
  * The path ends at the shore. Movement disturbs the water (ripples at the
  * feet); the reflection (sky/far/mid flipped into the water band under a
@@ -10,13 +11,14 @@
 import Phaser from 'phaser';
 import { audio, type Material } from '../audio/AudioDirector';
 import { VISTA_ZOOM } from '../core/CameraRig';
-import { gameState } from '../core/GameState';
+import { Discovery } from '../core/Discovery';
 import { HintEscalation } from '../core/Interactables';
 import { SPRITE_OVERSAMPLE } from '../core/Player';
 import { RipplePipeline } from '../core/RipplePipeline';
 import { services } from '../core/services';
 import { WorldScene } from '../core/WorldScene';
 import { LINES } from '../data/lines';
+import { LAKE_TEXT } from '../data/text/lake';
 import type { LakePoints, Pt } from '../data/worlds';
 
 interface Stone {
@@ -38,7 +40,6 @@ interface ReflStar {
 export class LakeScene extends WorldScene {
   readonly world = 'lake' as const;
   readonly soundscape = 'lake' as const;
-  override readonly next = 'mountain' as const;
   override readonly stillThreshold = 4;
 
   private P!: LakePoints;
@@ -71,8 +72,8 @@ export class LakeScene extends WorldScene {
     this.stones = [];
     this.stars = [];
     this.disturbance = 0.4;
-    this.stonesUp = gameState.lakeSolved;
-    this.revealStarted = gameState.lakeSolved;
+    this.stonesUp = false;
+    this.revealStarted = false;
     this.calmedCaption = false;
     this.wasAgitated = false;
     this.hintStage = 0;
@@ -88,7 +89,7 @@ export class LakeScene extends WorldScene {
     this.farBank = (last?.x ?? P.shore.x1 + 800) + 90;
     this.vistaAllowed = true;
 
-    if (P.npc) this.addNpc(P.npc.x, P.npc.y, LINES.npcLake);
+    if (P.npc) this.addNpc(P.npc.x, P.npc.y, LAKE_TEXT.npc);
     this.particles.wind = 16;
     this.particles.setPetals(14);
     this.particles.fireflies(this.farBank + 200, 520, 5, 160, false, 38);
@@ -131,18 +132,32 @@ export class LakeScene extends WorldScene {
         .setAlpha(this.stonesUp ? 1 : 0);
       this.stones.push({ img, glow, x: p.x, y: p.y });
     });
-    if (this.stonesUp) this.stars.forEach((s) => (s.target = s.alpha = 0.9));
     this.exitOpen = true;
 
+    new Discovery(this, {
+      id: 'lake-settle',
+      zone: { x0: P.shore.x0, x1: P.shore.x1 + 30 },
+      verb: LINES.verbs.sit,
+      verbAt: { x: (P.shore.x0 + P.shore.x1) / 2 + 60, y: this.bandMid(P.shore.x1), r: 170 },
+      name: LAKE_TEXT.shoreName,
+      hint: LAKE_TEXT.hint,
+      onStart: (how) => {
+        if (how !== 'still') this.player.sitting = true;
+        return this.revealPath();
+      },
+      restore: () => {
+        this.stonesUp = true;
+        this.revealStarted = true;
+        this.calmedCaption = true;
+        this.stones.forEach((st) => st.img.setPosition(st.x, st.y).setAlpha(1));
+        this.stars.forEach((s) => (s.target = s.alpha = 0.9));
+      },
+    });
+
+    // world cues only (the text hint and Show the way come from the Discovery)
     this.hints = new HintEscalation(
-      (stage) => {
-        this.hintStage = stage;
-        if (stage === 3) services.overlay.hint(LINES.hintLake);
-      },
-      () => {
-        this.hintStage = 0;
-        services.overlay.hint(null);
-      },
+      (stage) => (this.hintStage = stage),
+      () => (this.hintStage = 0),
     );
   }
 
@@ -195,17 +210,16 @@ export class LakeScene extends WorldScene {
     return this.player.x > this.P.shore.x0 - 160 && this.player.x < this.farBank + 60;
   }
 
-  protected override onStillReached(): void {
-    if (this.onShore && !this.revealStarted) this.revealPath();
-  }
-
-  private revealPath(): void {
+  /** The reveal (Discovery onStart): stars within a second, stones after; resolves when crossable. */
+  private revealPath(): Promise<void> {
     this.revealStarted = true;
+    this.disturbance = Math.min(this.disturbance, 0.3);
     services.overlay.hint(null);
+    this.time.delayedCall(400, () => this.motif('soft', this.player.x + 300));
     this.rig.targetZ = VISTA_ZOOM;
     if (!this.calmedCaption) {
       this.calmedCaption = true;
-      services.overlay.caption(LINES.capWaterStill);
+      services.overlay.caption(LAKE_TEXT.capWaterStill);
     }
     const n = this.stars.length;
     this.stars.forEach((s, i) =>
@@ -223,12 +237,13 @@ export class LakeScene extends WorldScene {
         audio.stone(i, Phaser.Math.Clamp((st.x - this.player.x) / 800, -1, 1));
       }),
     );
-    this.time.delayedCall(t0 + this.stones.length * 420 + 600, () => {
+    const total = t0 + this.stones.length * 420 + 600;
+    this.time.delayedCall(total, () => {
       this.stonesUp = true;
-      gameState.lakeSolved = true;
-      services.overlay.caption(LINES.capStones);
-      void services.overlay.clue(LINES.clueLake);
+      services.overlay.caption(LAKE_TEXT.capStones);
+      void services.overlay.clue(LAKE_TEXT.clue);
     });
+    return new Promise((r) => this.time.delayedCall(total + 50, r));
   }
 
   private spawnRipple(x: number, y: number, maxScale = 1.3, alpha = 0.55): void {
@@ -250,7 +265,7 @@ export class LakeScene extends WorldScene {
     if (this.disturbance > 0.5 && this.onShore) this.wasAgitated = true;
     if (this.wasAgitated && !this.calmedCaption && this.disturbance < 0.08 && this.onShore) {
       this.calmedCaption = true;
-      services.overlay.caption(LINES.capWaterStill);
+      services.overlay.caption(LAKE_TEXT.capWaterStill);
     }
     audio.setWaterAgitation(Math.min(1, this.disturbance));
     this.hints.update(dt, this.onShore, this.revealStarted);

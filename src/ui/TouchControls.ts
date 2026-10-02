@@ -1,6 +1,7 @@
 /**
  * Pointer controls over the canvas: drag anywhere = floating joystick,
- * quick tap/click = tap-to-move. Plus a contextual interact button on touch.
+ * quick tap/click = tap-to-move. Plus a large labelled action button on touch
+ * ("Listen", "Examine", "Sit", ...) whenever a verb zone is in reach.
  */
 export class TouchControls {
   /** joystick vector, each axis −1..1 */
@@ -29,8 +30,8 @@ export class TouchControls {
     this.act = document.createElement('button');
     this.act.id = 'touch-act';
     this.act.type = 'button';
-    this.act.className = 'interactive';
-    this.act.textContent = '·';
+    this.act.className = 'pill interactive';
+    this.act.textContent = '';
     this.act.style.display = isTouch ? '' : 'none';
     this.act.style.pointerEvents = 'none';
     ui.appendChild(this.act);

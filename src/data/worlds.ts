@@ -46,6 +46,11 @@ export interface LakePoints {
   reflectionAxisY: number;
   npc: Pt;
 }
+export interface VillagePoints {
+  well: Pt;
+  wellWater: Pt;
+  npc: Pt;
+}
 export interface ClearingPoints {
   tree: Pt;
   center: Pt;
@@ -68,6 +73,21 @@ function stdLayers(width: number, extra: LayerDef[] = []): LayerDef[] {
 }
 
 const DEFAULTS: Record<WorldKey, Omit<WorldLayout, 'fromFile'>> = {
+  village: {
+    world: 'village',
+    width: 2400,
+    height: 720,
+    band: [540, 630],
+    spawn: { x: 250, y: 592 },
+    exit: { x: 2290 },
+    tint: { ambient: '#f1d6c4', shadow: '#232a4a' },
+    layers: stdLayers(2400),
+    points: {
+      well: { x: 430, y: 552 },
+      wellWater: { x: 430, y: 515 },
+      npc: { x: 1000, y: 574 },
+    } satisfies VillagePoints,
+  },
   forest: {
     world: 'forest',
     width: 3840,

@@ -1,29 +1,28 @@
 /**
- * The Clearing — temporary finale (stop searching).
+ * The Clearing — finale (v1 scene, minimally converted in v2 Phase 1; the
+ * sky + clearing agent reworks the beats).
  *
- * No objective, nothing to interact with. Moving: the world simply waits.
- * Still ≥ 5 s: motifs (petals, orbs, stars, mist, a ripple, the forest tone)
- * drift inward to the traveller, a warm light grows inside them, the HUD fades
- * to "The Miracle was never somewhere else." then "Experience it." → handoff
- * stub (window event "miracle:handoff") → return in warmer light with "Return".
+ * Moving: the world simply waits. Still ≥ 5 s: motifs drift inward to the
+ * traveller, a warm light grows inside them, the HUD fades to "The Miracle was
+ * never somewhere else." then the invitation "You have travelled far. Rest here
+ * a while." with Begin meditation / Stay in the clearing (services/meditation.ts).
+ * After the ending (stay, or back from meditation) the clearing is warm and free,
+ * with the invitation available again near the tree.
  */
 import Phaser from 'phaser';
 import { audio, type Material } from '../audio/AudioDirector';
 import { BASE_ZOOM } from '../core/CameraRig';
 import { gameState } from '../core/GameState';
 import { HintEscalation } from '../core/Interactables';
+import { save } from '../core/Save';
 import type { MoteKind } from '../core/Particles';
 import { services } from '../core/services';
 import { settings } from '../core/Settings';
 import { WorldScene, type WorldSceneData } from '../core/WorldScene';
 import { LINES } from '../data/lines';
+import { CLEARING_TEXT } from '../data/text/clearing';
 import type { ClearingPoints } from '../data/worlds';
-
-declare global {
-  interface Window {
-    MIRACLE_CONFIG?: { handoffUrl?: string; returnUrl?: string };
-  }
-}
+import { openMeditation } from '../services/meditation';
 
 const MOTIFS: MoteKind[] = ['petal', 'star', 'orb', 'mist', 'firefly'];
 
@@ -85,6 +84,7 @@ export class ClearingScene extends WorldScene {
       this.player.x = P.center.x - 120;
       this.player.y = P.center.y;
       this.player.sitting = true;
+      this.addInvitationZone();
     }
 
     this.hints = new HintEscalation(
@@ -98,7 +98,7 @@ export class ClearingScene extends WorldScene {
           }
           this.tweens.add({ targets: this.treeGlow, alpha: 0.4, duration: 2000, yoyo: true });
         }
-        if (stage === 3) services.overlay.hint(LINES.hintClearing);
+        if (stage === 3) services.overlay.hint(CLEARING_TEXT.hint);
       },
       () => services.overlay.hint(null),
     );
@@ -106,9 +106,21 @@ export class ClearingScene extends WorldScene {
 
   protected override onEnter(): void {
     services.overlay.setHudVisible(true);
-    if (this.warm) {
-      services.overlay.showReturn(() => this.returnToStart());
-    }
+  }
+
+  /** After the ending: the invitation stays available near the tree (verb zone + accessible route). */
+  private addInvitationZone(): void {
+    const P = this.P;
+    this.interact.add({
+      id: 'invitation',
+      x: P.center.x,
+      y: P.center.y,
+      r: 160,
+      label: LINES.beginMeditation,
+      enabled: true,
+      onInteract: () => this.invite(),
+    });
+    this.registerA11y([{ label: LINES.beginMeditation, run: () => this.invite() }]);
   }
 
   protected material(): Material {
@@ -169,7 +181,6 @@ export class ClearingScene extends WorldScene {
 
   private startFinale(): void {
     this.finale = true;
-    gameState.finaleReached = true;
     this.inputState.enabled = false;
     services.touch.enabled = false;
     services.touch.reset();
@@ -178,9 +189,10 @@ export class ClearingScene extends WorldScene {
     services.overlay.hint(null);
     const reduced = settings.data.reducedMotion;
 
-    audio.signature('full');
+    save.setFinaleSeen();
+    this.motif('full');
     audio.duck('ambience', 0.4, 5);
-    services.overlay.caption(LINES.capTone, 5000);
+    services.overlay.caption(CLEARING_TEXT.capChime, 5000);
 
     this.tweens.add({ targets: this.conv, v: 1, duration: 7000, ease: 'Sine.easeInOut' });
     this.tweens.add({ targets: this.glow, v: 1, duration: 8000, ease: 'Sine.easeInOut' });
@@ -228,38 +240,48 @@ export class ClearingScene extends WorldScene {
     }
 
     this.time.delayedCall(4500, () => services.overlay.setHudVisible(false));
-    this.time.delayedCall(7500, () => void services.overlay.finalLineShow(LINES.finale1));
-    this.time.delayedCall(14000, () => services.overlay.finalCta(() => this.handoff()));
+    this.time.delayedCall(7500, () => void services.overlay.finalLineShow(CLEARING_TEXT.reveal));
+    this.time.delayedCall(14000, () => this.invite());
   }
 
-  private handoff(): void {
-    window.dispatchEvent(new CustomEvent('miracle:handoff', { detail: { from: 'clearing' } }));
-    const url = window.MIRACLE_CONFIG?.handoffUrl ?? gameState.params.get('handoff');
-    services.overlay.hideFinal();
-    void services.overlay.veilIn(3200, 'radial-gradient(90% 90% at 50% 50%, #fffaf0 0%, #fff1dc 60%, #f8e2c8 100%)').then(async () => {
-      audio.setSoundscape('silence');
-      if (url) {
-        window.location.assign(url);
-        return;
-      }
-      services.overlay.setVeilText(LINES.handoffStub);
-      await new Promise((r) => window.setTimeout(r, 5000));
-      services.overlay.setVeilText(null);
-      await new Promise((r) => window.setTimeout(r, 1500));
+  /** Invitation (player paced): Begin meditation / Stay in the clearing. */
+  private invite(): void {
+    services.overlay.finalLineHide();
+    services.overlay.choice(LINES.invitation, [
+      { label: LINES.beginMeditation, icon: 'lotus', onClick: () => void this.beginMeditation() },
+      { label: LINES.stayInClearing, icon: 'leaf', onClick: () => this.stay() },
+    ]);
+  }
+
+  private async beginMeditation(): Promise<void> {
+    const r = await openMeditation();
+    if (r === 'opened') return;
+    if (r === 'placeholder') {
+      // back from the (placeholder) meditation: the same peaceful clearing, no replay
       gameState.warm = true;
       this.scene.start('Clearing', { warm: true });
-    });
+      return;
+    }
+    audio.setSoundscape(this.soundscape);
+    services.overlay.choice(LINES.meditationFailed, [
+      { label: LINES.tryAgain, icon: 'retry', onClick: () => void this.beginMeditation() },
+      { label: LINES.stayInClearing, icon: 'leaf', onClick: () => this.stay() },
+    ]);
   }
 
-  private returnToStart(): void {
-    const ev = new CustomEvent('miracle:return', { cancelable: true, detail: { from: 'clearing' } });
-    const proceed = window.dispatchEvent(ev);
-    services.overlay.hideReturn();
-    if (!proceed) return;
-    const url = window.MIRACLE_CONFIG?.returnUrl;
-    void services.overlay.veilIn(2500).then(() => {
-      window.location.assign(url ?? window.location.pathname);
-    });
+  /** Stay in the clearing: movement returns; the invitation stays near the tree. */
+  private stay(): void {
+    save.setAfter(true);
+    gameState.warm = true;
+    this.warm = true;
+    audio.setSoundscape('clearing-warm');
+    services.overlay.setHudVisible(true);
+    this.inputState.enabled = true;
+    services.touch.enabled = true;
+    this.rig.targetFocus = 0;
+    this.rig.targetZ = BASE_ZOOM;
+    this.player.setGlow(0.4);
+    this.addInvitationZone();
   }
 
   protected sceneUpdate(dt: number): void {

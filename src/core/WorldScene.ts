@@ -2,22 +2,40 @@
  * Base world scene: loads layout + layers (or placeholders), builds parallax,
  * the traveller, camera rig, stillness, particles, light overlays, prompts,
  * footsteps, exits and transitions. Subclasses add the world's puzzle.
+ *
+ * Shared v2 systems (Phase 1) used by every world:
+ *   next                         from data/chapters.ts (never set it in a scene)
+ *   new Discovery(this, {...})   reveals with stillness / verb / Show the way (core/Discovery.ts)
+ *   warmLight(x, y, opts)        the recurring ivory light (core/WarmLight.ts)
+ *   motif(level, atX?)           the recurring chime motif, panned toward atX
+ *   autoWalkTo(x, y?)            walk the traveller under control; resolves true on arrival
+ *   registerA11y([{label, run, when?}])  the accessible action route (default: discoveries + Continue)
+ *   help()                       Help: assist the nearest unresolved discovery
+ *   pauseGame() / resumeGame()   pause menu and background (scene + tweens + timers + audio)
+ *   restartChapter()             forget this chapter's discoveries and start it again
+ * On entry the base class saves a checkpoint, shows the chapter title card and
+ * announces the chapter description to screen readers.
  */
 import Phaser from 'phaser';
-import { audio, type Material, type Soundscape } from '../audio/AudioDirector';
+import { audio, type Material, type MotifLevel, type Soundscape } from '../audio/AudioDirector';
+import { CHAPTERS, nextWorld } from '../data/chapters';
 import { LINES } from '../data/lines';
 import type { WorldLayout } from '../data/worlds';
+import type { A11yAction } from '../ui/Overlay';
 import { loadWorld, releaseWorld } from './Assets';
 import { BASE_ZOOM, CameraRig, VISTA_ZOOM } from './CameraRig';
 import { gameState, SCENE_FOR_WORLD, tier, type WorldKey } from './GameState';
 import { InputState } from './Input';
+import type { Discovery } from './Discovery';
 import { Interactables, type Zone } from './Interactables';
 import { Parallax } from './Parallax';
 import { Particles } from './Particles';
 import { Player, SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT } from './Player';
+import { save } from './Save';
 import { services } from './services';
 import { settings } from './Settings';
 import { Stillness } from './Stillness';
+import { WarmLight, type WarmLightOpts } from './WarmLight';
 
 export interface WorldSceneData {
   warm?: boolean;
@@ -31,6 +49,15 @@ export interface Npc {
   idx: number;
   zone: Zone;
   talking: number;
+  /** for the accessible route ("Talk to the older traveller") */
+  name?: string;
+}
+
+interface AutoWalk {
+  x: number;
+  y: number;
+  resolve: (arrived: boolean) => void;
+  stuck: number;
 }
 
 let current: WorldScene | null = null;
@@ -39,8 +66,10 @@ export const currentScene = (): WorldScene | null => current;
 export abstract class WorldScene extends Phaser.Scene {
   abstract readonly world: WorldKey;
   abstract readonly soundscape: Soundscape;
-  /** next world, if any */
-  readonly next: WorldKey | null = null;
+  /** next world, if any (journey order lives in data/chapters.ts) */
+  get next(): WorldKey | null {
+    return nextWorld(this.world);
+  }
   /** seconds of stillness for this world's still:reached */
   readonly stillThreshold: number = 3;
 
@@ -54,7 +83,10 @@ export abstract class WorldScene extends Phaser.Scene {
   inputState!: InputState;
   interact = new Interactables();
   npcs: Npc[] = [];
+  discoveries: Discovery[] = [];
   ready = false;
+  /** gameplay has started in this scene (after Begin / the transition) */
+  entered = false;
   transitioning = false;
   exitOpen = true;
   sceneTime = 0;
@@ -69,13 +101,24 @@ export abstract class WorldScene extends Phaser.Scene {
   private debugTimer = 0;
   private lastPromptZone: Zone | null = null;
   private unsubSettings: (() => void) | null = null;
+  private walk: AutoWalk | null = null;
+  private a11y: A11yAction[] | null = null;
+  private wayOwner: Discovery | null = null;
+  private pausedGame = false;
+  private helpTimer = 0;
 
   init(data: WorldSceneData): void {
     this.data_ = data ?? {};
     this.ready = false;
     this.transitioning = false;
     this.npcs = [];
+    this.discoveries = [];
     this.interact = new Interactables();
+    this.entered = false;
+    this.walk = null;
+    this.a11y = null;
+    this.wayOwner = null;
+    this.pausedGame = false;
     this.sceneTime = 0;
     this.preloaded = false;
     this.movedOnce = false;
@@ -106,6 +149,7 @@ export abstract class WorldScene extends Phaser.Scene {
     this.rig.reducedMotion = reduced;
     this.stillness = new Stillness(this.stillThreshold);
     this.inputState = new InputState(this);
+    this.inputState.projectTap = (p) => this.projectTap(p);
 
     // light: a soft ambient wash from above and a tinted vignette
     const amb = Phaser.Display.Color.HexStringToColor(this.layout.tint.ambient).color;
@@ -125,6 +169,7 @@ export abstract class WorldScene extends Phaser.Scene {
     });
 
     this.setup();
+    for (const d of this.discoveries) d.restoreIfDone();
     this.rig.snapTo(this.player.x);
     this.parallax.update(this.rig.D);
     this.ready = true;
@@ -143,7 +188,9 @@ export abstract class WorldScene extends Phaser.Scene {
     this.inputState.enabled = true;
     services.touch.enabled = true;
     void ov.veilOut(2400);
+    this.enterWorld();
     this.onEnter();
+    if (ov.paused || ov.resumeVisible) this.pauseGame(); // paused during the transition
   }
 
   /** Called by main when the player presses Begin on the start screen. */
@@ -153,7 +200,20 @@ export abstract class WorldScene extends Phaser.Scene {
     this.sceneTime = 0;
     this.inputState.enabled = true;
     services.touch.enabled = true;
+    this.enterWorld();
     this.onEnter();
+  }
+
+  /** Chapter entry: checkpoint, title card, screen-reader description, accessible route. */
+  private enterWorld(): void {
+    this.entered = true;
+    const ch = CHAPTERS[this.world];
+    save.checkpoint(this.world);
+    const ov = services.overlay;
+    ov.setMenuNote(save.failed ? LINES.saveFailed : null);
+    ov.chapter(ch.name);
+    ov.describe(`${ch.name}. ${ch.describe}`);
+    ov.setA11yActions(this.a11y ?? this.defaultA11y());
   }
 
   // ---------------------------------------------------------------- hooks
@@ -194,6 +254,7 @@ export abstract class WorldScene extends Phaser.Scene {
     const canvas = this.game.canvas;
     const inp = this.inputState;
     inp.update((sx, sy) => this.rig.screenToWorld(sx, sy, canvas), this.player);
+    this.updateAutoWalk(dt);
 
     this.player.update(dt, inp.move);
     // a tap target we cannot reach must not block stillness
@@ -236,14 +297,28 @@ export abstract class WorldScene extends Phaser.Scene {
       }
     }
 
-    // first-time movement hint
+    // first-time movement hint (the opening chapter only)
     if (inp.active) {
       if (!this.movedOnce && this.moveHintShown) services.overlay.hint(null);
       this.movedOnce = true;
     }
-    if (this.world === 'forest' && !this.movedOnce && !this.moveHintShown && this.inputState.enabled && this.sceneTime > 7) {
+    if (this.world === 'village' && !this.movedOnce && !this.moveHintShown && this.inputState.enabled && this.sceneTime > 7) {
       this.moveHintShown = true;
       services.overlay.hint(tier().isTouch ? LINES.hintMoveTouch : LINES.hintMoveKeys);
+    }
+
+    // discoveries: triggers, hints, Show the way
+    if (this.entered && !this.transitioning) {
+      for (const d of this.discoveries) d.update(dt);
+      const want = this.discoveries.find((d) => d.wantsWay) ?? null;
+      if (want !== this.wayOwner) {
+        this.wayOwner = want;
+        services.overlay.showWay(want ? () => void want.assist() : null);
+      }
+    }
+    if (this.helpTimer > 0) {
+      this.helpTimer -= dt;
+      if (this.helpTimer <= 0 && services.overlay.hintText === LINES.helpNothing) services.overlay.hint(null);
     }
 
     this.sceneUpdate(dt);
@@ -281,7 +356,7 @@ export abstract class WorldScene extends Phaser.Scene {
   }
 
   // ---------------------------------------------------------------- helpers
-  addNpc(x: number, y: number, lines: string[], faceLeft = true): Npc {
+  addNpc(x: number, y: number, lines: string[], faceLeft = true, name?: string): Npc {
     const scale = (TRAVELLER_HEIGHT * 1.02) / (96 * this.Q * SPRITE_OVERSAMPLE);
     const img = this.add
       .image(x, y, 'common:npc')
@@ -291,26 +366,202 @@ export abstract class WorldScene extends Phaser.Scene {
     // the contract draws characters facing right; the old traveller faces the path
     img.setFlipX(faceLeft);
     this.add.image(x, y, 'engine:shadow').setScale(0.55 / this.Q).setAlpha(0.6).setDepth(49);
-    const npc: Npc = { img, x, y, lines, idx: 0, zone: null as unknown as Zone, talking: 0 };
+    const npc: Npc = { img, x, y, lines, idx: 0, zone: null as unknown as Zone, talking: 0, name };
     npc.zone = this.interact.add({
       id: `npc-${x}`,
       x,
       y,
       r: 80,
-      label: LINES.promptTalk,
+      label: LINES.verbs.talk,
       promptY: y - 62,
       enabled: true,
-      onInteract: () => {
-        const line = npc.lines[npc.idx % npc.lines.length];
-        npc.idx++;
-        npc.talking = 5;
-        const p = this.rig.worldToScreen(x, y - 58, this.game.canvas);
-        services.overlay.placeLine(p.x, p.y);
-        services.overlay.npcLine(line, 4800);
-      },
+      onInteract: () => this.talk(npc),
     });
     this.npcs.push(npc);
     return npc;
+  }
+
+  /** Say the NPC's next line above them. */
+  talk(npc: Npc): void {
+    const line = npc.lines[npc.idx % npc.lines.length];
+    npc.idx++;
+    npc.talking = 5;
+    const p = this.rig.worldToScreen(npc.x, npc.y - 58, this.game.canvas);
+    services.overlay.placeLine(p.x, p.y);
+    services.overlay.npcLine(line, 4800);
+    this.events.emit('npc:talk', npc);
+  }
+
+  // ---------------------------------------------------------------- v2 shared systems
+  /** Called by the Discovery constructor. */
+  addDiscovery(d: Discovery): void {
+    this.discoveries.push(d);
+  }
+
+  /** Centre of the walkable band at x. */
+  bandMid(x: number): number {
+    const [a, b] = this.bandAt(x);
+    return (a + b) / 2;
+  }
+
+  /** The recurring warm ivory light (see core/WarmLight.ts). */
+  warmLight(x: number, y: number, opts: WarmLightOpts = {}): WarmLight {
+    return new WarmLight(this, x, y, this.Q, opts);
+  }
+
+  /** The recurring chime motif, panned toward world x (default: centred). */
+  motif(level: MotifLevel, atX?: number): void {
+    const pan = atX === undefined ? 0 : Phaser.Math.Clamp((atX - this.player.x) / 700, -0.8, 0.8);
+    audio.motif(level, pan);
+  }
+
+  /** Nearest point the traveller can actually stand on (gates and band included). */
+  nearestReachable(x: number, y: number): { x: number; y: number } {
+    const c = this.constrain(x, y, this.player.x, this.player.y);
+    return { x: c.x, y: this.clampBandY(c.y, c.x) };
+  }
+
+  private projectTap(p: { x: number; y: number }): { x: number; y: number } {
+    const q = this.nearestReachable(p.x, p.y);
+    // only taps on the ground band count as "reachable"; far scenery gets the marker
+    if (Math.hypot(q.x - p.x, (q.y - p.y) * 0.5) > 24) this.tapMarker(q.x, q.y);
+    return q;
+  }
+
+  /** Subtle ground marker at the nearest reachable point. */
+  tapMarker(x: number, y: number): void {
+    const g = this.add.graphics().setDepth(45.5).setPosition(x, y);
+    g.lineStyle(1.4, 0xfff1cf, 0.85);
+    g.strokeEllipse(0, 0, 30, 10);
+    g.fillStyle(0xfff1cf, 0.28);
+    g.fillEllipse(0, 0, 8, 3);
+    const reduced = settings.data.reducedMotion;
+    g.setScale(reduced ? 1 : 0.6);
+    this.tweens.add({ targets: g, scale: 1, duration: reduced ? 1 : 500, ease: 'Sine.easeOut' });
+    this.tweens.add({ targets: g, alpha: 0, delay: 700, duration: 900, onComplete: () => g.destroy() });
+  }
+
+  /**
+   * Walk the traveller to (x, y) under control (accessible route, Show the way,
+   * stepping stones). Resolves true on arrival, false if the player steers away or
+   * the way is blocked. The target is projected to the nearest reachable point.
+   */
+  autoWalkTo(x: number, y?: number): Promise<boolean> {
+    this.walk?.resolve(false);
+    this.walk = null;
+    if (!this.ready) return Promise.resolve(false);
+    const t = this.nearestReachable(x, y ?? this.player.y);
+    return new Promise((resolve) => {
+      this.walk = { x: t.x, y: t.y, resolve, stuck: 0 };
+    });
+  }
+
+  get autoWalking(): boolean {
+    return !!this.walk;
+  }
+
+  private updateAutoWalk(dt: number): void {
+    const w = this.walk;
+    const inp = this.inputState;
+    if (!w) return;
+    const end = (ok: boolean) => {
+      this.walk = null;
+      w.resolve(ok);
+    };
+    if (inp.steer || this.transitioning) return end(false);
+    if (!inp.enabled) return;
+    const dx = w.x - this.player.x;
+    const dy = w.y - this.player.y;
+    const d = Math.hypot(dx, dy * 2);
+    if (d < 7) return end(true);
+    const slow = Math.min(1, d / 40);
+    const n = Math.max(1, Math.abs(dx) + Math.abs(dy));
+    inp.move.x = Phaser.Math.Clamp((dx / n) * slow * 1.4, -1, 1);
+    inp.move.y = Phaser.Math.Clamp((dy / n) * slow * 1.4, -1, 1);
+    inp.active = true;
+    inp.tapTarget = null;
+    if (this.player.speed < 5 && this.sceneTime > 0.5) {
+      w.stuck += dt;
+      if (w.stuck > 0.9) end(false);
+    } else w.stuck = 0;
+  }
+
+  /** Accessible action route for this chapter (visually hidden until focused). */
+  registerA11y(actions: A11yAction[]): void {
+    this.a11y = actions;
+    if (this.entered) services.overlay.setA11yActions(actions);
+  }
+
+  /** Default route: each discovery's "Move to …" + verb, NPCs, then "Continue to <next>". */
+  defaultA11y(): A11yAction[] {
+    const out: A11yAction[] = [];
+    for (const d of this.discoveries) out.push(...d.a11yActions());
+    for (const n of this.npcs) {
+      if (!n.name) continue;
+      out.push({
+        label: LINES.talkTo(n.name),
+        run: async () => {
+          if (Math.abs(this.player.x - n.x) > 70) await this.autoWalkTo(n.x + (n.img.flipX ? -50 : 50), n.y);
+          this.talk(n);
+        },
+      });
+    }
+    const cont = this.continueAction();
+    if (cont) out.push(cont);
+    return out;
+  }
+
+  /** "Continue to <next chapter>": walks to the exit once it is open. */
+  continueAction(): A11yAction | null {
+    const next = this.next;
+    if (!next) return null;
+    return {
+      label: LINES.continueTo(CHAPTERS[next].to),
+      when: () => this.exitOpen && !this.transitioning,
+      run: () => this.autoWalkTo(this.layout.exit.x + 40),
+    };
+  }
+
+  /** Help (pause menu): assist the nearest unresolved discovery, or a gentle line. */
+  help(): void {
+    if (!this.ready || this.transitioning) return;
+    const open = this.discoveries.filter((d) => d.state === 'idle');
+    open.sort((a, b) => a.distance(this.player.x) - b.distance(this.player.x));
+    if (open[0]) {
+      void open[0].assist();
+      return;
+    }
+    if (this.exitOpen && this.next) {
+      void this.autoWalkTo(this.layout.exit.x + 40);
+      return;
+    }
+    services.overlay.hint(LINES.helpNothing);
+    this.helpTimer = 7;
+  }
+
+  /** Pause menu / background: stop movement, update, tweens, timers and audio. */
+  pauseGame(): void {
+    if (this.pausedGame) return;
+    this.pausedGame = true;
+    services.touch.reset();
+    services.overlay.prompt(null);
+    audio.pause();
+    if (this.sys.isActive()) this.scene.pause();
+  }
+
+  resumeGame(): void {
+    if (!this.pausedGame) return;
+    this.pausedGame = false;
+    this.input.keyboard?.resetKeys();
+    if (this.sys.isPaused()) this.scene.resume();
+    audio.resume();
+  }
+
+  /** Restart chapter (confirmed in the pause menu): forget its discoveries and start it again. */
+  restartChapter(): void {
+    save.clearChapter(this.world);
+    if (this.world === 'clearing') gameState.warm = false;
+    this.goTo(this.world);
   }
 
   /** Expanding soft light ring (chime tone travelling, lake motif…). */
@@ -342,6 +593,7 @@ export abstract class WorldScene extends Phaser.Scene {
     services.touch.reset();
     services.overlay.prompt(null);
     services.overlay.hint(null);
+    services.overlay.showWay(null);
     audio.setSoundscape('silence');
     void services.overlay.veilIn(2000).then(() => {
       this.scene.start(SCENE_FOR_WORLD[next], data);
@@ -349,6 +601,10 @@ export abstract class WorldScene extends Phaser.Scene {
   }
 
   private cleanup(): void {
+    this.walk?.resolve(false);
+    this.walk = null;
+    services.overlay.showWay(null);
+    services.overlay.setA11yActions([]);
     this.particles?.destroy();
     this.stillness?.removeAllListeners();
     this.player?.removeAllListeners();

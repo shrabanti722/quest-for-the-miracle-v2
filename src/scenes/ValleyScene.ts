@@ -15,14 +15,15 @@
 import Phaser from 'phaser';
 import { audio, type Material } from '../audio/AudioDirector';
 import { fogWhoosh, ghostStep, mergeShimmer, peelBreath, resolveBloom, resolvedPad, resolvedWind } from '../audio/synths/valley';
-import { gameState, tier } from '../core/GameState';
+import { tier } from '../core/GameState';
 import { HintEscalation } from '../core/Interactables';
 import type { Mote } from '../core/Particles';
 import { SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT, travellerKey } from '../core/Player';
+import { save } from '../core/Save';
 import { services } from '../core/services';
 import { settings } from '../core/Settings';
 import { WorldScene } from '../core/WorldScene';
-import { LINES } from '../data/lines';
+import { VALLEY_TEXT } from '../data/text/valley';
 import type { Pt } from '../data/worlds';
 
 type ForkKey = 'up' | 'down' | 'up2' | 'straight';
@@ -138,7 +139,6 @@ interface SkyStar {
 export class ValleyScene extends WorldScene {
   readonly world = 'valley' as const;
   readonly soundscape = 'valley' as const;
-  override readonly next = 'sky' as const;
   override readonly stillThreshold = 3;
 
   private P!: ValleyPoints;
@@ -186,7 +186,7 @@ export class ValleyScene extends WorldScene {
 
   override init(data: object): void {
     super.init(data);
-    this.solved = gameState.valleySolved;
+    this.solved = save.has('valley-path');
     this.merging = false;
     this.looping = false;
     this.loops = 0;
@@ -290,7 +290,7 @@ export class ValleyScene extends WorldScene {
       (stage) => {
         this.hintStage = stage;
         if (stage === 2) this.hintDoubleTimer = 0.5;
-        if (stage === 3) services.overlay.hint(LINES.hintValley);
+        if (stage === 3) services.overlay.hint(VALLEY_TEXT.sitBeside);
       },
       () => {
         this.hintStage = 0;
@@ -426,7 +426,7 @@ export class ValleyScene extends WorldScene {
     audio.play('sfx', peelBreath(0));
     if (!this.doublesSeen) {
       this.doublesSeen = true;
-      this.time.delayedCall(1400, () => !this.solved && services.overlay.caption(LINES.capDoubles));
+      this.time.delayedCall(1400, () => !this.solved && services.overlay.caption(VALLEY_TEXT.capDoubles));
     }
   }
 
@@ -565,7 +565,7 @@ export class ValleyScene extends WorldScene {
         this.inputState.enabled = true;
         services.touch.enabled = true;
       });
-      if (this.loops === 2) this.time.delayedCall(1600, () => services.overlay.caption(LINES.capValleyLoop));
+      if (this.loops === 2) this.time.delayedCall(1600, () => services.overlay.caption(VALLEY_TEXT.loop));
     });
   }
 
@@ -627,9 +627,9 @@ export class ValleyScene extends WorldScene {
     this.time.delayedCall(11500, () => {
       this.merging = false;
       this.solved = true;
-      gameState.valleySolved = true;
+      save.discover('valley-path'); // v2: persisted (world agent: convert to a Discovery)
       this.exitOpen = true;
-      void services.overlay.clue(LINES.clueValley);
+      void services.overlay.clue(VALLEY_TEXT.clue);
       if (this.transitioning) return;
       this.inputState.enabled = true;
       services.touch.enabled = true;
@@ -641,7 +641,7 @@ export class ValleyScene extends WorldScene {
     this.tweens.add({ targets: this.lift, v: 1, duration: 8000, ease: 'Sine.easeInOut' });
     this.tweens.add({ targets: this.night, v: 1, duration: 14000, ease: 'Sine.easeInOut' });
     this.lightRing(pl.x, pl.y - 24, 14, 7000, 60, 0xf6f2ff).setAlpha(0.16);
-    this.time.delayedCall(1200, () => services.overlay.caption(LINES.capFogLifts, 5000));
+    this.time.delayedCall(1200, () => services.overlay.caption(VALLEY_TEXT.capFogLifts, 5000));
     for (const m of this.mistMotes) {
       const dir = m.ax < pl.x ? -1 : 1;
       this.tweens.add({

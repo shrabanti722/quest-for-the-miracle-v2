@@ -4,7 +4,10 @@ import { audio } from './audio/AudioDirector';
 import { assetReport } from './core/Assets';
 import { detectTier } from './core/DeviceTier';
 import { gameState } from './core/GameState';
+import { save } from './core/Save';
 import { services } from './core/services';
+import { settings } from './core/Settings';
+import { startOptions } from './core/startup';
 import { currentScene } from './core/WorldScene';
 import { BootScene } from './scenes/BootScene';
 import { ClearingScene } from './scenes/ClearingScene';
@@ -13,6 +16,8 @@ import { LakeScene } from './scenes/LakeScene';
 import { MountainScene } from './scenes/MountainScene';
 import { SkyScene } from './scenes/SkyScene';
 import { ValleyScene } from './scenes/ValleyScene';
+import { VillageScene } from './scenes/VillageScene';
+import { meditationUrl, openMeditation } from './services/meditation';
 import { Overlay } from './ui/Overlay';
 import { TouchControls } from './ui/TouchControls';
 
@@ -26,27 +31,86 @@ overlay.isTouch = tier.isTouch;
 services.overlay = overlay;
 services.touch = new TouchControls(document.getElementById('game')!, document.getElementById('ui')!, tier.isTouch);
 
+const syncMotionClass = () => document.documentElement.classList.toggle('reduce-motion', settings.data.reducedMotion);
+syncMotionClass();
+settings.onChange(syncMotionClass);
+
 const Q = tier.Q;
 const game = new Phaser.Game({
   type: Phaser.WEBGL,
   parent: 'game',
   width: Math.round(1280 * Q),
   height: Math.round(720 * Q),
-  backgroundColor: '#efe7fa',
+  backgroundColor: '#0e1430',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   render: { antialias: true, pixelArt: false, roundPixels: false, powerPreference: 'high-performance' },
   input: { keyboard: true, mouse: false, touch: false, gamepad: false },
   audio: { noAudio: true },
   banner: false,
-  scene: [BootScene, ForestScene, LakeScene, MountainScene, ValleyScene, SkyScene, ClearingScene],
+  scene: [BootScene, VillageScene, ForestScene, LakeScene, MountainScene, ValleyScene, SkyScene, ClearingScene],
 });
 
-overlay.onBegin(() => {
+// ---------------------------------------------------------------- start screen
+const opts = startOptions();
+overlay.setStartOptions(opts.hasSave, opts.chapterName, (mode) => {
   gameState.begun = true;
   void audio.unlock(); // inside the click gesture (mobile autoplay policy)
-  overlay.hideStart();
   if (tier.isTouch) document.documentElement.requestFullscreen?.().catch(() => {});
-  currentScene()?.begin();
+  const scene = currentScene();
+  if (mode === 'new' && opts.hasSave) {
+    // Begin anew: forget the save and walk out of the village again
+    save.reset();
+    gameState.warm = false;
+    overlay.veilNow();
+    overlay.hideStart();
+    if (scene) scene.scene.start('Village', {});
+    return;
+  }
+  overlay.hideStart();
+  scene?.begin();
+});
+
+// ---------------------------------------------------------------- pause, help, restart, exit, background
+overlay.hooks = {
+  pauseChanged(paused) {
+    const s = currentScene();
+    if (paused) {
+      s?.pauseGame();
+      audio.pause();
+    } else {
+      s?.resumeGame();
+      audio.resume();
+    }
+  },
+  help() {
+    currentScene()?.help();
+  },
+  restartChapter() {
+    currentScene()?.restartChapter();
+  },
+  exit() {
+    void overlay.veilIn(1200).then(() => window.location.assign(window.location.pathname));
+  },
+  resumeFromBackground() {
+    currentScene()?.resumeGame();
+    audio.resume();
+  },
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (!overlay.playing) return;
+  if (document.hidden) {
+    currentScene()?.pauseGame();
+    audio.pause();
+  } else if (!overlay.paused) overlay.showResumeScreen();
+});
+
+// Back from the meditation while the game is still open (host app event).
+window.addEventListener('miracle:return', () => {
+  const s = currentScene();
+  save.setAfter(true);
+  gameState.warm = true;
+  if (s && s.world === 'clearing') s.scene.start('Clearing', { warm: true });
 });
 
 // Dev / test hooks.
@@ -54,13 +118,13 @@ overlay.onBegin(() => {
   game,
   tier,
   gameState,
+  save,
   assetReport,
   audio,
+  overlay,
+  meditation: { url: meditationUrl, open: openMeditation },
   scene: () => currentScene(),
 };
-
-// The meditation handoff is a stub: log it so integrators can see it fire.
-window.addEventListener('miracle:handoff', () => console.info('[quest] miracle:handoff dispatched'));
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   void import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true }));

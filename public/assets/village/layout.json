@@ -1,0 +1,84 @@
+{
+  "world": "village",
+  "width": 2400,
+  "height": 720,
+  "band": [
+    540,
+    630
+  ],
+  "spawn": {
+    "x": 250,
+    "y": 592
+  },
+  "exit": {
+    "x": 2290
+  },
+  "tint": {
+    "ambient": "#f1d6c4",
+    "shadow": "#232a4a"
+  },
+  "layers": [
+    {
+      "key": "sky",
+      "file": "sky.svg",
+      "scrollFactor": 0.0,
+      "depth": 0,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "key": "far",
+      "file": "far.svg",
+      "scrollFactor": 0.12,
+      "depth": 10,
+      "width": 1415,
+      "height": 720
+    },
+    {
+      "key": "mid",
+      "file": "mid.svg",
+      "scrollFactor": 0.35,
+      "depth": 20,
+      "width": 1672,
+      "height": 720
+    },
+    {
+      "key": "near",
+      "file": "near.svg",
+      "scrollFactor": 0.7,
+      "depth": 30,
+      "width": 2064,
+      "height": 720
+    },
+    {
+      "key": "ground",
+      "file": "ground.svg",
+      "scrollFactor": 1.0,
+      "depth": 40,
+      "width": 2400,
+      "height": 720
+    },
+    {
+      "key": "fore",
+      "file": "fore.svg",
+      "scrollFactor": 1.25,
+      "depth": 100,
+      "width": 2680,
+      "height": 720
+    }
+  ],
+  "points": {
+    "well": {
+      "x": 430,
+      "y": 552
+    },
+    "wellWater": {
+      "x": 430,
+      "y": 515
+    },
+    "npc": {
+      "x": 1000,
+      "y": 574
+    }
+  }
+}

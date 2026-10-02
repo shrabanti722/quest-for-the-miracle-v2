@@ -21,14 +21,15 @@ import { audio, type Material } from '../audio/AudioDirector';
 import type { Bed } from '../audio/synths/beds';
 import { gustBed, lightAppears, lightTouches } from '../audio/synths/mountain';
 import { BASE_ZOOM } from '../core/CameraRig';
-import { gameState, tier } from '../core/GameState';
+import { tier } from '../core/GameState';
 import { HintEscalation } from '../core/Interactables';
 import type { Mote } from '../core/Particles';
+import { save } from '../core/Save';
 import { services } from '../core/services';
 import { settings } from '../core/Settings';
 import { loadSprite } from '../core/SvgLayerLoader';
 import { WorldScene } from '../core/WorldScene';
-import { LINES } from '../data/lines';
+import { MOUNTAIN_TEXT } from '../data/text/mountain';
 import { assetBase, type Pt } from '../data/worlds';
 
 // ------------------------------------------------------------------ data
@@ -115,7 +116,6 @@ interface Streak {
 export class MountainScene extends WorldScene {
   readonly world = 'mountain' as const;
   readonly soundscape = 'mountain' as const;
-  override readonly next = 'valley' as const;
   override readonly stillThreshold = 3;
 
   private P!: MountainPoints;
@@ -198,7 +198,7 @@ export class MountainScene extends WorldScene {
     this.glow = { v: 0 };
     this.descentMist = [];
     this.glintA = 0;
-    this.solved = gameState.mountainSolved;
+    this.solved = save.has('mountain-summit');
   }
 
   override create(): void {
@@ -302,7 +302,7 @@ export class MountainScene extends WorldScene {
     this.cameras.main.setBackgroundColor('#e6d8e8');
     this.exitOpen = this.solved;
 
-    this.addNpc(P.npc.x, P.npc.y, LINES.npcMountain);
+    this.addNpc(P.npc.x, P.npc.y, MOUNTAIN_TEXT.npc);
 
     // far below the world's bottom edge (only seen while the view is dollied out)
     this.abyss = this.add.rectangle(-200, 690, this.layout.width + 400, 400, 0xe6d8e8).setOrigin(0, 0).setDepth(9);
@@ -410,7 +410,7 @@ export class MountainScene extends WorldScene {
     this.hints = new HintEscalation(
       (stage) => {
         this.hintStage = stage;
-        if (stage === 3) services.overlay.hint(LINES.hintMountain);
+        if (stage === 3) services.overlay.hint(MOUNTAIN_TEXT.hintClimb);
       },
       () => {
         this.hintStage = 0;
@@ -420,7 +420,7 @@ export class MountainScene extends WorldScene {
     this.summitHints = new HintEscalation(
       (stage) => {
         this.summitStage = stage;
-        if (stage === 3) services.overlay.hint(LINES.hintSummit);
+        if (stage === 3) services.overlay.hint(MOUNTAIN_TEXT.hintSummit);
       },
       () => {
         this.summitStage = 0;
@@ -542,7 +542,7 @@ export class MountainScene extends WorldScene {
         G.dur = this.hintStage >= 1 ? 1.9 : 1.25;
         G.pushed = 0;
         G.walked = false;
-        if (this.gustCount === 0 || this.hintStage >= 2) services.overlay.caption(LINES.capWindRise, 3200);
+        if (this.gustCount === 0 || this.hintStage >= 2) services.overlay.caption(MOUNTAIN_TEXT.capWindRise, 3200);
       }
     } else {
       G.t += dt;
@@ -550,7 +550,7 @@ export class MountainScene extends WorldScene {
         G.phase = 'gust';
         G.t = 0;
         G.dur = 2.6 + alt * 0.8;
-        if (this.gustCount === 0) services.overlay.caption(LINES.capGust, 3500);
+        if (this.gustCount === 0) services.overlay.caption(MOUNTAIN_TEXT.capGust, 3500);
         this.gustCount++;
       } else if (G.phase === 'gust' && G.t >= G.dur) {
         G.phase = 'fade';
@@ -732,7 +732,7 @@ export class MountainScene extends WorldScene {
     audio.duck('ambience', 0, 0.25);
     audio.duck('music', 0, 1.2);
     this.bed?.setLevel?.(0);
-    services.overlay.caption(LINES.capSummitQuiet, 4200);
+    services.overlay.caption(MOUNTAIN_TEXT.capSummitQuiet, 4200);
     for (const s of this.streaks) s.vx *= 0.15;
     if (this.solved) this.phase = 'done';
   }
@@ -756,7 +756,7 @@ export class MountainScene extends WorldScene {
     const halo = this.add.image(x, y, 'common:orb').setTint(0xffc27a).setDepth(50.39).setAlpha(0).setScale(0.05);
     this.light = { img, core, halo, x, y, a: 0, s: 0 };
     audio.play('sfx', lightAppears);
-    this.time.delayedCall(500, () => services.overlay.caption(LINES.capLightNear, 4500));
+    this.time.delayedCall(500, () => services.overlay.caption(MOUNTAIN_TEXT.capLightNear, 4500));
   }
 
   private updateLight(dt: number): void {
@@ -828,7 +828,7 @@ export class MountainScene extends WorldScene {
 
   private touchChest(): void {
     this.solved = true;
-    gameState.mountainSolved = true;
+    save.discover('mountain-summit'); // v2: persisted (world agent: convert to a Discovery)
     audio.play('sfx', lightTouches);
     // a brief warmth in the chest, then it settles back (the real inner glow is kept for the finale)
     this.glow.v = 0;
@@ -841,7 +841,7 @@ export class MountainScene extends WorldScene {
     });
     this.lightRing(this.player.x, this.player.y - 24, 2.2, 2200, 60, 0xffe6c0);
     this.time.delayedCall(1400, () => {
-      void services.overlay.clue(LINES.clueMountain);
+      void services.overlay.clue(MOUNTAIN_TEXT.clue);
       this.exitOpen = true;
       this.partMist(false);
       // the world breathes again, softly

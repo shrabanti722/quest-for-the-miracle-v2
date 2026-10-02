@@ -1,18 +1,15 @@
 import type { DeviceTier } from './DeviceTier';
 
-/** Journey order: forest → lake → mountain → valley → sky → clearing. */
-export type WorldKey = 'forest' | 'lake' | 'mountain' | 'valley' | 'sky' | 'clearing';
+/** Journey order (v2): village → forest → lake → mountain → valley → sky → clearing. See data/chapters.ts. */
+export type WorldKey = 'village' | 'forest' | 'lake' | 'mountain' | 'valley' | 'sky' | 'clearing';
 
-/** Cross-scene state for one run. */
+/**
+ * Cross-scene state for one run (not persisted: see core/Save.ts for checkpoints
+ * and discoveries).
+ */
 export const gameState = {
   begun: false,
-  forestSolved: false,
-  lakeSolved: false,
-  mountainSolved: false,
-  valleySolved: false,
-  skySolved: false,
-  finaleReached: false,
-  /** After the meditation handoff: warm, free-wander clearing. */
+  /** After the ending (Stay in the clearing / back from meditation): warm, free-wander clearing. */
   warm: false,
   debug: false,
   tier: null as DeviceTier | null,
@@ -20,6 +17,7 @@ export const gameState = {
 };
 
 export const SCENE_FOR_WORLD: Record<WorldKey, string> = {
+  village: 'Village',
   forest: 'Forest',
   lake: 'Lake',
   mountain: 'Mountain',

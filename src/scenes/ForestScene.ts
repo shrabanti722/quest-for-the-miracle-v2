@@ -1,34 +1,35 @@
 /**
- * Trailhead + Forest of Noise — the sound-trail puzzle.
+ * Forest of Whispers (v1 scene, minimally converted in v2 Phase 1; the forest
+ * agent reworks it).
  *
  * The forest is busy: birds, rustle, petals, false glimmers off the path.
  * Stand still for 2 s (anywhere past the trailhead) and the ambience ducks, a
- * faint bell becomes audible, panned toward the hidden wind chime, and light
- * orbs trace the way. Ring the chime → a ring of light travels out, the exit
- * mist parts, clue card.
+ * faint bell becomes audible, panned toward the wind chime, and light orbs trace
+ * the way. The reveal is a Discovery ('forest-chime'): 3 s still near the chime,
+ * or Listen, or Show the way → a ring of light travels out, the exit mist parts,
+ * clue line.
  */
 import Phaser from 'phaser';
 import { audio, type Material } from '../audio/AudioDirector';
-import { gameState } from '../core/GameState';
-import { HintEscalation, type Zone } from '../core/Interactables';
+import { Discovery } from '../core/Discovery';
+import { HintEscalation } from '../core/Interactables';
 import type { Mote } from '../core/Particles';
 import { SPRITE_OVERSAMPLE } from '../core/Player';
 import { services } from '../core/services';
 import { WorldScene } from '../core/WorldScene';
 import { LINES } from '../data/lines';
+import { FOREST_TEXT } from '../data/text/forest';
 import type { ForestPoints } from '../data/worlds';
 import { VISTA_ZOOM } from '../core/CameraRig';
 
 export class ForestScene extends WorldScene {
   readonly world = 'forest' as const;
   readonly soundscape = 'forest' as const;
-  override readonly next = 'lake' as const;
   override readonly stillThreshold = 2;
 
   private P!: ForestPoints;
   private chime!: Phaser.GameObjects.Image;
   private chimeGlow!: Phaser.GameObjects.Image;
-  private chimeZone!: Zone;
   private heardBell = false;
   private solved = false;
   private hiddenLights: Mote[] = [];
@@ -48,7 +49,7 @@ export class ForestScene extends WorldScene {
   override init(data: object): void {
     super.init(data);
     this.heardBell = false;
-    this.solved = gameState.forestSolved;
+    this.solved = false;
     this.hiddenLights = [];
     this.exitMist = [];
     this.listening = false;
@@ -59,7 +60,6 @@ export class ForestScene extends WorldScene {
     this.P = this.layout.points as unknown as ForestPoints;
     const P = this.P;
     this.zoneStart = Math.max(900, Math.min(P.npc.x + 700, P.chime.x - 1400));
-    this.addNpc(P.npc.x, P.npc.y, LINES.npcTrailhead);
 
     this.particles.wind = 34;
     this.particles.setPetals(46);
@@ -89,17 +89,17 @@ export class ForestScene extends WorldScene {
       .setOrigin(0.5, 1)
       .setScale(s)
       .setDepth(49 + (P.chime.y - 540) / 1000)
-      .setAlpha(this.solved ? 1 : 0.35)
-      .setTint(this.solved ? 0xffffff : 0x9a90b8);
-    this.chimeZone = this.interact.add({
-      id: 'chime',
-      x: P.chime.x,
-      y: Math.max(P.chime.y, this.layout.band[0] + 10),
-      r: 90,
-      label: LINES.promptChime,
-      promptY: P.chime.y - 80,
-      enabled: false,
-      onInteract: () => this.ringChime(),
+      .setAlpha(0.35)
+      .setTint(0x9a90b8);
+    new Discovery(this, {
+      id: 'forest-chime',
+      zone: { x0: P.chime.x - 300, x1: P.chime.x + 120 },
+      verb: LINES.verbs.listen,
+      verbAt: { x: P.chime.x, y: Math.max(P.chime.y, this.layout.band[0] + 10), r: 110 },
+      name: FOREST_TEXT.chimeName,
+      hint: FOREST_TEXT.hint,
+      onStart: () => this.ringChime(),
+      restore: () => this.showSolved(),
     });
 
     // the exit is veiled in mist until the chime sounds
@@ -110,19 +110,23 @@ export class ForestScene extends WorldScene {
       ...this.particles.mist(mx - 40, P.exitMist.y + 40, 4, 200, 1.0, 0.85, 57),
     ];
     this.exitMist.forEach((m) => (m.converges = false));
-    if (this.solved) this.partMist(true);
-    this.exitOpen = this.solved;
+    this.exitOpen = false;
 
+    // world cues only (the text hint and Show the way come from the Discovery)
     this.hints = new HintEscalation(
-      (stage) => {
-        this.hintStage = stage;
-        if (stage === 3) services.overlay.hint(LINES.hintForest);
-      },
-      () => {
-        this.hintStage = 0;
-        services.overlay.hint(null);
-      },
+      (stage) => (this.hintStage = stage),
+      () => (this.hintStage = 0),
     );
+  }
+
+  /** Completed state, instantly (reload / revisit). */
+  private showSolved(): void {
+    this.solved = true;
+    this.heardBell = true;
+    this.chime.setAlpha(1).clearTint();
+    this.chimeGlow.setAlpha(0.3);
+    this.partMist(true);
+    this.exitOpen = true;
   }
 
   protected override constrain(x: number, y: number, px: number, py: number): { x: number; y: number } {
@@ -155,12 +159,11 @@ export class ForestScene extends WorldScene {
     this.traceToChime(4);
     if (!this.heardBell) {
       this.heardBell = true;
-      services.overlay.caption(LINES.capBell);
+      services.overlay.caption(FOREST_TEXT.capBell);
       services.overlay.hint(null);
       this.tweens.add({ targets: this.chime, alpha: 1, duration: 2500 });
       this.chime.setTint(0xffffff);
       this.tweens.add({ targets: this.chimeGlow, alpha: 0.45, duration: 2500 });
-      this.chimeZone.enabled = true;
     }
   }
 
@@ -189,16 +192,18 @@ export class ForestScene extends WorldScene {
     }
   }
 
-  private ringChime(): void {
-    if (this.solved) return;
+  /** The reveal (Discovery onStart): visible within a second, done after ~3 s. */
+  private ringChime(): Promise<void> {
     this.solved = true;
-    gameState.forestSolved = true;
-    this.chimeZone.enabled = false;
+    this.heardBell = true;
     services.overlay.hint(null);
     const P = this.P;
+    this.tweens.add({ targets: this.chime, alpha: 1, duration: 600 });
+    this.chime.clearTint();
     audio.chime(Phaser.Math.Clamp((P.chime.x - this.player.x) / 500, -0.6, 0.6));
+    this.time.delayedCall(900, () => this.motif('soft', P.chime.x));
     audio.duck('ambience', 0.55, 1);
-    services.overlay.caption(LINES.capChime);
+    services.overlay.caption(FOREST_TEXT.capChime);
     this.chimeSwing = 1;
     this.tweens.add({ targets: this.chimeGlow, alpha: 0.9, scale: 3 / this.Q, duration: 600, yoyo: true, hold: 800 });
     // the tone travels outward as rings of light
@@ -214,11 +219,12 @@ export class ForestScene extends WorldScene {
     );
     this.time.delayedCall(1500, () => {
       this.partMist(false);
-      services.overlay.caption(LINES.capMist);
+      services.overlay.caption(FOREST_TEXT.capMist);
       this.exitOpen = true;
       audio.duck('ambience', 1, 4);
     });
-    this.time.delayedCall(2600, () => void services.overlay.clue(LINES.clueForest));
+    this.time.delayedCall(2600, () => void services.overlay.clue(FOREST_TEXT.clue));
+    return new Promise((r) => this.time.delayedCall(3000, r));
   }
 
   private partMist(instant: boolean): void {

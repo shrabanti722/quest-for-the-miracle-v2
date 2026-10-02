@@ -1,49 +1,66 @@
-/** All player-facing text lives here: NPC lines (GDD §7), clues, hints, captions. */
+/**
+ * Shared UI copy (start screen, pause menu, help, movement hints, interaction
+ * verbs, meditation states). World copy lives in data/text/<world>.ts, owned by
+ * each world. All lines are proposed original copy for content review.
+ */
 export const LINES = {
   title: 'The Quest for the Miracle',
-  startSub: 'A quiet walk. Headphones welcome.',
+  startSub: 'A quiet walk toward a light that seems to be calling.',
   begin: 'Begin',
+  continue: 'Continue',
+  beginAnew: 'Begin anew',
+  continueFrom: (chapter: string) => `Continue from ${chapter}`,
+  loading: 'gathering the light…',
 
-  npcTrailhead: ['They say the Miracle is beyond the mountain.', 'If you find it, you will know.'],
-  npcMountain: ['I reached the top once. I came down to look again.', 'Up there, they say, you can see everything.'],
-  npcLake: ['I searched for years. Perhaps I was looking in the wrong way.', 'Some hear it. Some see it. Some say it cannot be found.'],
+  // pause menu
+  pause: 'Pause',
+  paused: 'Paused',
+  resume: 'Resume',
+  music: 'Music',
+  ambience: 'Ambience',
+  cues: 'Cues',
+  captions: 'Captions',
+  reduceMotion: 'Reduce motion',
+  help: 'Help',
+  restartChapter: 'Restart chapter',
+  restartConfirm: 'Restart this chapter? What you found here will be forgotten; earlier chapters are kept.',
+  restartYes: 'Restart',
+  cancel: 'Cancel',
+  exit: 'Exit to title',
+  controlsKeys: 'Walk: arrow keys or WASD. Act: E or Space. Pause: Esc or P. Tab reaches the accessible actions.',
+  controlsTouch: 'Tap where you want to go, or drag to walk. Tap the labelled button to act.',
+  saveFailed: 'Progress can’t be saved on this device right now; you can keep playing.',
+  welcomeBack: 'The journey waited for you.',
 
-  clueForest: 'Some things are heard only when everything else becomes quiet.',
-  clueLake: 'What you seek becomes visible when you stop chasing it.',
-  clueMountain: 'You came a long way. Were you ever far from it?',
-  clueValley: 'Not every thought is a path.',
-  clueSky: 'You have looked everywhere.',
-  finale1: 'The Miracle was never somewhere else.',
-  finaleCta: 'Experience it.',
-  handoffStub: 'The meditation would begin here.',
-  returnLabel: 'Return',
-
+  // help and hints
+  helpNothing: 'Walk on, or stop for a while near anything that catches your eye.',
+  showTheWay: 'Show the way',
   hintMoveKeys: 'Arrow keys or WASD to walk',
-  hintMoveTouch: 'Drag anywhere to walk, or tap where you want to go',
-  hintForest: 'Be still. Listen.',
-  hintLake: 'Let the water settle.',
-  hintMountain: 'Let the wind pass.',
-  hintSummit: 'Stay. Look around.',
-  hintValley: 'Sit with the one who is still.',
-  hintSky: 'There is nowhere to go.',
-  hintClearing: 'Rest here a while.',
+  hintMoveTouch: 'Tap where you want to go, or drag to walk',
+  pressKey: 'E',
 
-  promptTalk: 'listen',
-  promptChime: 'ring the chime',
+  // interaction verbs (zone labels: capitalised verbs)
+  verbs: {
+    listen: 'Listen',
+    examine: 'Examine',
+    sit: 'Sit',
+    lookUp: 'Look up',
+    touchWater: 'Touch the water',
+    talk: 'Talk',
+    continue: 'Continue',
+  },
+  moveTo: (what: string) => `Move to ${what}`,
+  talkTo: (who: string) => `Talk to ${who}`,
+  continueTo: (where: string) => `Continue to ${where}`,
 
-  capBell: 'a faint bell, somewhere to the east',
-  capChime: 'the chime rings out through the trees',
-  capMist: 'the mist draws back',
-  capWaterStill: 'the water grows quiet',
-  capStones: 'stones rise softly from the water',
-  capTone: 'a low, clear tone, the one from the forest',
-  capWindRise: 'the ribbons lift',
-  capGust: 'a gust sweeps the slope',
-  capSummitQuiet: 'the wind drops away',
-  capLightNear: 'a small light, close by',
-  capValleyLoop: 'this stone again',
-  capDoubles: 'footsteps that are not yours',
-  capFogLifts: 'the fog thins',
-  capStars: 'stars, one by one',
-  capDawn: 'the sky begins to pale',
+  // meditation handoff (GDD §6, §11)
+  invitation: 'You have travelled far. Rest here a while.',
+  beginMeditation: 'Begin meditation',
+  stayInClearing: 'Stay in the clearing',
+  meditationFailed: 'The meditation couldn’t open.',
+  tryAgain: 'Try again',
+  meditationPlaceholder: 'The meditation would begin here.',
+  returnToClearing: 'Return to the clearing',
 };
+
+export type Verb = (typeof LINES.verbs)[keyof typeof LINES.verbs];

@@ -3,18 +3,28 @@
  *
  *   beds/one-shots → bus (volume) → busDuck → master → soft low-pass → compressor → out
  *
- * Buses: music, ambience, sfx. Ambience also has a stillness gain, so the
- * ambience bed softens as the player becomes still (the core mechanic).
+ * Buses: music, ambience, sfx (shown in the UI as Music / Ambience / Cues; the
+ * settings keys stay music / ambience / sfx). Ambience also has a stillness gain,
+ * so the ambience bed softens as the player becomes still.
  * Audio starts only after `unlock()` is called from a user gesture.
+ *
+ * Shared v2 API:
+ *   audio.motif('faint' | 'soft' | 'full', pan?)  the recurring chime motif (synths/motif.ts)
+ *   audio.pause() / audio.resume()                pause menu + background (the game decides when to resume)
  */
 import { settings } from '../core/Settings';
 import { makeNoise, rand, type NoiseBank } from './synths/noise';
 import { pad, rustle, water, wind, type Bed } from './synths/beds';
 export type { Bed, NoiseBank };
-import { birdPhrase, distantBell, footstep, signatureTone, softTick, stoneRise, windChime, type Material } from './synths/oneshots';
+import { birdPhrase, distantBell, footstep, softTick, stoneRise, windChime, type Material } from './synths/oneshots';
+import { motif, type MotifLevel } from './synths/motif';
+import { villageBed } from './synths/village';
+export type { MotifLevel };
 
+/** 'sfx' is labelled "Cues" in the UI. */
 export type Bus = 'music' | 'ambience' | 'sfx';
-export type Soundscape = 'forest' | 'lake' | 'mountain' | 'valley' | 'sky' | 'clearing' | 'clearing-warm' | 'silence';
+export const BUS_LABEL: Record<Bus, string> = { music: 'Music', ambience: 'Ambience', sfx: 'Cues' };
+export type Soundscape = 'village' | 'forest' | 'lake' | 'mountain' | 'valley' | 'sky' | 'clearing' | 'clearing-warm' | 'silence';
 /** Builds an extra bed / one-shot on a bus (world scenes keep their own synths in src/audio/synths/<world>.ts). */
 export type BedFactory = (ctx: AudioContext, dest: AudioNode, noise: NoiseBank) => Bed;
 export type OneShot = (ctx: AudioContext, dest: AudioNode, noise: NoiseBank) => void;
@@ -36,9 +46,23 @@ class AudioDirectorImpl {
   private nextBird = 0;
   private nextSignature = 0;
   private birdDensity = 0;
+  /** paused by the game (pause menu / background); only resume() restarts audio */
+  paused = false;
 
   get ready(): boolean {
     return !!this.ctx && this.ctx.state === 'running';
+  }
+
+  /** Pause menu or tab hidden: suspend everything. */
+  pause(): void {
+    this.paused = true;
+    void this.ctx?.suspend();
+  }
+
+  /** Resume after pause (never automatic on tab return: the game shows Resume first). */
+  resume(): void {
+    this.paused = false;
+    if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume();
   }
 
   /** Must be called from a user gesture (the Begin button). */
@@ -71,14 +95,13 @@ class AudioDirectorImpl {
       this.stillGain.connect(this.busGain.ambience);
       this.applyVolumes();
       settings.onChange(() => this.applyVolumes());
+      // hidden tab: always suspend; coming back is the game's decision (Resume screen)
       document.addEventListener('visibilitychange', () => {
-        if (!this.ctx) return;
-        if (document.hidden) void this.ctx.suspend();
-        else void this.ctx.resume();
+        if (this.ctx && document.hidden) void this.ctx.suspend();
       });
       this.timer = window.setInterval(() => this.tick(), 120);
     }
-    if (this.ctx.state !== 'running') await this.ctx.resume();
+    if (this.ctx.state !== 'running' && !this.paused) await this.ctx.resume();
     this.buildScape();
   }
 
@@ -155,6 +178,9 @@ class AudioDirectorImpl {
     this.birdDensity = 0;
     this.nextSignature = Infinity;
     switch (s) {
+      case 'village':
+        this.beds.push(villageBed(ctx, amb, this.noise));
+        break;
       case 'forest':
         this.beds.push(wind(ctx, amb, this.noise, 0.07, 480));
         this.rustleBed = rustle(ctx, amb, this.noise);
@@ -246,8 +272,8 @@ class AudioDirectorImpl {
       this.nextBird = now + rand(1.2, 4.5) / this.birdDensity;
     }
     if (now >= this.nextSignature) {
-      // the faint signature tone: present all along, audible mostly when the forest quiets
-      signatureTone(ctx, this.dest('music'), 'faint');
+      // the faint motif: present all along, audible mostly when the forest quiets
+      motif(ctx, this.dest('sfx'), 'faint', rand(-0.4, 0.6));
       this.nextSignature = now + rand(22, 28);
     }
   }
@@ -263,8 +289,13 @@ class AudioDirectorImpl {
   chime(pan = 0): void {
     if (this.ready) windChime(this.ctx!, this.dest('sfx'), 0.07, pan, 9);
   }
+  /** The recurring chime motif (forest, lake, summit, finale). Routed to the Cues bus. */
+  motif(level: MotifLevel, pan = 0): void {
+    if (this.ready) motif(this.ctx!, this.dest('sfx'), level, pan);
+  }
+  /** v1 name, kept for old call sites: now the shared motif. */
   signature(mode: 'faint' | 'full'): void {
-    if (this.ready) signatureTone(this.ctx!, this.dest('music'), mode);
+    this.motif(mode);
   }
   stone(i: number, pan: number): void {
     if (this.ready) stoneRise(this.ctx!, this.dest('sfx'), i, pan);

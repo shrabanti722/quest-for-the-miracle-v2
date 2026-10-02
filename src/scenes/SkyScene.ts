@@ -26,10 +26,11 @@ import { BASE_ZOOM } from '../core/CameraRig';
 import { gameState, SCENE_FOR_WORLD, tier, type WorldKey } from '../core/GameState';
 import { HintEscalation } from '../core/Interactables';
 import type { Mote } from '../core/Particles';
+import { save } from '../core/Save';
 import { services } from '../core/services';
 import { settings } from '../core/Settings';
 import { WorldScene, type WorldSceneData } from '../core/WorldScene';
-import { LINES } from '../data/lines';
+import { SKY_TEXT } from '../data/text/sky';
 import type { Pt } from '../data/worlds';
 
 export interface SkyPoints {
@@ -123,7 +124,6 @@ const ease = (t: number): number => 0.5 - 0.5 * Math.cos(Math.PI * Phaser.Math.C
 export class SkyScene extends WorldScene {
   readonly world = 'sky' as const;
   readonly soundscape = 'sky' as const;
-  override readonly next = 'clearing' as const;
   override readonly stillThreshold = 3;
 
   private P!: SkyPoints;
@@ -465,7 +465,7 @@ export class SkyScene extends WorldScene {
     }
     if (!this.capStarsShown) {
       this.capStarsShown = true;
-      this.skyCaption(LINES.capStars);
+      this.skyCaption(SKY_TEXT.capStars);
     }
   }
 
@@ -557,7 +557,7 @@ export class SkyScene extends WorldScene {
     this.hints.update(dt, true, still >= EMERGE_AT);
     if (this.hintStage >= 3 && !this.hintShown && (this.walked > 900 || this.sceneTime > 45)) {
       this.hintShown = true;
-      services.overlay.hint(LINES.hintSky);
+      services.overlay.hint(SKY_TEXT.hint);
     }
 
     if (still >= EMERGE_AT) {
@@ -849,13 +849,13 @@ export class SkyScene extends WorldScene {
   private formRing(): void {
     this.phase = 'ring';
     this.ringT = 0;
-    gameState.skySolved = true;
+    save.discover('sky-constellation'); // v2: persisted (world agent: convert to a Discovery)
     this.tweens.add({ targets: this.ringHalo, alpha: 0.1, duration: 4000, ease: 'Sine.easeInOut' });
     this.tweens.add({ targets: this.glow, v: 0.42, duration: 5000, ease: 'Sine.easeInOut' });
     this.drone?.setLevel?.(0.032);
     // one soft pulse from the traveller out to the circle
     if (!this.reduced) this.lightRing(this.player.x, this.player.y - 22, 3.4, 3800, 47, 0xe8ecff);
-    void services.overlay.clue(LINES.clueSky);
+    void services.overlay.clue(SKY_TEXT.clue);
   }
 
   private updateRing(dt: number): void {
@@ -869,7 +869,7 @@ export class SkyScene extends WorldScene {
   private startDawn(): void {
     this.phase = 'dawn';
     this.dawnT = 0;
-    this.skyCaption(LINES.capDawn, 5000);
+    this.skyCaption(SKY_TEXT.capDawn, 5000);
     audio.play('music', dawnSwell);
     this.drone?.setLevel?.(0.012);
     // the sky stars fade into the light first, then the circle, one by one, the light last

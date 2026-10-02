@@ -1,7 +1,20 @@
 /**
- * DOM overlay above the canvas: start screen, veil, clue card, NPC line, hint,
- * prompt, captions, settings, finale lines + CTA, return button, debug.
- * The HUD is almost invisible; everything fades.
+ * DOM overlay above the canvas (v2 HUD, styled after the concept boards): start
+ * screen, veil, chapter title card, clue / NPC line / hint (ivory serif with an
+ * ornament rule), Show the way, verb prompt, captions, round pause button, pause
+ * menu (+ restart confirm), Resume screen, ending choice pills, accessible action
+ * route, screen-reader descriptions, debug.
+ *
+ * Shared API for world scenes (via `services.overlay`):
+ *   clue(text, holdMs?)            centred line with the ornament (queued)
+ *   npcLine(text, holdMs?) / placeLine(x, y)
+ *   hint(text | null)              bottom line; showWay(onClick | null) adds the "Show the way" pill
+ *   caption(text, ms?)             sound / cue caption (respects the Captions setting)
+ *   choice(prompt, options)        ending-style pill buttons → returns a close() function
+ *   describe(text)                 screen-reader description (aria-live, not shown)
+ *   setHudVisible(v)               fade hints / prompts / captions / title (pause stays)
+ *   finalLineShow(text) / finalLineHide()
+ *   placeholder(text, button)      full-screen veil with one line and one button (resolves on click)
  */
 import { settings } from '../core/Settings';
 import { LINES } from '../data/lines';
@@ -12,104 +25,224 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
     if (k === 'text') e.textContent = v;
+    else if (k === 'html') e.innerHTML = v;
     else e.setAttribute(k, v);
   }
   parent?.appendChild(e);
   return e;
 }
 
+/** Thin rule with a small outlined diamond (the boards' ornament). */
+const ORNAMENT =
+  '<svg class="orn" viewBox="0 0 160 10" aria-hidden="true"><path d="M2 5H73M87 5H158" stroke="currentColor" stroke-width="0.9"/><path d="M80 1.2L83.8 5L80 8.8L76.2 5Z" fill="none" stroke="currentColor" stroke-width="1"/></svg>';
+
+/** Small line icons for the pill buttons (stroke = currentColor). */
+export const ICONS = {
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 7V17M14.5 7V17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  lotus:
+    '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><circle cx="12" cy="12" r="10.4" stroke-width="0.9"/><path d="M12 6.6C13.8 8.4 13.8 12.6 12 15.6C10.2 12.6 10.2 8.4 12 6.6Z"/><path d="M12 15.6C9.6 15.4 7.4 13.4 7 10.6C9.2 10.8 11 12.6 12 15.6Z"/><path d="M12 15.6C14.4 15.4 16.6 13.4 17 10.6C14.8 10.8 13 12.6 12 15.6Z"/><path d="M7.4 16.6H16.6"/></svg>',
+  leaf: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19C5 10 10.5 5 19 5C19 13.5 14 19 5 19Z"/><path d="M5 19L14 10M10 14.2H13.6M9.6 14.4V10.8"/></svg>',
+  retry: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M18.4 9A7 7 0 1 0 19 13.6"/><path d="M19 4.6V9.2H14.4"/></svg>',
+  way: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4L13.6 10.4L20.6 12L13.6 13.6L12 20.6L10.4 13.6L3.4 12L10.4 10.4Z"/></svg>',
+  back: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6L4 12L10 18M4 12H20"/></svg>',
+};
+export type IconName = keyof typeof ICONS;
+
+export interface ChoiceOption {
+  label: string;
+  icon?: IconName;
+  onClick: () => void;
+}
+
+export interface A11yAction {
+  label: string;
+  run: () => void | Promise<unknown>;
+  /** shown only while this returns true (re-checked about twice a second) */
+  when?: () => boolean;
+}
+
+/** Callbacks wired by main.ts. */
+export interface OverlayHooks {
+  pauseChanged(paused: boolean): void;
+  help(): void;
+  restartChapter(): void;
+  exit(): void;
+  resumeFromBackground(): void;
+}
+
 export class Overlay {
   readonly root: HTMLElement;
+  isTouch = false;
+  hooks: OverlayHooks | null = null;
+  /** gameplay has begun (pause is available) */
+  playing = false;
+
+  private live: HTMLElement;
+  private describer: HTMLElement;
+  private hud: HTMLElement;
   private start: HTMLElement;
-  private beginBtn: HTMLButtonElement;
+  private startButtons: HTMLElement;
   private loading: HTMLElement;
+  private beginCb: ((mode: 'continue' | 'new') => void) | null = null;
   private veil: HTMLElement;
   private veilText: HTMLElement;
+  private veilBtn: HTMLButtonElement;
+  private chapterEl: HTMLElement;
+  private chapterTitle: HTMLElement;
+  private chapterTimer = 0;
   private clueEl: HTMLElement;
+  private clueText: HTMLElement;
   private lineEl: HTMLElement;
+  private hintWrap: HTMLElement;
   private hintEl: HTMLElement;
+  private wayBtn: HTMLButtonElement;
+  private wayCb: (() => void) | null = null;
   private promptEl: HTMLElement;
   private promptLabel: HTMLElement;
-  private promptKey: HTMLElement;
   private captions: HTMLElement;
-  private settingsBtn: HTMLButtonElement;
-  private settingsPanel: HTMLElement;
+  private pauseBtn: HTMLButtonElement;
+  private menu: HTMLElement;
+  private menuPanel: HTMLElement;
+  private menuNote: HTMLElement;
+  private confirmEl: HTMLElement;
+  private resumeEl: HTMLElement;
+  private choiceEl: HTMLElement;
+  private choiceToken = 0;
+  private a11yEl: HTMLElement;
+  private a11yActions: { a: A11yAction; btn: HTMLButtonElement }[] = [];
   private finalEl: HTMLElement;
   private finalLine: HTMLElement;
-  private finalBtn: HTMLButtonElement;
-  private returnBtn: HTMLButtonElement;
   private debugEl: HTMLElement | null = null;
-  private live: HTMLElement;
   private clueQueue: Promise<void> = Promise.resolve();
   private lineTimer = 0;
   private hudVisible = true;
-  isTouch = false;
+  private pausedNow = false;
+  private bgWaiting = false;
+  private lastFocus: HTMLElement | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root;
-
+    root.removeAttribute('aria-live');
     this.live = el('div', { class: 'sr-only', 'aria-live': 'polite' }, root);
+    this.describer = el('div', { class: 'sr-only', role: 'status', 'aria-live': 'polite' }, root);
 
-    // start
-    this.start = el('div', { id: 'start', class: 'interactive' }, root);
-    el('h1', { text: LINES.title }, this.start);
-    el('p', { text: LINES.startSub }, this.start);
-    this.beginBtn = el('button', { class: 'soft', type: 'button', text: LINES.begin }, this.start);
-    this.beginBtn.disabled = true;
-    this.loading = el('div', { class: 'loading', text: 'gathering the light…' }, this.start);
+    // ---------------- HUD layer (made inert while a dialog is open)
+    this.hud = el('div', { id: 'hud' }, root);
+    this.a11yEl = el('nav', { id: 'a11y', class: 'interactive', 'aria-label': 'Actions' }, this.hud);
 
-    this.clueEl = el('div', { id: 'clue', role: 'status' }, root);
-    this.lineEl = el('div', { id: 'line' }, root);
-    this.hintEl = el('div', { id: 'hint' }, root);
-    this.promptEl = el('div', { id: 'prompt' }, root);
-    this.promptKey = el('kbd', { text: 'E' }, this.promptEl);
-    this.promptLabel = el('span', {}, this.promptEl);
-    this.captions = el('div', { id: 'captions' }, root);
+    this.chapterEl = el('div', { id: 'chapter', 'aria-hidden': 'true' }, this.hud);
+    this.chapterTitle = el('div', { class: 'title' }, this.chapterEl);
+    this.chapterEl.insertAdjacentHTML('beforeend', ORNAMENT);
 
-    // finale
-    this.finalEl = el('div', { id: 'final', class: 'interactive' }, root);
-    this.finalEl.style.pointerEvents = 'none';
-    this.finalLine = el('div', { class: 'final-line' }, this.finalEl);
-    this.finalBtn = el('button', { class: 'soft', type: 'button', text: LINES.finaleCta }, this.finalEl);
-    this.finalBtn.style.visibility = 'hidden';
-    this.returnBtn = el('button', { id: 'return-btn', class: 'soft interactive hidden', type: 'button', text: LINES.returnLabel }, root);
+    this.clueEl = el('div', { id: 'clue', class: 'ivory' }, this.hud);
+    this.clueText = el('div', { class: 'text' }, this.clueEl);
+    this.clueEl.insertAdjacentHTML('beforeend', ORNAMENT);
+    this.lineEl = el('div', { id: 'line', class: 'ivory' }, this.hud);
 
-    // settings
-    this.settingsBtn = el('button', { id: 'settings-btn', class: 'interactive hidden', type: 'button', 'aria-label': 'Settings', text: '✺' }, root);
-    this.settingsPanel = el('div', { id: 'settings', class: 'interactive hidden', role: 'dialog', 'aria-label': 'Settings' }, root);
-    this.buildSettings();
-    this.settingsBtn.addEventListener('click', () => this.toggleSettings());
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') this.toggleSettings();
+    this.hintWrap = el('div', { id: 'hint-wrap' }, this.hud);
+    this.hintEl = el('div', { id: 'hint', class: 'ivory' }, this.hintWrap);
+    this.wayBtn = el('button', { id: 'way', class: 'pill interactive', type: 'button', html: `${ICONS.way}<span>${LINES.showTheWay}</span>` }, this.hintWrap);
+    this.wayBtn.addEventListener('click', () => {
+      const cb = this.wayCb;
+      this.showWay(null);
+      cb?.();
     });
+
+    this.promptEl = el('div', { id: 'prompt', 'aria-hidden': 'true' }, this.hud);
+    el('kbd', { text: LINES.pressKey }, this.promptEl);
+    this.promptLabel = el('span', {}, this.promptEl);
+    this.captions = el('div', { id: 'captions' }, this.hud);
+
+    this.choiceEl = el('div', { id: 'choice', class: 'interactive', role: 'group' }, this.hud);
+
+    this.finalEl = el('div', { id: 'final' }, this.hud);
+    this.finalLine = el('div', { class: 'final-line ivory' }, this.finalEl);
+
+    this.pauseBtn = el('button', { id: 'pause-btn', class: 'round interactive hidden', type: 'button', 'aria-label': LINES.pause, html: ICONS.pause }, this.hud);
+    this.pauseBtn.addEventListener('click', () => this.setPaused(true));
+
+    // ---------------- start screen
+    this.start = el('div', { id: 'start', class: 'interactive' }, root);
+    const sky = el('div', { class: 'start-sky', 'aria-hidden': 'true' }, this.start);
+    sky.innerHTML =
+      '<div class="clouds"></div><div class="hills"></div><div class="well"><div class="water"><div class="star"></div></div><div class="rim"></div></div>';
+    const card = el('div', { class: 'start-card' }, this.start);
+    el('h1', { text: LINES.title }, card);
+    card.insertAdjacentHTML('beforeend', ORNAMENT);
+    el('p', { text: LINES.startSub }, card);
+    this.startButtons = el('div', { class: 'start-buttons' }, card);
+    this.loading = el('div', { class: 'loading', text: LINES.loading }, card);
+
+    // ---------------- pause menu + confirm
+    this.menu = el('div', { id: 'pause', class: 'interactive hidden', role: 'dialog', 'aria-modal': 'true', 'aria-label': LINES.paused }, root);
+    this.menuPanel = el('div', { class: 'panel' }, this.menu);
+    this.menuNote = el('div', { class: 'note' });
+    this.buildMenu();
+    this.confirmEl = el('div', { id: 'confirm', class: 'interactive hidden', role: 'alertdialog', 'aria-modal': 'true' }, root);
+
+    // ---------------- resume screen (after the tab was in the background)
+    this.resumeEl = el('div', { id: 'resume', class: 'interactive hidden', role: 'dialog', 'aria-modal': 'true', 'aria-label': LINES.paused }, root);
+    el('div', { class: 'ivory big', text: LINES.welcomeBack }, this.resumeEl);
+    this.resumeEl.insertAdjacentHTML('beforeend', ORNAMENT);
+    const rb = el('button', { class: 'pill', type: 'button', text: LINES.resume }, this.resumeEl);
+    rb.addEventListener('click', () => this.resumeFromBackground());
 
     // veil last so it covers everything
     this.veil = el('div', { id: 'veil' }, root);
     this.veilText = el('div', { class: 'veil-text' }, this.veil);
+    this.veilBtn = el('button', { class: 'pill dark interactive', type: 'button' }, this.veil);
+    this.veilBtn.style.display = 'none';
+
+    window.addEventListener('keydown', (e) => this.onKey(e));
+    // Keep Space / Enter / slider arrows on focused UI controls away from the game's key capture.
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        const t = e.target as HTMLElement | null;
+        if (!t || !root.contains(t)) return;
+        const isRange = t instanceof HTMLInputElement && t.type === 'range';
+        if (e.key === ' ' || e.key === 'Enter' || (isRange && e.key.startsWith('Arrow'))) e.stopPropagation();
+      },
+      true,
+    );
+    window.setInterval(() => this.refreshA11y(), 500);
   }
 
   // ------------------------------------------------------------ start
-  onBegin(cb: () => void): void {
-    this.beginBtn.addEventListener(
-      'click',
-      () => {
-        this.beginBtn.disabled = true;
-        cb();
-      },
-      { once: true },
-    );
+  /**
+   * Show the start buttons. With a save: Continue (primary) + Begin anew; else Begin.
+   * `cb` receives 'continue' or 'new'.
+   */
+  setStartOptions(hasSave: boolean, chapterName: string, cb: (mode: 'continue' | 'new') => void): void {
+    this.beginCb = cb;
+    this.startButtons.innerHTML = '';
+    const mk = (label: string, mode: 'continue' | 'new', primary: boolean, sub?: string) => {
+      const b = el('button', { class: `pill${primary ? ' primary' : ''}`, type: 'button', disabled: '' }, this.startButtons);
+      el('span', { text: label }, b);
+      if (sub) el('small', { text: sub }, b);
+      if (primary) b.setAttribute('data-start-primary', '');
+      b.addEventListener('click', () => {
+        this.startButtons.querySelectorAll('button').forEach((x) => ((x as HTMLButtonElement).disabled = true));
+        this.beginCb?.(mode);
+      });
+    };
+    if (hasSave) {
+      mk(LINES.continue, 'continue', true, chapterName);
+      mk(LINES.beginAnew, 'new', false);
+    } else mk(LINES.begin, 'new', true);
   }
 
   setStartReady(): void {
-    this.beginBtn.disabled = false;
+    this.startButtons.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = false));
     this.loading.textContent = '';
-    this.beginBtn.focus({ preventScroll: true });
+    (this.startButtons.querySelector('[data-start-primary]') as HTMLElement | null)?.focus({ preventScroll: true });
   }
 
   hideStart(): void {
     this.start.classList.add('hidden');
     this.start.style.pointerEvents = 'none';
-    this.settingsBtn.classList.remove('hidden');
+    this.playing = true;
+    this.pauseBtn.classList.remove('hidden');
   }
 
   get startVisible(): boolean {
@@ -118,12 +251,10 @@ export class Overlay {
 
   // ------------------------------------------------------------ veil
   async veilIn(ms = 1800, color?: string): Promise<void> {
-    if (color) this.veil.style.background = color;
-    else this.veil.style.background = '';
+    this.veil.style.background = color ?? '';
     this.veil.style.transitionDuration = `${ms}ms`;
     this.veil.style.pointerEvents = 'auto';
-    // force style flush so the transition runs
-    void this.veil.offsetWidth;
+    void this.veil.offsetWidth; // flush so the transition runs
     this.veil.style.opacity = '1';
     await wait(ms);
   }
@@ -132,26 +263,56 @@ export class Overlay {
     this.veil.style.transitionDuration = `${ms}ms`;
     this.veil.style.opacity = '0';
     this.setVeilText(null);
+    this.veilBtn.style.display = 'none';
     await wait(ms);
     this.veil.style.pointerEvents = 'none';
   }
 
   setVeilText(text: string | null): void {
-    if (text) this.veilText.textContent = text;
+    if (text) {
+      this.veilText.textContent = text;
+      this.announce(text);
+    }
     this.veilText.style.opacity = text ? '1' : '0';
   }
 
-  /** Immediately cover (used at boot before the first scene is ready). */
+  /** Immediately cover (boot, chapter switches behind the start screen). */
   veilNow(): void {
     this.veil.style.transitionDuration = '0ms';
     this.veil.style.opacity = '1';
+    this.veil.style.pointerEvents = 'auto';
+  }
+
+  /** A full-screen veil with one line and one button (meditation placeholder). Resolves on click. */
+  async placeholder(text: string, button: string, color?: string): Promise<void> {
+    await this.veilIn(1800, color);
+    this.setVeilText(text);
+    this.veilBtn.textContent = button;
+    this.veilBtn.style.display = '';
+    this.veilBtn.focus({ preventScroll: true });
+    await new Promise<void>((r) => (this.veilBtn.onclick = () => r()));
+    this.veilBtn.onclick = null;
+    this.veilBtn.style.display = 'none';
+    this.setVeilText(null);
+  }
+
+  // ------------------------------------------------------------ chapter card
+  /** Title card top-left on world entry; fades after ~6 s. */
+  chapter(name: string, holdMs = 6000): void {
+    this.chapterTitle.textContent = name;
+    this.chapterEl.classList.remove('show');
+    this.chapterEl.classList.toggle('still', settings.data.reducedMotion);
+    void this.chapterEl.offsetWidth;
+    this.chapterEl.classList.add('show');
+    window.clearTimeout(this.chapterTimer);
+    this.chapterTimer = window.setTimeout(() => this.chapterEl.classList.remove('show'), holdMs);
   }
 
   // ------------------------------------------------------------ text
-  /** Clue card: fades in, holds, fades out. Queued. */
+  /** Clue line with the ornament: fades in, holds, fades out. Queued. */
   clue(text: string, holdMs = 6500): Promise<void> {
     this.clueQueue = this.clueQueue.then(async () => {
-      this.clueEl.textContent = text;
+      this.clueText.textContent = text;
       this.announce(text);
       this.clueEl.classList.add('show');
       await wait(2000 + holdMs);
@@ -161,7 +322,7 @@ export class Overlay {
     return this.clueQueue;
   }
 
-  /** A short NPC line above a screen point (CSS px). */
+  /** A short NPC line above a screen point (CSS px; see placeLine). */
   npcLine(text: string, holdMs = 4500): void {
     this.lineEl.textContent = text;
     this.announce(text);
@@ -180,19 +341,34 @@ export class Overlay {
   }
 
   hint(text: string | null): void {
-    if (text) {
+    if (text && this.hudVisible) {
+      if (this.hintEl.textContent !== text || !this.hintEl.classList.contains('show')) this.announce(text);
       this.hintEl.textContent = text;
-      this.announce(text);
       this.hintEl.classList.add('show');
     } else this.hintEl.classList.remove('show');
   }
 
+  get hintText(): string | null {
+    return this.hintEl.classList.contains('show') ? this.hintEl.textContent : null;
+  }
+
+  /** The "Show the way" pill under the hint line (null hides it). */
+  showWay(onClick: (() => void) | null): void {
+    this.wayCb = onClick;
+    const on = !!onClick && this.hudVisible;
+    this.wayBtn.classList.toggle('show', on);
+  }
+
+  get wayVisible(): boolean {
+    return this.wayBtn.classList.contains('show');
+  }
+
+  /** Verb prompt near an object: desktop shows key + verb; touch uses the action button instead. */
   prompt(label: string | null, x = 0, y = 0): void {
-    if (!label || !this.hudVisible) {
+    if (!label || !this.hudVisible || this.isTouch) {
       this.promptEl.classList.remove('show');
       return;
     }
-    this.promptKey.style.display = this.isTouch ? 'none' : '';
     this.promptLabel.textContent = label;
     this.promptEl.style.left = `${x}px`;
     this.promptEl.style.top = `${y}px`;
@@ -201,7 +377,7 @@ export class Overlay {
 
   caption(text: string, ms = 4500): void {
     if (!settings.data.captions || !this.hudVisible) return;
-    const c = el('div', { class: 'cap', text: `[ ${text} ]` }, this.captions);
+    const c = el('div', { class: 'cap', text }, this.captions);
     requestAnimationFrame(() => c.classList.add('show'));
     this.announce(text);
     window.setTimeout(() => {
@@ -214,20 +390,100 @@ export class Overlay {
     this.live.textContent = text;
   }
 
+  /** Screen-reader description (not shown on screen). */
+  describe(text: string): void {
+    this.describer.textContent = '';
+    window.setTimeout(() => (this.describer.textContent = text), 60);
+  }
+
   setHudVisible(v: boolean): void {
     this.hudVisible = v;
-    this.settingsBtn.classList.toggle('hidden', !v);
-    this.captions.style.opacity = v ? '1' : '0';
     this.captions.style.transition = 'opacity 2s ease';
+    this.captions.style.opacity = v ? '1' : '0';
+    this.chapterEl.style.opacity = v ? '' : '0';
+    this.pauseBtn.classList.toggle('dim', !v);
     if (!v) {
       this.hint(null);
+      this.showWay(null);
       this.prompt(null);
       this.hideLine();
-      this.settingsPanel.classList.add('hidden');
     }
   }
 
-  // ------------------------------------------------------------ finale
+  // ------------------------------------------------------------ choice (ending pills)
+  /**
+   * A centred prompt (ivory serif + ornament) with outlined pill buttons, e.g.
+   *   overlay.choice(LINES.invitation, [{ label: LINES.beginMeditation, icon: 'lotus', onClick }, ...])
+   * Buttons are keyboard focusable (the first gets focus). Clicking one closes the
+   * choice, then calls its onClick. Returns a function that closes it.
+   */
+  choice(prompt: string | null, options: ChoiceOption[]): () => void {
+    const token = ++this.choiceToken;
+    const c = this.choiceEl;
+    c.innerHTML = '';
+    c.classList.remove('show');
+    if (prompt) {
+      el('div', { class: 'prompt ivory', text: prompt }, c);
+      c.insertAdjacentHTML('beforeend', ORNAMENT);
+      this.announce(prompt);
+      c.setAttribute('aria-label', prompt);
+    }
+    const row = el('div', { class: 'row' }, c);
+    const close = () => {
+      if (token !== this.choiceToken) return;
+      c.classList.remove('show');
+      c.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = true));
+    };
+    options.forEach((o) => {
+      const b = el('button', { class: 'pill', type: 'button' }, row);
+      if (o.icon) b.insertAdjacentHTML('beforeend', ICONS[o.icon]);
+      el('span', { text: o.label }, b);
+      b.addEventListener('click', () => {
+        close();
+        o.onClick();
+      });
+    });
+    void c.offsetWidth;
+    c.classList.add('show');
+    (row.querySelector('button') as HTMLElement | null)?.focus({ preventScroll: true });
+    return close;
+  }
+
+  get choiceOpen(): boolean {
+    return this.choiceEl.classList.contains('show');
+  }
+
+  // ------------------------------------------------------------ accessible route
+  /**
+   * Accessible action list for the current chapter: visually hidden until focused
+   * (Tab reaches it), then shown as a column of pills. Replaces the previous list.
+   */
+  setA11yActions(actions: A11yAction[]): void {
+    this.a11yEl.innerHTML = '';
+    this.a11yActions = actions.map((a) => {
+      const btn = el('button', { class: 'pill', type: 'button', text: a.label }, this.a11yEl);
+      btn.addEventListener('click', () => {
+        if (this.pausedNow) return;
+        void a.run();
+      });
+      return { a, btn };
+    });
+    this.refreshA11y();
+  }
+
+  private refreshA11y(): void {
+    for (const { a, btn } of this.a11yActions) {
+      let on = true;
+      try {
+        on = a.when ? a.when() : true;
+      } catch {
+        on = false;
+      }
+      btn.hidden = !on || !this.playing;
+    }
+  }
+
+  // ------------------------------------------------------------ finale line
   async finalLineShow(text: string): Promise<void> {
     this.finalLine.textContent = text;
     this.announce(text);
@@ -239,68 +495,138 @@ export class Overlay {
     this.finalLine.classList.remove('show');
   }
 
-  finalCta(onClick: () => void): void {
-    this.finalEl.style.pointerEvents = '';
-    this.finalBtn.style.visibility = 'visible';
-    void this.finalBtn.offsetWidth;
-    this.finalBtn.classList.add('show');
-    this.finalBtn.focus({ preventScroll: true });
-    this.finalBtn.onclick = () => {
-      this.finalBtn.onclick = null;
-      onClick();
-    };
-  }
-
-  hideFinal(): void {
-    this.finalLine.classList.remove('show');
-    this.finalBtn.classList.remove('show');
-    this.finalEl.style.pointerEvents = 'none';
-    window.setTimeout(() => (this.finalBtn.style.visibility = 'hidden'), 3000);
-  }
-
-  showReturn(onClick: () => void): void {
-    this.returnBtn.classList.remove('hidden');
-    this.returnBtn.onclick = () => onClick();
-  }
-
-  hideReturn(): void {
-    this.returnBtn.classList.add('hidden');
-  }
-
-  // ------------------------------------------------------------ settings
-  private buildSettings(): void {
-    const p = this.settingsPanel;
-    el('h2', { text: 'Settings' }, p);
+  // ------------------------------------------------------------ pause
+  private buildMenu(): void {
+    const p = this.menuPanel;
+    el('h2', { text: LINES.paused }, p);
+    p.insertAdjacentHTML('beforeend', ORNAMENT);
+    const resume = el('button', { class: 'pill primary', type: 'button', 'data-resume': '', text: LINES.resume }, p);
+    resume.addEventListener('click', () => this.setPaused(false));
+    const box = el('div', { class: 'settings' }, p);
     const slider = (label: string, key: 'music' | 'ambience' | 'sfx') => {
-      const l = el('label', {}, p);
+      const l = el('label', {}, box);
       el('span', { text: label }, l);
-      const r = el('input', { type: 'range', min: '0', max: '1', step: '0.01', 'aria-label': label }, l);
+      const r = el('input', { type: 'range', min: '0', max: '1', step: '0.05', 'aria-label': label }, l);
       r.value = String(settings.data[key]);
       r.addEventListener('input', () => settings.set(key, Number(r.value)));
     };
-    slider('Music', 'music');
-    slider('Ambience', 'ambience');
-    slider('Effects', 'sfx');
+    slider(LINES.music, 'music');
+    slider(LINES.ambience, 'ambience');
+    slider(LINES.cues, 'sfx');
     const toggle = (label: string, key: 'reducedMotion' | 'captions') => {
-      const l = el('label', {}, p);
+      const l = el('label', { class: 'toggle' }, box);
       el('span', { text: label }, l);
-      const c = el('input', { type: 'checkbox', 'aria-label': label }, l);
+      const c = el('input', { type: 'checkbox', role: 'switch', 'aria-label': label }, l);
       c.checked = settings.data[key];
       c.addEventListener('change', () => settings.set(key, c.checked));
+      settings.onChange((s) => (c.checked = s[key]));
     };
-    toggle('Reduced motion', 'reducedMotion');
-    toggle('Captions', 'captions');
-    el('div', { class: 'note', text: 'Walk: arrows / WASD, or drag / tap. Interact: E or Space. Esc closes this panel.' }, p);
+    toggle(LINES.captions, 'captions');
+    toggle(LINES.reduceMotion, 'reducedMotion');
+    const row = el('div', { class: 'menu-row' }, p);
+    const help = el('button', { class: 'pill', type: 'button', text: LINES.help }, row);
+    help.addEventListener('click', () => {
+      this.setPaused(false);
+      this.hooks?.help();
+    });
+    const restart = el('button', { class: 'pill', type: 'button', text: LINES.restartChapter }, row);
+    restart.addEventListener('click', () => this.confirmRestart());
+    const exit = el('button', { class: 'pill', type: 'button', text: LINES.exit }, row);
+    exit.addEventListener('click', () => this.hooks?.exit());
+    p.appendChild(this.menuNote);
   }
 
-  toggleSettings(force?: boolean): void {
-    if (this.startVisible) return;
-    const open = force ?? this.settingsPanel.classList.contains('hidden');
-    this.settingsPanel.classList.toggle('hidden', !open);
+  /** Optional note under the menu (save failure). */
+  setMenuNote(text: string | null): void {
+    this.menuNote.textContent = text ?? '';
   }
 
-  get settingsOpen(): boolean {
-    return !this.settingsPanel.classList.contains('hidden');
+  get paused(): boolean {
+    return this.pausedNow;
+  }
+
+  setPaused(on: boolean): void {
+    if (on === this.pausedNow || !this.playing) return;
+    this.pausedNow = on;
+    this.menu.classList.toggle('hidden', !on);
+    this.hud.inert = on;
+    if (on) {
+      this.menuNote.textContent = this.menuNote.textContent || (this.isTouch ? LINES.controlsTouch : LINES.controlsKeys);
+      this.lastFocus = document.activeElement as HTMLElement | null;
+      (this.menu.querySelector('[data-resume]') as HTMLElement).focus({ preventScroll: true });
+    } else {
+      this.confirmEl.classList.add('hidden');
+      const back = this.lastFocus && this.lastFocus !== document.body ? this.lastFocus : null;
+      (back ?? this.pauseBtn).focus?.({ preventScroll: true });
+    }
+    this.hooks?.pauseChanged(on);
+  }
+
+  private confirmRestart(): void {
+    const c = this.confirmEl;
+    c.innerHTML = '';
+    const panel = el('div', { class: 'panel' }, c);
+    el('p', { text: LINES.restartConfirm }, panel);
+    const row = el('div', { class: 'menu-row' }, panel);
+    const yes = el('button', { class: 'pill', type: 'button', text: LINES.restartYes }, row);
+    const no = el('button', { class: 'pill primary', type: 'button', text: LINES.cancel }, row);
+    c.setAttribute('aria-label', LINES.restartConfirm);
+    this.menu.inert = true;
+    c.classList.remove('hidden');
+    no.focus({ preventScroll: true });
+    const done = () => {
+      c.classList.add('hidden');
+      this.menu.inert = false;
+    };
+    no.addEventListener('click', () => {
+      done();
+      (this.menu.querySelector('[data-resume]') as HTMLElement).focus({ preventScroll: true });
+    });
+    yes.addEventListener('click', () => {
+      done();
+      this.setPaused(false);
+      this.hooks?.restartChapter();
+    });
+  }
+
+  /** The tab came back from the background: show Resume before audio restarts. */
+  showResumeScreen(): void {
+    if (this.bgWaiting) return;
+    this.bgWaiting = true;
+    this.hud.inert = true;
+    this.resumeEl.classList.remove('hidden');
+    (this.resumeEl.querySelector('button') as HTMLElement).focus({ preventScroll: true });
+  }
+
+  get resumeVisible(): boolean {
+    return this.bgWaiting;
+  }
+
+  private resumeFromBackground(): void {
+    if (!this.bgWaiting) return;
+    this.bgWaiting = false;
+    this.resumeEl.classList.add('hidden');
+    this.hud.inert = this.pausedNow;
+    this.hooks?.resumeFromBackground();
+  }
+
+  private onKey(e: KeyboardEvent): void {
+    if (!this.playing || this.startVisible) return;
+    const k = e.key;
+    if (this.bgWaiting) {
+      if (k === 'Escape' || k === 'p' || k === 'P') this.resumeFromBackground();
+      return;
+    }
+    if (k === 'Escape' && !this.confirmEl.classList.contains('hidden')) {
+      this.confirmEl.classList.add('hidden');
+      this.menu.inert = false;
+      (this.menu.querySelector('[data-resume]') as HTMLElement).focus({ preventScroll: true });
+      return;
+    }
+    if (k === 'Escape' || k === 'p' || k === 'P') {
+      if (e.repeat) return;
+      this.setPaused(!this.pausedNow);
+    }
   }
 
   // ------------------------------------------------------------ debug
