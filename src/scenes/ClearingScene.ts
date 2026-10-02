@@ -314,7 +314,7 @@ export class ClearingScene extends WorldScene {
     services.overlay.caption(CLEARING_TEXT.capLight, 5000);
     this.tw(this.inner, { intensity: 1 }, 2600, 'Sine.easeOut');
     this.tw(this.share, { v: 1 }, 3200);
-    this.time.delayedCall(1800, () => token === this.token && this.motif('faint', P.tree.x));
+    this.time.delayedCall(1800, () => token === this.token && this.motif('full', P.tree.x));
     if (!(await this.wait(4000, token))) return done;
 
     // Meaning (11–16 s): the line, while the glow settles

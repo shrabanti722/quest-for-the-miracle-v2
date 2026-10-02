@@ -193,7 +193,7 @@ export class ForestScene extends WorldScene {
     }
 
     // the warm light: in the stream at spur B (hidden), and beyond the exit mist once open
-    this.streamLight = this.warmLight(P.bank.x + 40, P.bank.y + 8, { size: 44, depth: 41, intensity: 0, pulse: 0.4, period: 2.4 });
+    this.streamLight = this.warmLight(P.bank.x + 40, P.bank.y + 8, { size: 48, depth: 41, intensity: 0, pulse: 0.35, period: 3.2 });
     this.exitLight = this.warmLight(P.exitMist.x + 150, 500, { size: 70, depth: 55, intensity: 0, pulse: 0.3 });
 
     // the exit is veiled in mist until the chime is heard

@@ -10,7 +10,7 @@ export const MOUNTAIN_TEXT = {
   capOverlook1: 'below, a sea of clouds',
   capOverlook2: 'old towers across the gorge',
   capSummitQuiet: 'the wind drops away',
-  capExamine: 'Only the view.',
+  capExamine: 'only the view',
   capLightNear: 'a small warm light, beside your shadow',
   capRibbon: 'a ribbon turns toward the valley',
   // screen readers

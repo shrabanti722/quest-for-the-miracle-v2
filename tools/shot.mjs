@@ -24,7 +24,7 @@
  *       key:<k>        press a key (e, space, escape, p, tab, enter, shift+tab, ...)
  *       wait:<ms>      wait
  *       shot:<name>    save a screenshot
- *       walk:<x>       auto-walk the traveller to world x (WorldScene.autoWalkTo), waits for arrival
+ *       walk:<x>[:<y>] auto-walk the traveller to world x (and y) (WorldScene.autoWalkTo), waits for arrival
  *       click:<x>:<y>  click at CSS px
  *       text:<label>   click the visible button named <label> (topmost exact match, else substring)
  *       reload[:<url query>]  reload the page (optionally with a new query, e.g. "reload:debug=0"
@@ -36,6 +36,7 @@
  *       until:<expr>   wait (up to 90 s) until a page expression is truthy, e.g.
  *                      "until:__quest.scene()?.world==='lake'" (same escaping)
  *       choice         show a test ending choice (__quest.test.choice())
+ *       time:<label>   print the seconds since Begin with a label
  *
  * Prints console errors / page errors at the end; exit code 2 if there were any.
  */
@@ -117,6 +118,7 @@ async function main() {
     await page.waitForTimeout(900);
   };
   if (!o.noBegin) await begin();
+  const t0 = Date.now();
 
   for (const raw of o.steps.split(/(?<!\\),/).map((s) => s.trim().replace(/\\,/g, ',')).filter(Boolean)) {
     const i = raw.indexOf(':');
@@ -143,9 +145,11 @@ async function main() {
         console.log(`  shot ${file}`);
         break;
       }
-      case 'walk':
-        await page.evaluate((x) => window.__quest.scene().autoWalkTo(x), Number(arg));
+      case 'walk': {
+        const [x, y] = arg.split(':').map(Number);
+        await page.evaluate(([x, y]) => window.__quest.scene().autoWalkTo(x, Number.isFinite(y) ? y : undefined), [x, y]);
         break;
+      }
       case 'click': {
         const [x, y] = arg.split(':').map(Number);
         await page.mouse.click(x, y);
@@ -186,6 +190,9 @@ async function main() {
         break;
       case 'until':
         await page.waitForFunction(arg, null, { timeout: 90000, polling: 200 });
+        break;
+      case 'time':
+        console.log(`  t=${((Date.now() - t0) / 1000).toFixed(1)}s ${arg}`);
         break;
       case 'log':
         console.log(`  ${arg} =`, JSON.stringify(await page.evaluate(arg)));
