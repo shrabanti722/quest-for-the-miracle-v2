@@ -34,40 +34,10 @@ import { services } from '../core/services';
 import { settings } from '../core/Settings';
 import type { WarmLight } from '../core/WarmLight';
 import { WorldScene } from '../core/WorldScene';
+import { FOREST_POINTS, type ForestPoints, type Pt } from '../data/worlds';
 import { LINES } from '../data/lines';
 import { FOREST_TEXT } from '../data/text/forest';
 import { Chime } from './forest/Chime';
-
-interface Pt {
-  x: number;
-  y: number;
-}
-interface Span extends Pt {
-  x0: number;
-  x1: number;
-}
-interface ForestLayoutPoints {
-  chime: Pt;
-  tree: Pt;
-  flowers: Span;
-  bank: Span;
-  stream: { x0: number; x1: number; y: number };
-  cairns: { x: number }[];
-  exitMist: Pt;
-  lantern: Pt;
-}
-
-/** Used when the generated layout lacks a point (e.g. ?art=0). Mirrors tools/art/forest.py. */
-const FALLBACK: ForestLayoutPoints = {
-  chime: { x: 3668, y: 318 },
-  tree: { x: 3470, y: 548 },
-  flowers: { x: 1360, y: 486, x0: 1240, x1: 1500 },
-  bank: { x: 2510, y: 680, x0: 2370, x1: 2650 },
-  stream: { x0: 1860, x1: 3420, y: 662 },
-  cairns: [{ x: 2900 }, { x: 3150 }, { x: 3360 }, { x: 3590 }],
-  exitMist: { x: 4210, y: 560 },
-  lantern: { x: 300, y: 492 },
-};
 
 const CYAN = 0x7fe6ff;
 const GOLD = 0xffe7a0;
@@ -119,7 +89,7 @@ export class ForestScene extends WorldScene {
   readonly soundscape = 'forest' as const;
   override readonly stillThreshold = 2;
 
-  private P!: ForestLayoutPoints;
+  private P!: ForestPoints;
   private chime!: Chime;
   private chimeFound!: Discovery;
   private flies: Fly[] = [];
@@ -171,8 +141,8 @@ export class ForestScene extends WorldScene {
   }
 
   protected setup(): void {
-    const pts = this.layout.points as unknown as Partial<ForestLayoutPoints>;
-    this.P = { ...FALLBACK, ...pts } as ForestLayoutPoints;
+    const pts = this.layout.points as unknown as Partial<ForestPoints>;
+    this.P = { ...FOREST_POINTS, ...pts } as ForestPoints;
     const P = this.P;
     this.wash.setAlpha(0.12);
     this.vignette.setAlpha(0.34);

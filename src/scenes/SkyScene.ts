@@ -32,29 +32,9 @@ import type { WarmLight } from '../core/WarmLight';
 import { WorldScene, type WorldSceneData } from '../core/WorldScene';
 import { LINES } from '../data/lines';
 import { SKY_TEXT } from '../data/text/sky';
-import { assetBase } from '../data/worlds';
+import { assetBase, SKY_POINTS, type SkyPoints } from '../data/worlds';
 import { loadSprite } from '../core/SvgLayerLoader';
-import { Constellation, ensureStarTextures, JOURNEY_STARS, transform, WARM_INDEX, type Pt } from './sky/constellation';
-
-export interface SkyPoints {
-  overlook: Pt;
-  smallOverlooks: Pt[];
-  /** sky-layer coords (fixed layer): the warm star and the foot of the horizon tree */
-  warmStar: Pt;
-  tree: Pt;
-  horizonY: number;
-}
-
-const DEFAULT_POINTS: SkyPoints = {
-  overlook: { x: 1600, y: 562 },
-  smallOverlooks: [
-    { x: 760, y: 560 },
-    { x: 2470, y: 560 },
-  ],
-  warmStar: { x: 962, y: 380 },
-  tree: { x: 962, y: 446 },
-  horizonY: 440,
-};
+import { Constellation, ensureStarTextures, JOURNEY_STARS, transform, WARM_INDEX } from './sky/constellation';
 
 /** The traveller passed the overlook without stopping: the small sky event starts here. */
 const PASSING_X = 2330;
@@ -138,7 +118,7 @@ export class SkyScene extends WorldScene {
   // ---------------------------------------------------------------- setup
   protected setup(): void {
     const raw = (this.layout.points ?? {}) as Partial<SkyPoints>;
-    this.P = { ...DEFAULT_POINTS, ...raw };
+    this.P = { ...SKY_POINTS, ...raw };
     const P = this.P;
     ensureStarTextures(this, this.Q);
 

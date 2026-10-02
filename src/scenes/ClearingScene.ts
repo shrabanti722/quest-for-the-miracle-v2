@@ -39,24 +39,10 @@ import type { WarmLight } from '../core/WarmLight';
 import { WorldScene, type WorldSceneData } from '../core/WorldScene';
 import { LINES } from '../data/lines';
 import { CLEARING_TEXT } from '../data/text/clearing';
-import { assetBase } from '../data/worlds';
+import { assetBase, CLEARING_POINTS, type ClearingPoints } from '../data/worlds';
 import { openMeditation } from '../services/meditation';
 import { ClearingRig } from './clearing/ClearingRig';
 import { Constellation, ensureStarTextures, JOURNEY_STARS, transform, type Pt } from './sky/constellation';
-
-interface ClearingPts {
-  tree: Pt;
-  seat: Pt;
-  pool: Pt & { rx: number; ry: number };
-  veins: Pt & { w: number; h: number };
-}
-
-const DEFAULTS: ClearingPts = {
-  tree: { x: 1460, y: 566 },
-  seat: { x: 1582, y: 568 },
-  pool: { x: 1990, y: 664, rx: 236, ry: 36 },
-  veins: { x: 1310, y: 280, w: 300, h: 320 },
-};
 
 const ID = 'clearing-light';
 /** Framing zoom during the ending (none with reduced motion). */
@@ -85,7 +71,7 @@ interface Leaf {
 
 export class ClearingScene extends WorldScene {
   readonly world = 'clearing' as const;
-  private P!: ClearingPts;
+  private P!: ClearingPoints;
   /** after the ending (stay, back from meditation, or a reload after the reveal began) */
   private after = false;
   private found!: Discovery;
@@ -141,8 +127,8 @@ export class ClearingScene extends WorldScene {
 
   // ---------------------------------------------------------------- setup
   protected setup(): void {
-    const raw = (this.layout.points ?? {}) as Partial<ClearingPts>;
-    this.P = { ...DEFAULTS, ...raw };
+    const raw = (this.layout.points ?? {}) as Partial<ClearingPoints>;
+    this.P = { ...CLEARING_POINTS, ...raw };
     const P = this.P;
     ensureStarTextures(this, this.Q);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.removeSkip());

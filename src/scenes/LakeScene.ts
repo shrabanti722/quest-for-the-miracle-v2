@@ -39,27 +39,11 @@ import { services } from '../core/services';
 import { settings } from '../core/Settings';
 import type { WarmLight } from '../core/WarmLight';
 import { WorldScene } from '../core/WorldScene';
+import { LAKE_POINTS, type LakePoints, type Pt } from '../data/worlds';
 import { LINES } from '../data/lines';
 import { LAKE_TEXT } from '../data/text/lake';
 import { LakeWaterPipeline, MAX_RINGS } from './lake/LakeWaterPipeline';
 import { makeLakeTextures, STARS_SCROLL, STONE_H, STONE_TOP, STONE_W } from './lake/lakeTextures';
-
-interface Pt {
-  x: number;
-  y: number;
-}
-
-/** Lake points as written by tools/art/lake.py (local type; data/worlds.ts stays shared). */
-interface LakeLayoutPoints {
-  shore: { x0: number; x1: number };
-  waterTop: number;
-  reflectionAxisY?: number;
-  stones: Pt[];
-  standingStone?: Pt;
-  farLantern?: Pt;
-  landing?: Pt;
-  sunX?: number;
-}
 
 interface Stone {
   img: Phaser.GameObjects.Image;
@@ -96,7 +80,7 @@ export class LakeScene extends WorldScene {
   readonly world = 'lake' as const;
   readonly soundscape = 'lake' as const;
 
-  private P!: LakeLayoutPoints;
+  private P!: LakePoints;
   private waterTop = 455;
   private axis = 455;
   private landing: Pt = { x: 2640, y: 598 };
@@ -153,7 +137,7 @@ export class LakeScene extends WorldScene {
   }
 
   protected setup(): void {
-    this.P = this.layout.points as unknown as LakeLayoutPoints;
+    this.P = { ...LAKE_POINTS, ...(this.layout.points as Partial<LakePoints>) };
     const P = this.P;
     const Q = this.Q;
     this.waterTop = P.waterTop;

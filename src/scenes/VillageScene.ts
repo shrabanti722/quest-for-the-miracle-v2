@@ -37,45 +37,7 @@ import type { WarmLight } from '../core/WarmLight';
 import { WorldScene, type Npc } from '../core/WorldScene';
 import { LINES } from '../data/lines';
 import { VILLAGE_TEXT } from '../data/text/village';
-import { assetBase } from '../data/worlds';
-
-interface Pt {
-  x: number;
-  y: number;
-}
-interface VillageLayoutPoints {
-  well: Pt;
-  wellWater: Pt;
-  npc: Pt;
-  stream: { x0: number; x1: number; y: number };
-  streamLight: Pt;
-  /** the empty place in the sky (sky-layer coords) */
-  gap: Pt;
-  clouds: { key: string; x: number; y: number; w: number; h: number }[];
-  stars: { x: number; y: number; s: number }[];
-  /** window panes in layer coords of layer `l` */
-  windows: { l: string; x: number; y: number; w: number; h: number }[];
-}
-
-/** Used when the generated layout lacks a point (e.g. ?art=0). Mirrors tools/art/village.py. */
-const FALLBACK: VillageLayoutPoints = {
-  well: { x: 470, y: 552 },
-  wellWater: { x: 470, y: 516 },
-  npc: { x: 790, y: 566 },
-  stream: { x0: 1640, x1: 2600, y: 640 },
-  streamLight: { x: 1980, y: 660 },
-  gap: { x: 560, y: 150 },
-  clouds: [
-    { key: 'cloud-l', x: 420, y: 140, w: 600, h: 280 },
-    { key: 'cloud-r', x: 710, y: 126, w: 600, h: 280 },
-  ],
-  stars: [
-    { x: 290, y: 80, s: 0.7 },
-    { x: 800, y: 54, s: 0.55 },
-    { x: 890, y: 180, s: 0.6 },
-  ],
-  windows: [],
-};
+import { assetBase, VILLAGE_POINTS, type VillagePoints } from '../data/worlds';
 
 interface WindowLight {
   panes: Phaser.GameObjects.Rectangle[];
@@ -102,7 +64,7 @@ export class VillageScene extends WorldScene {
   readonly world = 'village' as const;
   readonly soundscape = 'village' as const;
 
-  private P!: VillageLayoutPoints;
+  private P!: VillagePoints;
   private wellLight!: WarmLight;
   private streamLight!: WarmLight;
   private wellFound!: Discovery;
@@ -144,8 +106,8 @@ export class VillageScene extends WorldScene {
   }
 
   protected setup(): void {
-    const pts = this.layout.points as unknown as Partial<VillageLayoutPoints>;
-    this.P = { ...FALLBACK, ...pts } as VillageLayoutPoints;
+    const pts = this.layout.points as unknown as Partial<VillagePoints>;
+    this.P = { ...VILLAGE_POINTS, ...pts } as VillagePoints;
     const P = this.P;
     // dusk: less of the pale ambient wash, a deeper vignette
     this.wash.setAlpha(0.12);
