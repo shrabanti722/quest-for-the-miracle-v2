@@ -2,9 +2,13 @@
 export const LAKE_TEXT = {
   clue: 'What you seek becomes visible when you stop chasing it.',
   hint: 'Let the water settle.',
-  shoreName: 'the shore',
-  npc: ['I searched for years. Perhaps I was looking in the wrong way.', 'Some hear it. Some see it.'],
-  capWaterStill: 'the water grows quiet',
-  capStones: 'a line of stepping stones shows beneath the reflection',
-  capTouch: 'a small ripple spreads and settles',
+  /** accessible route: "Move to the standing stone" */
+  shoreName: 'the standing stone',
+  /** accessible route, after the discovery */
+  cross: 'Cross the stepping stones',
+  // captions (meaningful cues; also the muted equivalents)
+  capWaterStill: 'the water grows still',
+  capStones: 'stepping stones show beneath the stars',
+  capTouch: 'a ripple spreads and settles',
+  capLightAhead: 'a warm light moves ahead in the water',
 };
