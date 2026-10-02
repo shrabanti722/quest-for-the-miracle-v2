@@ -1,10 +1,27 @@
 /**
- * The Silent Sky's own sounds. Almost nothing: a glint as a star appears, the hush
- * of a shooting star, a high thin drone that only exists while the stars gather,
- * and a warm swell at dawn. Used via audio.play(bus, shot) / audio.addBed(bus, make).
+ * The Silent Sky's own sounds (v2). Almost nothing: a slow open night pad, a glint as
+ * each star of the journey constellation appears, a thin drone while it is drawn, the
+ * hush of a shooting star (small overlooks), and a warm swell when the final tree
+ * appears on the horizon. Used via audio.play(bus, shot) / audio.addBed(bus, make).
  */
+
+/** The plateau's night pad (music bus): open fifths, very slow, very quiet. */
+export const skyPad: BedFactory = (ctx, dest) =>
+  pad(
+    ctx,
+    dest,
+    [
+      [50, 57, 64, 69],
+      [45, 52, 59, 64],
+      [47, 54, 62, 66],
+      [43, 50, 57, 64],
+    ],
+    30,
+    0.02,
+    720,
+  );
 import type { BedFactory, OneShot } from '../AudioDirector';
-import type { Bed } from './beds';
+import { pad, type Bed } from './beds';
 import { loopSource, rand } from './noise';
 
 /** D major pentatonic, high and glassy. */
@@ -134,7 +151,7 @@ export const skyDrone: BedFactory = (ctx, dest): Bed => {
   };
 };
 
-/** Dawn: a warm, slow chord that opens like light (D, F#, A, D, E). */
+/** A warm, slow chord that opens like light (D, F#, A, D, E): the tree on the horizon. */
 export const dawnSwell: OneShot = (ctx, dest) => {
   const t = ctx.currentTime + 0.05;
   const attack = 7;

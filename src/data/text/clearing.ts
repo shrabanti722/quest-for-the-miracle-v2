@@ -2,8 +2,12 @@
 export const CLEARING_TEXT = {
   reveal: 'The Miracle was never somewhere else.',
   hint: 'Sit beneath the tree.',
-  treeName: 'the tree',
+  seatName: 'the stone beneath the tree',
   skipReveal: 'Skip reveal',
+  /** accessible route: starts the ending, like Sit */
+  continue: 'Continue',
   capChime: 'the familiar chime, softly',
+  capRemember: 'a few stars in the pool; the tree’s veins glow faintly',
+  capEcho: 'the reflected stars trace the way you came',
   capLight: 'a warm light, within you',
 };

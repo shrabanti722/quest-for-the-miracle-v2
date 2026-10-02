@@ -1,9 +1,9 @@
 {
   "world": "sky",
-  "width": 3000,
+  "width": 3200,
   "height": 720,
   "band": [
-    550,
+    548,
     640
   ],
   "spawn": {
@@ -11,11 +11,11 @@
     "y": 600
   },
   "exit": {
-    "x": 99999
+    "x": 3110
   },
   "tint": {
-    "ambient": "#a9b0e8",
-    "shadow": "#10143a"
+    "ambient": "#9fa6d8",
+    "shadow": "#0c1124"
   },
   "layers": [
     {
@@ -31,7 +31,7 @@
       "file": "far.svg",
       "scrollFactor": 0.12,
       "depth": 10,
-      "width": 1487,
+      "width": 1511,
       "height": 720
     },
     {
@@ -39,7 +39,7 @@
       "file": "mid.svg",
       "scrollFactor": 0.35,
       "depth": 20,
-      "width": 1882,
+      "width": 1952,
       "height": 720
     },
     {
@@ -47,7 +47,7 @@
       "file": "near.svg",
       "scrollFactor": 0.7,
       "depth": 30,
-      "width": 2484,
+      "width": 2624,
       "height": 720
     },
     {
@@ -55,7 +55,7 @@
       "file": "ground.svg",
       "scrollFactor": 1.0,
       "depth": 40,
-      "width": 3000,
+      "width": 3200,
       "height": 720
     },
     {
@@ -63,33 +63,33 @@
       "file": "fore.svg",
       "scrollFactor": 1.25,
       "depth": 100,
-      "width": 3430,
+      "width": 3680,
       "height": 720
     }
   ],
   "points": {
-    "horizonLight": {
-      "x": 1062,
-      "y": 419
+    "overlook": {
+      "x": 1600,
+      "y": 562
     },
-    "horizonY": 432,
-    "edge": {
-      "xBack": 2800,
-      "yBack": 508,
-      "xFront": 2652,
-      "yFront": 720
+    "smallOverlooks": [
+      {
+        "x": 760,
+        "y": 560
+      },
+      {
+        "x": 2470,
+        "y": 560
+      }
+    ],
+    "warmStar": {
+      "x": 962,
+      "y": 380
     },
-    "galaxy": {
-      "x0": 60,
-      "y0": 470,
-      "x1": 1240,
-      "y1": -40,
-      "width": 70,
-      "bend": -46
+    "tree": {
+      "x": 962,
+      "y": 446
     },
-    "ring": {
-      "x": 1860,
-      "y": 534
-    }
+    "horizonY": 440
   }
 }
