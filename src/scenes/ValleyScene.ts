@@ -84,6 +84,8 @@ export class ValleyScene extends WorldScene {
   private quiet!: Double;
   private discovery!: Discovery;
   private route: Route | null = null;
+  /** corridor followed by forgiving steering last frame (hysteresis) */
+  private steerCid: string | null = null;
   private speech: Speech | null = null;
   private sprites: Partial<Record<SpriteName, Phaser.GameObjects.Image>> = {};
   private spritesReady: Promise<unknown> = Promise.resolve();
@@ -407,7 +409,15 @@ export class ValleyScene extends WorldScene {
   // ------------------------------------------------------------------ walking
   protected override constrain(x: number, y: number, px: number, py: number): { x: number; y: number } {
     if (!this.net) return super.constrain(x, y, px, py);
-    return this.net.constrain(x, y);
+    // direct steering (keys / stick) is forgiving where paths branch; routes and taps
+    // follow their waypoints exactly
+    if (this.route || this.inputState?.tapTarget) {
+      this.steerCid = null;
+      return this.net.constrain(x, y);
+    }
+    const s = this.net.steer(px, py, x, y, this.steerCid);
+    this.steerCid = s.cid;
+    return s;
   }
 
   protected override bandAt(x: number): [number, number] {

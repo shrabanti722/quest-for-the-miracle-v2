@@ -12,6 +12,8 @@
  *   route(from, to)   waypoints along the paths (taps, Show the way, the accessible route)
  *   tagsAt(x, y)      which part of the valley a point is on (loop detection)
  *   setGate('open')   the fourth path becomes walkable
+ *   steer(...)        forgiving keyboard / stick steering where paths branch: a blocked
+ *                     step follows the branch whose direction best matches the input
  */
 export interface NetPt {
   x: number;
@@ -52,6 +54,8 @@ interface Seg {
   /** graph node ids of a and b */
   na: number;
   nb: number;
+  /** corridor id (steering hysteresis follows a whole corridor) */
+  cid: string;
 }
 interface Ell {
   kind: 'ell';
@@ -103,7 +107,7 @@ export class WalkNet {
       const gate = c.gate ?? null;
       const ids = c.pts.map((p) => node(p.x, p.y, gate));
       for (let i = 0; i < c.pts.length - 1; i++) {
-        this.shapes.push({ kind: 'seg', a: c.pts[i], b: c.pts[i + 1], r: c.hw * SY, tags: c.tags, gate, na: ids[i], nb: ids[i + 1] });
+        this.shapes.push({ kind: 'seg', a: c.pts[i], b: c.pts[i + 1], r: c.hw * SY, tags: c.tags, gate, na: ids[i], nb: ids[i + 1], cid: c.id });
         link(ids[i], ids[i + 1], gate);
       }
       ends.push({ n: ids[0], hw: c.hw, gate, cid: c.id }, { n: ids[ids.length - 1], hw: c.hw, gate, cid: c.id });
@@ -199,6 +203,48 @@ export class WalkNet {
       }
     }
     return best;
+  }
+
+  /**
+   * Forgiving steering for direct input (keys / stick). The player at (px, py) wants
+   * to step to (x, y). If the plain step is mostly blocked by the edge of the paths
+   * (e.g. pressing Up at a junction where the branch climbs up and to the right),
+   * the step follows the nearby corridor whose direction best matches the input
+   * instead. `prev` (the corridor followed last frame) gets some hysteresis so the
+   * choice does not flicker. Free movement (plazas, straight corridors) is untouched.
+   */
+  steer(px: number, py: number, x: number, y: number, prev: string | null): { x: number; y: number; cid: string | null } {
+    const plain = this.constrain(x, y);
+    const vx = x - px;
+    const vy = (y - py) * SY;
+    const len = Math.hypot(vx, vy);
+    if (len < 1e-3) return { ...plain, cid: null };
+    const ux = vx / len;
+    const uy = vy / len;
+    const made = ((plain.x - px) * ux + (plain.y - py) * SY * uy) / len;
+    if (made > 0.6) return { ...plain, cid: prev && made > 0.9 ? prev : null };
+    let best: { tx: number; ty: number; score: number; cid: string } | null = null;
+    for (const s of this.shapes) {
+      if (s.kind !== 'seg' || !this.active(s)) continue;
+      const c = this.closestOnSeg(s, px, py);
+      if (metric(px, py, c.x, c.y) > s.r + 16) continue;
+      const dx = s.b.x - s.a.x;
+      const dy = (s.b.y - s.a.y) * SY;
+      const l = Math.hypot(dx, dy) || 1;
+      for (const sign of [1, -1]) {
+        const tx = (sign * dx) / l;
+        const ty = (sign * dy) / l;
+        const dot = tx * ux + ty * uy;
+        const same = s.cid === prev;
+        if (dot < (same ? 0.1 : 0.3)) continue;
+        const score = dot + (same ? 0.2 : 0);
+        if (!best || score > best.score) best = { tx, ty, score, cid: s.cid };
+      }
+    }
+    if (!best) return { ...plain, cid: null };
+    const step = len * Math.min(1, 0.55 + 0.45 * (best.score - (best.cid === prev ? 0.2 : 0)));
+    const q = this.constrain(px + best.tx * step, py + (best.ty * step) / SY);
+    return { ...q, cid: best.cid };
   }
 
   /** Metric distance from (x, y) to the walkable area (0 inside). */
