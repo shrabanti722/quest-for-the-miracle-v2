@@ -7,6 +7,10 @@
  *
  * Shared API for world scenes (via `services.overlay`):
  *   clue(text, holdMs?)            centred line with the ornament (queued)
+ *   clue(text, { hold: true })     a held line low in the frame: stays until clueHide() or the
+ *                                  player dismisses it (tap / its × button); clueHeld tells
+ *   skip(label, onClick) / hideSkip()  a quiet "Skip …" pill bottom right (e.g. Skip reveal);
+ *                                  it hides itself when clicked and whenever a choice() opens
  *   npcLine(text, holdMs?) / placeLine(x, y)
  *   hint(text | null)              bottom line; showWay(onClick | null) adds the "Show the way" pill
  *   caption(text, ms?)             sound / cue caption (respects the Captions setting)
@@ -111,6 +115,13 @@ export class Overlay {
   private a11yEl: HTMLElement;
   private a11yActions: { a: A11yAction; btn: HTMLButtonElement }[] = [];
   private finalEl: HTMLElement;
+  private heldEl: HTMLElement;
+  private heldText: HTMLElement;
+  private heldBtn: HTMLButtonElement;
+  private heldTimer = 0;
+  private heldResolve: (() => void) | null = null;
+  private skipBtn: HTMLButtonElement;
+  private skipCb: (() => void) | null = null;
   private finalLine: HTMLElement;
   private debugEl: HTMLElement | null = null;
   private clueQueue: Promise<void> = Promise.resolve();
@@ -157,6 +168,26 @@ export class Overlay {
 
     this.finalEl = el('div', { id: 'final' }, this.hud);
     this.finalLine = el('div', { class: 'final-line ivory' }, this.finalEl);
+
+    // the held line (valley: "Not every thought is a path.") — tap or × dismisses it
+    this.heldEl = el('div', { id: 'held', class: 'ivory', role: 'status' }, this.hud);
+    this.heldText = el('div', { class: 'text' }, this.heldEl);
+    this.heldEl.insertAdjacentHTML('beforeend', ORNAMENT);
+    this.heldBtn = el('button', { class: 'close', type: 'button', 'aria-label': LINES.dismiss, text: '×' }, this.heldEl);
+    this.heldEl.addEventListener('pointerdown', (e) => {
+      if (!this.clueHeld) return;
+      e.stopPropagation();
+      this.clueHide();
+    });
+    this.heldBtn.addEventListener('click', () => this.clueHide());
+
+    // Skip (e.g. "Skip reveal" in the clearing)
+    this.skipBtn = el('button', { id: 'skip', class: 'pill', type: 'button' }, this.hud);
+    this.skipBtn.addEventListener('click', () => {
+      const cb = this.skipCb;
+      this.hideSkip();
+      cb?.();
+    });
 
     this.pauseBtn = el('button', { id: 'pause-btn', class: 'round interactive hidden', type: 'button', 'aria-label': LINES.pause, html: ICONS.pause }, this.hud);
     this.pauseBtn.addEventListener('click', () => this.setPaused(true));
@@ -309,8 +340,14 @@ export class Overlay {
   }
 
   // ------------------------------------------------------------ text
-  /** Clue line with the ornament: fades in, holds, fades out. Queued. */
-  clue(text: string, holdMs = 6500): Promise<void> {
+  /**
+   * Clue line with the ornament: fades in, holds, fades out. Queued.
+   * With `{ hold: true }`: the held line low in the frame instead, which stays until
+   * clueHide() or the player dismisses it (resolves then).
+   */
+  clue(text: string, hold: number | { hold: true } = 6500): Promise<void> {
+    if (typeof hold === 'object') return this.clueHold(text);
+    const holdMs = hold;
     this.clueQueue = this.clueQueue.then(async () => {
       this.clueText.textContent = text;
       this.announce(text);
@@ -320,6 +357,54 @@ export class Overlay {
       await wait(2100);
     });
     return this.clueQueue;
+  }
+
+  private clueHold(text: string): Promise<void> {
+    this.clueHide(true);
+    window.clearTimeout(this.heldTimer);
+    this.heldText.textContent = text;
+    this.announce(text);
+    this.heldEl.classList.add('interactive');
+    void this.heldEl.offsetWidth;
+    this.heldEl.classList.add('show');
+    return new Promise((r) => (this.heldResolve = r));
+  }
+
+  /** Hide the held clue (now = without the fade, e.g. on scene shutdown). */
+  clueHide(now = false): void {
+    const r = this.heldResolve;
+    this.heldResolve = null;
+    this.heldEl.classList.remove('show', 'interactive');
+    window.clearTimeout(this.heldTimer);
+    if (now) this.heldEl.classList.add('instant');
+    this.heldTimer = window.setTimeout(() => this.heldEl.classList.remove('instant'), 50);
+    r?.();
+  }
+
+  get clueHeld(): boolean {
+    return this.heldEl.classList.contains('show');
+  }
+
+  // ------------------------------------------------------------ skip
+  /** A quiet Skip pill (bottom right). Clicking hides it, then calls onClick. */
+  skip(label: string, onClick: () => void): void {
+    this.skipCb = onClick;
+    this.skipBtn.textContent = label;
+    this.skipBtn.disabled = false;
+    this.skipBtn.classList.add('interactive');
+    void this.skipBtn.offsetWidth;
+    this.skipBtn.classList.add('show');
+  }
+
+  hideSkip(): void {
+    this.skipCb = null;
+    this.skipBtn.disabled = true;
+    this.skipBtn.classList.remove('show', 'interactive');
+    if (document.activeElement === this.skipBtn) this.skipBtn.blur();
+  }
+
+  get skipVisible(): boolean {
+    return this.skipBtn.classList.contains('show');
   }
 
   /** A short NPC line above a screen point (CSS px; see placeLine). */
@@ -420,6 +505,7 @@ export class Overlay {
   choice(prompt: string | null, options: ChoiceOption[]): () => void {
     const token = ++this.choiceToken;
     const c = this.choiceEl;
+    this.hideSkip();
     this.hint(null);
     this.showWay(null);
     this.prompt(null);

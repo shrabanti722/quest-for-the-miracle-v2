@@ -92,7 +92,6 @@ export class ClearingScene extends WorldScene {
   private warmWash!: Phaser.GameObjects.Image;
   private seatGlow!: Phaser.GameObjects.Image;
   private leaves: Leaf[] = [];
-  private skipBtn: HTMLButtonElement | null = null;
   private zones: Zone[] = [];
 
   constructor() {
@@ -117,7 +116,6 @@ export class ClearingScene extends WorldScene {
     this.echo = null;
     this.skyStars = [];
     this.leaves = [];
-    this.skipBtn = null;
     this.zones = [];
   }
 
@@ -131,7 +129,7 @@ export class ClearingScene extends WorldScene {
     this.P = { ...CLEARING_POINTS, ...raw };
     const P = this.P;
     ensureStarTextures(this, this.Q);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.removeSkip());
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => services.overlay.hideSkip());
 
     // the camera can frame the traveller beside the centred invitation
     this.crig = new ClearingRig(this.cameras.main, this.Q, this.layout.width, this.player.x);
@@ -286,7 +284,7 @@ export class ClearingScene extends WorldScene {
     this.player.facing = 1;
     this.player.sitting = true;
     this.frameEnding();
-    this.showSkip();
+    services.overlay.skip(CLEARING_TEXT.skipReveal, () => this.toInvitation());
     this.tw(this.seatGlow, { alpha: 0 }, 2000);
 
     // Settle (0–3 s): the chime, softly; leaves settle
@@ -357,7 +355,7 @@ export class ClearingScene extends WorldScene {
     if (!this.revealing) return;
     this.revealing = false;
     this.token++;
-    this.removeSkip();
+    services.overlay.hideSkip();
     this.settled(false);
     if (!services.overlay.choiceOpen) void services.overlay.finalLineShow(CLEARING_TEXT.reveal);
     save.setFinaleSeen();
@@ -494,40 +492,6 @@ export class ClearingScene extends WorldScene {
       services.touch.reset();
       services.overlay.prompt(null);
     }
-  }
-
-  // ---------------------------------------------------------------- skip reveal
-  private showSkip(): void {
-    if (this.skipBtn) return;
-    const hud = document.getElementById('hud') ?? document.getElementById('ui');
-    if (!hud) return;
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'pill interactive';
-    b.textContent = CLEARING_TEXT.skipReveal;
-    Object.assign(b.style, {
-      position: 'absolute',
-      right: 'max(1.4rem, env(safe-area-inset-right))',
-      bottom: 'max(1.2rem, env(safe-area-inset-bottom))',
-      fontSize: '0.95rem',
-      padding: '0.3em 1.2em',
-      minHeight: '44px',
-      opacity: '0',
-      transition: 'opacity 1.6s ease',
-    } as Partial<CSSStyleDeclaration>);
-    b.addEventListener('click', () => this.toInvitation());
-    hud.appendChild(b);
-    requestAnimationFrame(() => (b.style.opacity = '0.8'));
-    this.skipBtn = b;
-  }
-
-  private removeSkip(): void {
-    const b = this.skipBtn;
-    this.skipBtn = null;
-    if (!b) return;
-    b.disabled = true;
-    b.style.opacity = '0';
-    window.setTimeout(() => b.remove(), 900);
   }
 
   // ---------------------------------------------------------------- leaves

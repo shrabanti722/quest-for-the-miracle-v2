@@ -492,6 +492,69 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   font-size: 1.05rem;
 }
 
+/* ---------- held clue (stays until dismissed / the player moves on) ---------- */
+#held {
+  position: absolute;
+  left: 50%;
+  bottom: max(min(7%, 4vh + 8px), env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  max-width: min(760px, 90vw);
+  padding: 0.4rem 1.4rem 0.2rem;
+  text-align: center;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 2.4s ease, visibility 2.4s;
+  isolation: isolate;
+}
+#held.show { opacity: 1; visibility: visible; }
+#held.instant { transition: none; }
+#held::before {
+  content: '';
+  position: absolute;
+  inset: -45% -14%;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgba(12, 10, 26, 0.34), rgba(12, 10, 26, 0.12) 60%, transparent);
+  pointer-events: none;
+}
+#held .text {
+  font-style: italic;
+  font-size: clamp(1.1rem, min(3vw, 4.6vh), 2rem);
+  letter-spacing: 0.05em;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+#held svg.orn { width: min(340px, 70vw); }
+#held .close {
+  position: absolute;
+  right: -0.6rem;
+  top: -0.2rem;
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: transparent;
+  color: var(--ivory-line);
+  font: 1.2rem var(--serif);
+  cursor: pointer;
+  opacity: 0.7;
+}
+#held .close:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 50%; opacity: 1; }
+
+/* ---------- Skip (reveal) ---------- */
+#skip {
+  position: absolute;
+  right: max(1.4rem, env(safe-area-inset-right));
+  bottom: max(1.2rem, env(safe-area-inset-bottom));
+  font-size: 0.95rem;
+  padding: 0.3em 1.2em;
+  min-height: 44px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 1.6s ease, visibility 0s linear 1.6s, background 0.4s;
+}
+#skip.show { opacity: 0.8; visibility: visible; transition: opacity 1.6s ease, visibility 0s, background 0.4s; }
+#skip:disabled:not(.show) { opacity: 0; }
+
 /* ---------- finale line ---------- */
 #final {
   position: absolute;
@@ -563,12 +626,12 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
-  #clue, #hint, #veil, #choice, #chapter { transition-duration: 0.8s !important; }
+  #clue, #hint, #veil, #choice, #chapter, #held { transition-duration: 0.8s !important; }
   #chapter { transform: none; }
   #start .well .star { animation: none; }
 }
 
 /* the in-game Reduce motion setting (html.reduce-motion) mirrors the media query */
-.reduce-motion #clue, .reduce-motion #hint, .reduce-motion #veil, .reduce-motion #choice, .reduce-motion #chapter { transition-duration: 0.8s !important; }
+.reduce-motion #clue, .reduce-motion #hint, .reduce-motion #veil, .reduce-motion #choice, .reduce-motion #chapter, .reduce-motion #held { transition-duration: 0.8s !important; }
 .reduce-motion #chapter { transform: none; }
 .reduce-motion #start .well .star { animation: none; }

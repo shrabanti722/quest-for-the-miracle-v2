@@ -35,6 +35,7 @@ export const LINES = {
   // help and hints
   helpNothing: 'Walk on, or stop for a while near anything that catches your eye.',
   showTheWay: 'Show the way',
+  dismiss: 'Dismiss',
   hintMoveKeys: 'Arrow keys or WASD to walk',
   hintMoveTouch: 'Tap where you want to go, or drag to walk',
   pressKey: 'E',

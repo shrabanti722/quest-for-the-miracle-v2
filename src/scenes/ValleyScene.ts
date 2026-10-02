@@ -40,7 +40,6 @@ import { assetBase } from '../data/worlds';
 import { Double, makeDoubleTextures, type DoubleEnv, type Step } from './valley/doubles';
 import { ValleyFog, type FogState } from './valley/fog';
 import { corridorPts, valleyPoints, type ValleyPoints } from './valley/layout';
-import { HeldLine } from './valley/line';
 import { depthScale, WalkNet, type NetPt } from './valley/net';
 
 /** sprites drawn by tools/art/valley.py (w, h in design px; base point in sprite px) */
@@ -84,7 +83,6 @@ export class ValleyScene extends WorldScene {
   private movers: Double[] = [];
   private quiet!: Double;
   private discovery!: Discovery;
-  private line = new HeldLine();
   private route: Route | null = null;
   private speech: Speech | null = null;
   private sprites: Partial<Record<SpriteName, Phaser.GameObjects.Image>> = {};
@@ -146,7 +144,6 @@ export class ValleyScene extends WorldScene {
     this.hintAway = -1;
     this.lastBeckon = new Map();
     this.fogState = { lift: 0, wave: -1, patch: 40, pocket: 90 };
-    this.line = new HeldLine();
   }
 
   override create(): void {
@@ -399,7 +396,7 @@ export class ValleyScene extends WorldScene {
 
   private teardown(): void {
     this.endRoute(false);
-    this.line.destroy();
+    services.overlay.clueHide(true);
     this.beds.forEach((b) => b.stop(2.5));
     this.beds = [];
     this.movers.forEach((d) => d.destroy());
@@ -565,7 +562,8 @@ export class ValleyScene extends WorldScene {
     this.framing = 1;
     // 4. the line, held until the traveller moves on or dismisses it
     this.time.delayedCall(reduced ? 900 : 2600, () => {
-      this.line.show(VALLEY_TEXT.clue, VALLEY_TEXT.dismissLine);
+      if (this.lineShownAt >= 0) return;
+      void services.overlay.clue(VALLEY_TEXT.clue, { hold: true });
       this.lineShownAt = this.sceneTime;
       services.overlay.describe(VALLEY_TEXT.srOpen);
     });
@@ -699,7 +697,7 @@ export class ValleyScene extends WorldScene {
     this.stream?.setLevel?.(Phaser.Math.Clamp(1 - Math.abs(pl.x - (P.bridge.x0 + P.bridge.x1) / 2) / 1100, 0, 1) * (this.opened ? 1 : 0.55));
 
     // the held line: until the traveller has moved on (or it was dismissed)
-    if (this.lineShownAt >= 0 && this.line.visible && this.sceneTime - this.lineShownAt > 4 && metric(pl, P.seat) > 260) this.line.hide();
+    if (this.lineShownAt >= 0 && services.overlay.clueHeld && this.sceneTime - this.lineShownAt > 4 && metric(pl, P.seat) > 260) services.overlay.clueHide();
 
     // keep the traveller, the walking figures and the opened path in view during the reveal
     if (this.framing > 0) {
