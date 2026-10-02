@@ -26,10 +26,14 @@
  *       shot:<name>    save a screenshot
  *       walk:<x>       auto-walk the traveller to world x (WorldScene.autoWalkTo), waits for arrival
  *       click:<x>:<y>  click at CSS px
- *       text:<label>   click the first visible button whose text contains <label>
+ *       text:<label>   click the visible button named <label> (topmost exact match, else substring)
+ *       reload[:<url query>]  reload the page (optionally with a new query, e.g. "reload:debug=0"
+ *                      to drop fresh=1); localStorage is kept, so this tests Continue / checkpoints
+ *       begin[:<label>] press the start screen's primary button (or the button with that label)
  *       bg:<ms>        simulate the tab going to the background for <ms>, then returning
- *       js:<code>      evaluate code in the page (no commas: use several js: steps)
- *       log:<expr>     print the value of a page expression (no commas)
+ *       js:<code>      evaluate code in the page (escape commas as \\, e.g. "js:f(1\\,2)")
+ *       log:<expr>     print the value of a page expression (same escaping)
+ *       choice         show a test ending choice (__quest.test.choice())
  *
  * Prints console errors / page errors at the end; exit code 2 if there were any.
  */
@@ -94,13 +98,16 @@ async function main() {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   // the start button becomes enabled once the first world has loaded
   await page.waitForSelector('#start [data-start-primary]:not([disabled])', { timeout: 30000 });
-  if (!o.noBegin) {
-    await page.click('#start [data-start-primary]');
+  const begin = async (label) => {
+    await page.waitForSelector('#start [data-start-primary]:not([disabled])', { timeout: 30000 });
+    if (label) await page.locator('#start button', { hasText: label }).first().click();
+    else await page.click('#start [data-start-primary]');
     await page.waitForFunction(() => window.__quest?.scene()?.ready && window.__quest.scene().inputState?.enabled, null, { timeout: 30000 });
     await page.waitForTimeout(900);
-  }
+  };
+  if (!o.noBegin) await begin();
 
-  for (const raw of o.steps.split(',').map((s) => s.trim()).filter(Boolean)) {
+  for (const raw of o.steps.split(/(?<!\\),/).map((s) => s.trim().replace(/\\,/g, ',')).filter(Boolean)) {
     const i = raw.indexOf(':');
     const cmd = i < 0 ? raw : raw.slice(0, i);
     const arg = i < 0 ? '' : raw.slice(i + 1);
@@ -134,7 +141,10 @@ async function main() {
         break;
       }
       case 'text':
-        await page.locator('#ui button:visible', { hasText: arg }).first().click();
+        // exact accessible name first, then a substring match
+        if (await page.getByRole('button', { name: arg, exact: true }).locator('visible=true').count())
+          await page.getByRole('button', { name: arg, exact: true }).locator('visible=true').last().click();
+        else await page.locator('#ui button:visible', { hasText: arg }).first().click();
         break;
       case 'bg':
         await page.evaluate(() => {
@@ -150,7 +160,18 @@ async function main() {
         });
         break;
       case 'js':
-        await page.evaluate(arg);
+        await page.evaluate(`void (${arg})`); // fire and forget (use walk: or wait: to wait)
+        break;
+      case 'reload':
+        if (arg) await page.goto(`http://localhost:${o.port}/?${arg}`, { waitUntil: 'domcontentloaded' });
+        else await page.reload({ waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('#start [data-start-primary]:not([disabled])', { timeout: 30000 });
+        break;
+      case 'begin':
+        await begin(arg);
+        break;
+      case 'choice':
+        await page.evaluate(() => window.__quest.test.choice());
         break;
       case 'log':
         console.log(`  ${arg} =`, JSON.stringify(await page.evaluate(arg)));

@@ -818,11 +818,13 @@ def ground_base(svg, W, top_fn, P, haze, x0=0, x1=None, step=30):
 # CHARACTER
 # ==========================================================================
 C = {
-    'cloak': '#4d5fa0', 'cloak_d': '#35407a', 'cloak_l': '#8aa2d8', 'inner': '#231f3d',
-    'skin': '#f1c9a5', 'blush': '#e9a08c', 'eye': '#3a2a2e',
-    'leg_n': '#4a3f5e', 'leg_f': '#2e2940', 'boot': '#5e3f2f', 'boot_f': '#43302a',
-    'scarf': '#e3aa4f', 'scarf_d': '#b9803a', 'bag': '#96603c', 'bag_l': '#b98152', 'strap': '#6e4630',
-    'motif': '#fff4c8',
+    # v2 traveller (concept boards): terracotta cloak, cream scarf, dark brown hair, brown satchel, dark boots
+    'cloak': '#b85a3c', 'cloak_d': '#7e3a2a', 'cloak_l': '#d9794e', 'cloak_sl': '#c66a46',
+    'skin': '#f3d0b0', 'skin_d': '#dcae8c', 'blush': '#e59a86', 'eye': '#2e1f1c',
+    'hair': '#3a2520', 'hair_l': '#5e3c2e', 'hair_d': '#271814',
+    'leg_n': '#3c2e2e', 'leg_f': '#2a2022', 'boot': '#2b2124', 'boot_f': '#1d1719',
+    'scarf': '#f1e3c4', 'scarf_d': '#d3bf98', 'scarf_l': '#fff7e6',
+    'bag': '#8a5634', 'bag_l': '#a86c40', 'strap': '#5a3624', 'buckle': '#d8b46a',
 }
 
 
@@ -846,6 +848,33 @@ def boot(foot, col, lift=0.0):
                                                         (x - 2.6, y)]), col)
 
 
+def t_head(s, ox=0.0, oy=0.0, closed=False):
+    """Head: small light face, dark brown tousled hair (no hood). Facing right; centre ~(37.6, 29)."""
+    T = lambda pts: [(x + ox, y + oy) for x, y in pts]
+    # hair mass behind (back of the head)
+    s.path(smooth_closed(T([(30.4, 31.5), (29.6, 25.6), (32.2, 20.8), (37.4, 18.4), (42.6, 19.6), (45.4, 23.4),
+                            (44.4, 26), (40, 24.6), (35.6, 27.4), (34.8, 33.4), (32.4, 35.6)]), 0.85), C['hair'])
+    # face
+    s.path(smooth_closed(T([(35.4, 26.2), (40.8, 24.4), (44.6, 26.6), (45.4, 30.4), (43.8, 34.4), (39.6, 35.8),
+                            (36, 34.2), (34.8, 30)]), 0.85), C['skin'])
+    s.path(smooth_closed(T([(35.4, 26.6), (37.6, 26), (36.8, 30.6), (37.4, 34.6), (36, 34.2), (34.8, 30)]), 0.85),
+           C['skin_d'], 0.7)
+    # fringe and a lit strand
+    s.path(smooth_closed(T([(34.2, 27.6), (35.6, 22.6), (39.8, 20.6), (44.2, 22.2), (45.8, 26.2), (43.6, 25.4),
+                            (42.4, 27.6), (40.8, 25.6), (38.6, 28), (37.4, 25.8), (35.8, 30.4)]), 0.8), C['hair'])
+    s.add('<path d="%s" fill="none" stroke="%s" stroke-width="0.9" stroke-linecap="round" opacity="0.85"/>' % (
+        smooth_open(T([(33.4, 22.6), (37, 19.6), (41.6, 20.2)])), C['hair_l']))
+    s.path(smooth_closed(T([(30.4, 31.5), (31.4, 34.2), (32.6, 36.6), (33.8, 33.4), (32.6, 30)]), 0.8), C['hair_d'])
+    # ear, eye, cheek
+    s.ellipse(36.6 + ox, 30.6 + oy, 1.1, 1.5, C['skin_d'])
+    if closed:
+        s.add('<path d="M%s %sQ%s %s %s %s" fill="none" stroke="%s" stroke-width="0.6" stroke-linecap="round"/>' % (
+            f(41.4 + ox), f(29.8 + oy), f(42.2 + ox), f(30.6 + oy), f(43 + ox), f(29.9 + oy), C['eye']))
+    else:
+        s.circle(42.4 + ox, 29.6 + oy, 0.7, C['eye'])
+    s.circle(42.4 + ox, 32.4 + oy, 1.0, C['blush'], 0.55)
+
+
 def traveller(dy=0.0, near_foot=(35, 92), far_foot=(28.5, 92), hem=0.0, arm=0.0, scarf=0.0,
               near_lift=0.0, far_lift=0.0):
     global DEC
@@ -858,62 +887,56 @@ def traveller(dy=0.0, near_foot=(35, 92), far_foot=(28.5, 92), hem=0.0, arm=0.0,
     s.add(boot(far_foot, C['boot_f'], far_lift))
     s.add(leg_path((hip[0] + 1, hip[1]), near_foot, C['leg_n']))
     s.add(boot(near_foot, C['boot'], near_lift))
-    # scarf tail (behind body)
-    tail = S([(29, 39), (23, 41.5 + scarf * 0.4), (16.5, 44 + scarf), (15, 46.8 + scarf), (22, 44.6 + scarf * 0.5),
-              (29, 42.6)])
+    # scarf tail trailing behind (long, catches the wind)
+    tail = S([(29.6, 38.4), (22.6, 39.8 + scarf * 0.3), (15.4, 42 + scarf), (9.6, 43.2 + scarf * 1.3),
+              (10.4, 45.8 + scarf * 1.2), (16.6, 45.4 + scarf * 0.8), (23.4, 43.8 + scarf * 0.4), (29.4, 42.4)])
     s.path(smooth_closed(tail, 0.8), C['scarf_d'])
-    # cloak
-    cloak = S([(37, 38), (41.5, 42), (44, 51), (45.6, 63), (47.2 + hem * 0.3, 76), (44, 79.2), (34, 80),
-               (24, 79.6), (18.5 - hem, 77.2), (20.2 - hem * 0.4, 64), (22, 50), (25, 41.5), (30, 37.5)])
+    s.path(smooth_closed(S([(29.4, 39.2), (22.6, 40.6 + scarf * 0.3), (15.6, 42.8 + scarf), (11, 43.9 + scarf * 1.3),
+                            (16.4, 43.9 + scarf * 0.8), (23, 42.2 + scarf * 0.3), (29.2, 41)]), 0.8), C['scarf'], 0.8)
+    for i in range(3):
+        fx = 9.8 + i * 0.5
+        fy = 43.6 + scarf * 1.3 + i * 0.9
+        s.add('<path d="M%s %sl-2 %s" stroke="%s" stroke-width="0.5" stroke-linecap="round"/>' % (
+            f(fx), f(fy + dy), f(0.6), C['scarf_d']))
+    # cloak (to the knee, so boots and legs read clearly)
+    cloak = S([(36.6, 38.4), (41.2, 41.6), (43.6, 50), (44.8, 61), (46.6 + hem * 0.3, 74.4), (43.6, 77.2), (34, 78),
+               (24.6, 77.4), (19.4 - hem, 75.2), (20.8, 63), (22.6, 50.6), (25.2, 42.2), (30, 38.4)])
     s.path(smooth_closed(cloak, 0.85), C['cloak'])
-    shade = S([(25, 41.5), (22, 50), (20.2 - hem * 0.4, 64), (18.5 - hem, 77.2), (24, 79.6), (29, 79.8),
-               (28, 64), (28.5, 48), (29, 40)])
-    s.path(smooth_closed(shade, 0.85), C['cloak_d'], 0.85)
-    rim = S([(41.5, 42.4), (44, 51), (45.6, 63), (47.2 + hem * 0.3, 76), (45.4, 77.4), (43.6, 63), (42.2, 51.5),
-             (40, 43.5)])
-    s.path(smooth_closed(rim, 0.85), C['cloak_l'], 0.75)
-    # fold lines
-    s.add('<path d="%s" fill="none" stroke="%s" stroke-width="0.9" stroke-linecap="round" opacity="0.55"/>' % (
-        smooth_open(S([(33, 56), (32.4, 67), (31.6 - hem * 0.3, 79)])), C['cloak_d']))
+    shade = S([(25.2, 42.2), (22.6, 50.6), (20.8, 63), (19.4 - hem, 75.2), (24.6, 77.4), (29.4, 77.8),
+               (28.4, 63), (28.8, 48), (29.4, 40)])
+    s.path(smooth_closed(shade, 0.85), C['cloak_d'], 0.8)
+    rim = S([(41.4, 42.2), (43.6, 50), (44.8, 61), (46.6 + hem * 0.3, 74.4), (45, 75.6), (43, 61), (41.8, 51),
+             (39.8, 43.4)])
+    s.path(smooth_closed(rim, 0.85), C['cloak_l'], 0.85)
+    # hem shadow + fold lines
+    s.add('<path d="%s" fill="none" stroke="%s" stroke-width="1.1" stroke-linecap="round" opacity="0.6"/>' % (
+        smooth_open(S([(20.4 - hem, 75.6), (30, 77.6), (44.4 + hem * 0.2, 76.6)])), C['cloak_d']))
+    s.add('<path d="%s" fill="none" stroke="%s" stroke-width="0.9" stroke-linecap="round" opacity="0.5"/>' % (
+        smooth_open(S([(33, 55), (32.4, 66), (31.6 - hem * 0.3, 77)])), C['cloak_d']))
     s.add('<path d="%s" fill="none" stroke="%s" stroke-width="0.8" stroke-linecap="round" opacity="0.45"/>' % (
-        smooth_open(S([(39.5, 60), (40.5, 70), (41 + hem * 0.2, 79)])), C['cloak_d']))
-    # satchel at the back hip + strap
-    bag = S([(18, 60.4), (26.6, 59.8), (27.6, 64.2), (26.6, 69.6), (18.6, 69.8), (17, 64.8)])
+        smooth_open(S([(39.5, 58), (40.5, 68), (41 + hem * 0.2, 77)])), C['cloak_d']))
+    # satchel at the back hip + strap across the chest
+    bag = S([(16.6, 58.6), (26.4, 58), (27.6, 63), (26.6, 69), (17.4, 69.4), (15.8, 64)])
     s.path(smooth_closed(bag, 0.7), C['bag'])
-    flap = S([(17.8, 60.2), (26.8, 59.7), (27.1, 63.6), (22.6, 65), (17.5, 63.6)])
+    flap = S([(16.4, 58.4), (26.6, 57.9), (27, 62.4), (21.8, 64), (16, 62.2)])
     s.path(smooth_closed(flap, 0.7), C['bag_l'])
-    bx, by = 22.6, 64.3 + dy
-    s.circle(bx, by, 0.9, C['scarf'])
-    s.add('<path d="M%s %sL%s %s" stroke="%s" stroke-width="1.7" stroke-linecap="round"/>' % (
-        f(40.6), f(42.6 + dy), f(25.4), f(61.5 + dy), C['strap']))
-    # hood
-    hood = S([(20, 27.5), (26, 20.4), (34, 17.2), (41.5, 19), (45.6, 25), (46.2, 32), (43.4, 38.6), (36, 41),
-              (29, 39.6), (25, 33.5)])
-    s.path(smooth_closed(hood, 0.85), C['cloak'])
-    hshade = S([(20, 27.5), (26, 20.4), (31, 18.6), (30.2, 29), (29, 39.6), (25, 33.5)])
-    s.path(smooth_closed(hshade, 0.85), C['cloak_d'], 0.85)
-    # face in the hood opening
-    s.ellipse(42.2, 29.8 + dy, 4.1, 5.4, C['inner'])
-    s.ellipse(43.1, 30.4 + dy, 3.0, 4.4, C['skin'])
-    s.circle(44.4, 29.4 + dy, 0.62, C['eye'])
-    s.circle(43.9, 31.9 + dy, 0.95, C['blush'], 0.6)
-    s.add('<path d="%s" fill="none" stroke="%s" stroke-width="1.3" stroke-linecap="round" opacity="0.9"/>' % (
-        smooth_open(S([(36.5, 18), (41.5, 19.2), (45.6, 25), (46.2, 31.5)])), C['cloak_l']))
-    # scarf wrap
-    wrap = S([(29.5, 37.4), (37.5, 38.2), (42.4, 40.2), (39, 42.6), (31, 41.8), (27.8, 39.6)])
+    s.circle(21.8, 63.2 + dy, 0.9, C['buckle'])
+    s.add('<path d="M%s %sL%s %s" stroke="%s" stroke-width="1.8" stroke-linecap="round"/>' % (
+        f(40.4), f(41.6 + dy), f(24.6), f(59 + dy), C['strap']))
+    # head
+    t_head(s, 0, dy)
+    # scarf wrap (in front of the neck)
+    wrap = S([(29.2, 36.6), (37.8, 36.8), (42.6, 39), (40, 42.6), (31, 42.4), (27.4, 39.8)])
     s.path(smooth_closed(wrap, 0.8), C['scarf'])
-    s.add('<path d="%s" fill="none" stroke="%s" stroke-width="0.7" opacity="0.6"/>' % (
-        smooth_open(S([(30, 40.2), (36, 40.8), (40.5, 41.6)])), C['scarf_d']))
+    s.add('<path d="%s" fill="none" stroke="%s" stroke-width="0.7" opacity="0.7"/>' % (
+        smooth_open(S([(29.6, 39.6), (36, 40.4), (40.8, 41)])), C['scarf_d']))
+    s.add('<path d="%s" fill="none" stroke="%s" stroke-width="0.6" opacity="0.8"/>' % (
+        smooth_open(S([(31, 37.6), (37.4, 37.8), (41.4, 39.4)])), C['scarf_l']))
     # near arm (sleeve + hand)
     sl = [(34.5, 43.5 + dy), (35.5 + arm * 0.5, 52 + dy), (36.6 + arm, 60 + dy)]
-    s.path(smooth_closed(taper(sl, 6.2, 4.4), 0.8), mix(C['cloak'], C['cloak_l'], 0.25))
-    s.path(smooth_closed(taper([(p[0] + 1.2, p[1]) for p in sl], 2.0, 1.4), 0.8), C['cloak_l'], 0.6)
-    s.circle(36.9 + arm, 61.6 + dy, 1.9, C['skin'])
-    # glowing motif on the chest
-    mx, my = 41.2, 49.2 + dy
-    s.circle(mx, my, 5.2, glow_grad(s, '#ffe7a0', 0.75))
-    s.path('M%s %sL%s %sL%s %sL%s %sZ' % (f(mx), f(my - 2.3), f(mx + 1.5), f(my), f(mx), f(my + 2.3),
-                                           f(mx - 1.5), f(my)), C['motif'])
+    s.path(smooth_closed(taper(sl, 6.2, 4.4), 0.8), C['cloak_sl'])
+    s.path(smooth_closed(taper([(p[0] + 1.2, p[1]) for p in sl], 2.0, 1.4), 0.8), C['cloak_l'], 0.7)
+    s.circle(36.9 + arm, 61.2 + dy, 1.7, C['skin_d'])
     DEC = 0
     return s
 
@@ -924,8 +947,9 @@ def traveller_sit():
     DEC = 2
     s = Svg(64, 96)
     # satchel set down beside
-    s.path(smooth_closed([(8, 86.6), (15.6, 86), (16.8, 89.2), (16, 92.6), (8.4, 92.8), (7.2, 89.6)], 0.7), C['bag'])
-    s.path(smooth_closed([(7.8, 86.6), (15.8, 85.9), (16.1, 88.6), (11.8, 89.9), (7.6, 88.6)], 0.7), C['bag_l'])
+    s.path(smooth_closed([(7, 86.4), (15.6, 85.8), (16.8, 89.2), (16, 92.6), (7.4, 92.8), (6.2, 89.6)], 0.7), C['bag'])
+    s.path(smooth_closed([(6.8, 86.4), (15.8, 85.7), (16.1, 88.6), (11.4, 89.9), (6.6, 88.6)], 0.7), C['bag_l'])
+    s.circle(11.4, 89.2, 0.8, C['buckle'])
     # crossed legs: far leg behind, near shin across the front, a boot tip
     s.path(smooth_closed([(16, 92.6), (17.5, 86.8), (26, 83.4), (38, 83), (48, 85), (53, 88.6), (52, 92.6),
                           (40, 93.2), (26, 93.2)], 0.85), C['leg_f'])
@@ -937,37 +961,23 @@ def traveller_sit():
             (18, 89.2), (12.6, 88), (16.4, 78), (20.6, 67.6)]
     s.path(smooth_closed(body, 0.85), C['cloak'])
     s.path(smooth_closed([(25.6, 59.4), (20.6, 67.6), (16.4, 78), (12.6, 88), (18, 89.2), (27.6, 87.8),
-                          (27.4, 72), (28.4, 61)], 0.85), C['cloak_d'], 0.85)
+                          (27.4, 72), (28.4, 61)], 0.85), C['cloak_d'], 0.8)
     s.path(smooth_closed([(41.8, 62.8), (43.4, 72), (45.4, 82.4), (43.8, 83.2), (41.8, 72), (40.2, 63.6)], 0.85),
-           C['cloak_l'], 0.75)
-    # scarf tail hanging still behind
-    s.path(smooth_closed([(27.4, 60.6), (23.6, 63), (21.4, 70.4), (23.2, 71), (25.6, 65), (29, 63)], 0.8),
-           C['scarf_d'])
-    # hood & face, upright (same head as the standing frames, moved down)
+           C['cloak_l'], 0.85)
+    # scarf tail resting behind
+    s.path(smooth_closed([(27.4, 60.2), (21.6, 62.4), (16.4, 67.4), (15.4, 72.6), (17.6, 72.4), (21, 67.2),
+                          (25.6, 64.6), (29, 63)], 0.8), C['scarf_d'])
+    # head (same as standing, lowered), eyes closed
     dx, dy = -4.6, 21.4
-    T = lambda pts: [(x + dx, y + dy) for x, y in pts]
-    s.path(smooth_closed(T([(20, 27.5), (26, 20.4), (34, 17.2), (41.5, 19), (45.6, 25), (46.2, 32), (43.4, 38.6),
-                            (36, 41), (29, 39.6), (25, 33.5)]), 0.85), C['cloak'])
-    s.path(smooth_closed(T([(20, 27.5), (26, 20.4), (31, 18.6), (30.2, 29), (29, 39.6), (25, 33.5)]), 0.85),
-           C['cloak_d'], 0.85)
-    s.ellipse(42.2 + dx, 30.2 + dy, 4.1, 5.3, C['inner'])
-    s.ellipse(43.1 + dx, 30.8 + dy, 3.0, 4.3, C['skin'])
-    s.add('<path d="M%s %sQ%s %s %s %s" fill="none" stroke="%s" stroke-width="0.6" stroke-linecap="round"/>' % (
-        f(43.4 + dx), f(30 + dy), f(44.2 + dx), f(30.8 + dy), f(45 + dx), f(30.1 + dy), C['eye']))
-    s.circle(43.9 + dx, 32.3 + dy, 0.95, C['blush'], 0.6)
-    s.add('<path d="%s" fill="none" stroke="%s" stroke-width="1.3" stroke-linecap="round" opacity="0.9"/>' % (
-        smooth_open(T([(36.5, 18), (41.5, 19.2), (45.6, 25), (46.2, 31.5)])), C['cloak_l']))
-    s.path(smooth_closed(T([(29.5, 37.4), (37.5, 38.2), (42.4, 40.2), (39, 42.6), (31, 41.8), (27.8, 39.6)]), 0.8),
-           C['scarf'])
+    t_head(s, dx, dy, closed=True)
+    s.path(smooth_closed([(29.5 + dx, 37.4 + dy), (37.5 + dx, 37.8 + dy), (42.4 + dx, 40 + dy), (39 + dx, 42.6 + dy),
+                          (31 + dx, 42.6 + dy), (27.8 + dx, 40 + dy)], 0.8), C['scarf'])
+    s.add('<path d="%s" fill="none" stroke="%s" stroke-width="0.7" opacity="0.7"/>' % (
+        smooth_open([(30 + dx, 40.2 + dy), (36 + dx, 40.8 + dy), (40.5 + dx, 41.4 + dy)]), C['scarf_d']))
     # arm resting, hands cupped in the lap
     sl = [(33, 63), (36.6, 72), (40.4, 80.4)]
-    s.path(smooth_closed(taper(sl, 6.0, 4.6), 0.8), mix(C['cloak'], C['cloak_l'], 0.25))
-    s.ellipse(41.6, 81.2, 2.8, 1.8, C['skin'])
-    # motif
-    mx, my = 39.4, 67.8
-    s.circle(mx, my, 5.6, glow_grad(s, '#ffe7a0', 0.8))
-    s.path('M%s %sL%s %sL%s %sL%s %sZ' % (f(mx), f(my - 2.3), f(mx + 1.5), f(my), f(mx), f(my + 2.3),
-                                           f(mx - 1.5), f(my)), C['motif'])
+    s.path(smooth_closed(taper(sl, 6.0, 4.6), 0.8), C['cloak_sl'])
+    s.ellipse(41.4, 81, 2.4, 1.6, C['skin_d'])
     DEC = 0
     return s
 
@@ -1115,7 +1125,7 @@ def stone_svg():
 
 def npc_svg():
     s = Svg(64, 96)
-    robe, robe_d, robe_l = '#7d6a5c', '#57483f', '#b69a80'
+    robe, robe_d, robe_l = '#6f7a66', '#4a5246', '#a3ad92'   # v2: muted grey-green cloak
     skin, beard = '#e9c4a4', '#f3eee6'
     # staff
     s.add('<path d="M50.8 18Q49.6 56 51.4 92" fill="none" stroke="#6e5238" stroke-width="2.4" '

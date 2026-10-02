@@ -127,15 +127,16 @@ def village_well(s, x, base):
     s.add('<path d="M%s %sV%s" stroke="#a89070" stroke-width="1.2"/>' % (f(x + 6), f(base - 84), f(base - 60)))
     s.path(poly([(x + 1, base - 60), (x + 11, base - 60), (x + 9.5, base - 50), (x + 2.5, base - 50)]), wood_m)
     # stone ring: body, rim, dark water opening
-    s.path('M%s %sL%s %sQ%s %s %s %sZ' % (f(x - 48), f(base - 36), f(x - 48), f(base - 2), f(x), f(base + 10),
-                                          f(x + 48), f(base - 2)) + 'L%s %sZ' % (f(x + 48), f(base - 36)), stone_m)
+    s.path('M%s %sL%s %sQ%s %s %s %sL%s %sZ' % (f(x - 48), f(base - 36), f(x - 48), f(base - 2), f(x), f(base + 10),
+                                                f(x + 48), f(base - 2), f(x + 48), f(base - 36)),
+           s.lin([(0, stone_l), (0.35, stone_m), (1, stone_d)], 0, 0, 1, 0))
     for row in range(3):
         y = base - 30 + row * 11
         for i in range(6):
             bx = x - 44 + i * 16 + (8 if row % 2 else 0)
             if bx > x + 40:
                 continue
-            s.add('<path d="M%s %sh%s" stroke="%s" stroke-width="1" opacity="0.6"/>' % (f(bx), f(y), f(12), stone_d))
+            s.add('<path d="M%s %sh%s" stroke="%s" stroke-width="1.2" opacity="0.45"/>' % (f(bx), f(y + 3), f(12), stone_d))
     s.ellipse(x, base - 36, 50, 13, stone_l)
     s.ellipse(x, base - 36, 41, 9, '#0b0f26')
     s.ellipse(x + 2, base - 35, 36, 7, s.rad([(0, '#25305e', 1), (0.7, '#121838', 1), (1, '#0b0f26', 1)]))

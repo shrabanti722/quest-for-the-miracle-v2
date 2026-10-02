@@ -420,6 +420,9 @@ export class Overlay {
   choice(prompt: string | null, options: ChoiceOption[]): () => void {
     const token = ++this.choiceToken;
     const c = this.choiceEl;
+    this.hint(null);
+    this.showWay(null);
+    this.prompt(null);
     c.innerHTML = '';
     c.classList.remove('show');
     if (prompt) {

@@ -4,6 +4,7 @@ import { audio } from './audio/AudioDirector';
 import { assetReport } from './core/Assets';
 import { detectTier } from './core/DeviceTier';
 import { gameState } from './core/GameState';
+import { LINES } from './data/lines';
 import { save } from './core/Save';
 import { services } from './core/services';
 import { settings } from './core/Settings';
@@ -123,6 +124,25 @@ window.addEventListener('miracle:return', () => {
   audio,
   overlay,
   meditation: { url: meditationUrl, open: openMeditation },
+  test: {
+    /** The ending-style choice wired to the meditation service (try ?meditation=fail). */
+    choice(): void {
+      const begin = (): void => {
+        void openMeditation().then((r) => {
+          if (r === 'placeholder') void overlay.veilOut(1500);
+          if (r === 'failed')
+            overlay.choice(LINES.meditationFailed, [
+              { label: LINES.tryAgain, icon: 'retry', onClick: begin },
+              { label: LINES.stayInClearing, icon: 'leaf', onClick: () => {} },
+            ]);
+        });
+      };
+      overlay.choice(LINES.invitation, [
+        { label: LINES.beginMeditation, icon: 'lotus', onClick: begin },
+        { label: LINES.stayInClearing, icon: 'leaf', onClick: () => {} },
+      ]);
+    },
+  },
   scene: () => currentScene(),
 };
 

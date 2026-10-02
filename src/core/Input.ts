@@ -18,11 +18,16 @@ export class InputState {
   /** maps a tapped world point to the nearest reachable one */
   projectTap: (p: { x: number; y: number }) => { x: number; y: number } = (p) => p;
   private keys: Record<string, Phaser.Input.Keyboard.Key>;
+  /** E / Space pressed since the last update (a tap shorter than a frame still counts) */
+  private actQueued = false;
 
   constructor(scene: Phaser.Scene) {
     const kb = scene.input.keyboard!;
     this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,E,SPACE', false) as Record<string, Phaser.Input.Keyboard.Key>;
     kb.addCapture('UP,DOWN,LEFT,RIGHT,SPACE');
+    const queue = () => (this.actQueued = true);
+    this.keys.E.on('down', queue);
+    this.keys.SPACE.on('down', queue);
   }
 
   /**
@@ -40,6 +45,7 @@ export class InputState {
     if (!this.enabled || services.overlay.paused) {
       t.tap = null;
       t.interactQueued = false;
+      this.actQueued = false;
       this.tapTarget = null;
       return;
     }
@@ -72,7 +78,8 @@ export class InputState {
     this.move.x = x;
     this.move.y = y;
     this.active = x !== 0 || y !== 0;
-    if (Phaser.Input.Keyboard.JustDown(k.E) || Phaser.Input.Keyboard.JustDown(k.SPACE) || t.interactQueued) this.interact = true;
+    if (this.actQueued || t.interactQueued) this.interact = true;
+    this.actQueued = false;
     t.interactQueued = false;
   }
 

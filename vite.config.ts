@@ -17,9 +17,9 @@ export default defineConfig({
       manifest: {
         name: 'The Quest for the Miracle',
         short_name: 'The Quest',
-        description: 'A peaceful exploration: a traveller searching for the Miracle.',
-        theme_color: '#d9cdf2',
-        background_color: '#efe7fa',
+        description: 'A peaceful story walk: a traveller follows a light that seems to be calling.',
+        theme_color: '#0e1430',
+        background_color: '#0e1430',
         display: 'fullscreen',
         orientation: 'landscape',
         start_url: './',
@@ -33,8 +33,8 @@ export default defineConfig({
       },
       workbox: {
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-        // Core shell + Forest precached; Lake/Clearing art is cached on first use.
-        globPatterns: ['**/*.{js,css,html,woff2}', 'icons/*', 'assets/forest/*', 'assets/traveller/*', 'assets/common/*'],
+        // Core shell + the Village (first chapter) precached; later worlds are cached on first use.
+        globPatterns: ['**/*.{js,css,html,woff2}', 'icons/*', 'assets/village/*', 'assets/traveller/*', 'assets/common/*'],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.includes('/assets/'),

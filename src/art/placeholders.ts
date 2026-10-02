@@ -453,8 +453,8 @@ export function travellerPainter(pose: 'idle' | 'walk-1' | 'walk-2' | 'walk-3' |
     // cloak
     const cloakBottom = sit ? 90 : 78 - lift;
     const g = ctx.createLinearGradient(16, bodyTop, 48, cloakBottom);
-    g.addColorStop(0, '#8a74b8');
-    g.addColorStop(1, '#5a4a86');
+    g.addColorStop(0, '#d9794e'); // v2: terracotta cloak
+    g.addColorStop(1, '#7e3a2a');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(32, bodyTop);

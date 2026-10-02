@@ -73,3 +73,74 @@ Dev params kept from v1: `?scene=`, `?debug=1`, `?art=0`, `?tier=`, `?q=`; new: 
 - Hints, Show the way, captions, reduced motion and the accessible route all reach the same story and ending; no focus traps.
 - Pause, reload and background/resume restore a valid checkpoint; failed save and unavailable meditation are handled.
 - The final light recalls earlier moments without a long explanation.
+
+## 6. Phase 1 notes (foundation, 2 October 2026)
+
+Everything in §2 is in place; the journey runs village → clearing end to end (`npm run build` passes, no console errors). Forest and lake reveals were converted to `Discovery` as a proof (minimal changes); mountain / valley / sky only persist their solved flag through the save (`mountain-summit`, `valley-path`, `sky-constellation`) and still use their v1 hint escalation. The village is a **placeholder**.
+
+### Shared API for world agents (do not edit the shared files; ask in your report)
+
+```ts
+// src/core/Discovery.ts — one per reveal; construct inside setup()
+new Discovery(this, {
+  id: '<world>-<name>',                       // prefix = world (Restart chapter relies on it)
+  zone: { x0, x1 } | { x, y, r },             // stillness zone + hint proximity
+  verb?: LINES.verbs.listen,                  // Listen | Examine | Sit | Look up | Touch the water | Talk | Continue
+  verbAt?: { x, y, r? },                      // prompt / reach (default zone centre)
+  name?: 'the chime',                         // accessible route: "Move to the chime"
+  stillSeconds?: 3, hint?: string, hintAfter?: 15, showWayAfter?: 20, nearPad?: 260,
+  assistAt?: { x, y? },                       // where Show the way walks first
+  ready?: () => boolean,                      // gate for stillness/verb (hints + assist ignore it)
+  onProgress?: (t: number) => void,           // 0..1 stillness in zone before start
+  onStart: (how: 'still' | 'verb' | 'assist') => void | Promise<unknown>,  // visible within ~1 s; resolve = complete
+  onComplete?: () => void,
+  restore: () => void,                        // instant completed state (called after setup when saved)
+});
+d.done / d.resolved / d.state; d.noteLoop(); d.assist(); d.start(how)
+// The save is written when the reveal STARTS (a begun reveal always counts as done).
+
+// src/core/WorldScene.ts
+this.next                                     // getter from data/chapters.ts — never override it
+this.warmLight(x, y, { size?: 90, depth?: 60, pulse?: 0.25, intensity?: 1, period?: 4.6 }): WarmLight
+  // light.intensity (tween it), light.setPosition(x, y), light.setDepth(d), light.destroy()
+this.motif('faint' | 'soft' | 'full', atX?)  // the recurring chime motif, panned toward atX
+this.autoWalkTo(x, y?): Promise<boolean>      // true on arrival; false if the player steers away / blocked
+this.registerA11y([{ label, run, when? }])    // replaces the default route (discoveries + NPC talk + Continue)
+this.defaultA11y(), this.continueAction()     // building blocks for your own list
+this.addNpc(x, y, lines, faceLeft?, name?)    // name → "Talk to <name>" in the default route
+this.help(), this.pauseGame(), this.resumeGame(), this.restartChapter(), this.nearestReachable(x, y), this.tapMarker(x, y)
+this.bandMid(x)
+
+// src/audio/AudioDirector.ts
+audio.motif(level, pan?); audio.pause(); audio.resume(); audio.addBed(bus, factory); audio.play(bus, oneShot)
+// buses: 'music' | 'ambience' | 'sfx' (shown as Music / Ambience / Cues). Soundscape 'village' added.
+
+// src/ui/Overlay.ts via services.overlay
+clue(text, holdMs?) · npcLine(text, holdMs?) · hint(text | null) · showWay(cb | null) · caption(text, ms?)
+choice(prompt | null, [{ label, icon?: 'lotus' | 'leaf' | 'retry' | 'way' | 'back', onClick }]) → close()
+describe(text) · chapter(name) · setHudVisible(v) · finalLineShow(text) / finalLineHide() · placeholder(text, button)
+
+// src/core/Save.ts
+save.checkpoint(world) · save.discover(id) · save.has(id) · save.data { v: 2, chapter, discoveries, finaleSeen, after }
+save.setFinaleSeen() · save.setAfter(v?) · save.clearChapter(world) · save.reset() · save.failed
+
+// src/services/meditation.ts
+openMeditation(): Promise<'opened' | 'placeholder' | 'failed'> · meditationUrl() · isReturnFromMeditation()
+```
+
+Copy: shared UI copy in `src/data/lines.ts` (`LINES`, incl. `LINES.verbs`, invitation and meditation states); world copy in `src/data/text/<world>.ts` (`VILLAGE_TEXT`, `FOREST_TEXT`, …), seeded from the GDD and owned by each world. Chapter names, `to` phrases and screen-reader descriptions are in `src/data/chapters.ts` (shared: ask before changing).
+
+### File ownership
+- **Shared (Phase 1 / lead only):** `src/core/*`, `src/ui/*`, `src/main.ts`, `src/data/{lines,chapters,worlds}.ts`, `src/services/*`, `src/audio/AudioDirector.ts`, `src/audio/synths/{motif,beds,oneshots,noise}.ts`, `src/art/*`, `tools/gen-art.py`, `tools/shot.mjs`, `public/assets/{traveller,common}/`, `vite.config.ts`, `index.html`.
+- **World-owned:** as §4, including `src/data/text/<world>.ts`, `src/audio/synths/<world>.ts`, `tools/art/<world>.py`. If you need a new layout point type, describe it; `src/data/worlds.ts` is shared (scenes may define their own typed point interfaces locally).
+
+### Deviations and notes
+- The base scene saves the checkpoint, shows the chapter card and announces the description on entry (`enterWorld`); scenes just override `onEnter()` as before.
+- Verb prompts: desktop shows `[E] Verb` near the object; touch shows the large labelled action button. E/Space presses are queued from key-down events (a tap shorter than one frame used to be lost).
+- Tap-to-walk projects every tap onto the nearest reachable point (`constrain` + band); the ground marker appears when that point is > 24 px from the tap.
+- Pause = `scene.pause()` + `audio.pause()`; Esc/P toggle; the pause button stays visible (dimmed) when a world hides the HUD. Returning from a hidden tab shows "The journey waited for you." + Resume before audio restarts.
+- `audio.signature()` is now an alias of the motif; v1's D3 singing-bowl `signatureTone` still exists in `oneshots.ts` but is unused. The forest's periodic faint tone is the motif.
+- The forest trailhead NPC was removed (the rumour now belongs to the village).
+- Clearing (minimal): after the reveal the invitation uses `overlay.choice` + `openMeditation()`; Stay / return give a warm clearing with "Begin meditation" near the tree. No Skip reveal yet.
+- Valley doubles use the traveller textures, so they are now terracotta too (valley agent: tint or restyle them).
+- Headless screenshots run Chrome with Metal GPU flags (60 fps); SwiftShader ran at ~16 fps and slowed the simulation.
