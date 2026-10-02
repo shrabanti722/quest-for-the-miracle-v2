@@ -1,0 +1,104 @@
+{
+  "world": "lake",
+  "width": 3200,
+  "height": 720,
+  "band": [
+    548,
+    640
+  ],
+  "spawn": {
+    "x": 140,
+    "y": 596
+  },
+  "exit": {
+    "x": 3080
+  },
+  "tint": {
+    "ambient": "#ffe9cf",
+    "shadow": "#3d3566"
+  },
+  "layers": [
+    {
+      "key": "sky",
+      "file": "sky.svg",
+      "scrollFactor": 0.0,
+      "depth": 0,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "key": "far",
+      "file": "far.svg",
+      "scrollFactor": 0.12,
+      "depth": 10,
+      "width": 1511,
+      "height": 720
+    },
+    {
+      "key": "mid",
+      "file": "mid.svg",
+      "scrollFactor": 0.35,
+      "depth": 20,
+      "width": 1952,
+      "height": 720
+    },
+    {
+      "key": "near",
+      "file": "near.svg",
+      "scrollFactor": 0.7,
+      "depth": 30,
+      "width": 2624,
+      "height": 720
+    },
+    {
+      "key": "ground",
+      "file": "ground.svg",
+      "scrollFactor": 1.0,
+      "depth": 40,
+      "width": 3200,
+      "height": 720
+    },
+    {
+      "key": "fore",
+      "file": "fore.svg",
+      "scrollFactor": 1.25,
+      "depth": 100,
+      "width": 3680,
+      "height": 720
+    }
+  ],
+  "points": {
+    "shore": {
+      "x0": 880,
+      "x1": 1230
+    },
+    "waterTop": 450,
+    "stones": [
+      {
+        "x": 1380,
+        "y": 604
+      },
+      {
+        "x": 1600,
+        "y": 590
+      },
+      {
+        "x": 1820,
+        "y": 606
+      },
+      {
+        "x": 2040,
+        "y": 592
+      },
+      {
+        "x": 2260,
+        "y": 604
+      },
+      {
+        "x": 2460,
+        "y": 594
+      }
+    ],
+    "reflectionAxisY": 450
+  }
+}

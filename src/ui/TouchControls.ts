@@ -1,0 +1,109 @@
+/**
+ * Pointer controls over the canvas: drag anywhere = floating joystick,
+ * quick tap/click = tap-to-move. Plus a contextual interact button on touch.
+ */
+export class TouchControls {
+  /** joystick vector, each axis −1..1 */
+  vec = { x: 0, y: 0 };
+  dragging = false;
+  /** a pending tap in CSS px (consumed by Input) */
+  tap: { x: number; y: number } | null = null;
+  interactQueued = false;
+  enabled = false;
+  private stick: HTMLElement;
+  private knob: HTMLElement;
+  private act: HTMLButtonElement;
+  private pid: number | null = null;
+  private sx = 0;
+  private sy = 0;
+  private t0 = 0;
+  private radius = 52;
+
+  constructor(target: HTMLElement, ui: HTMLElement, isTouch: boolean) {
+    this.stick = document.createElement('div');
+    this.stick.id = 'touch-stick';
+    this.knob = document.createElement('div');
+    this.knob.id = 'touch-knob';
+    this.stick.appendChild(this.knob);
+    ui.appendChild(this.stick);
+    this.act = document.createElement('button');
+    this.act.id = 'touch-act';
+    this.act.type = 'button';
+    this.act.className = 'interactive';
+    this.act.textContent = '·';
+    this.act.style.display = isTouch ? '' : 'none';
+    this.act.style.pointerEvents = 'none';
+    ui.appendChild(this.act);
+    this.act.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      this.interactQueued = true;
+    });
+
+    target.addEventListener('pointerdown', (e) => this.down(e));
+    window.addEventListener('pointermove', (e) => this.move(e));
+    window.addEventListener('pointerup', (e) => this.up(e));
+    window.addEventListener('pointercancel', (e) => this.up(e));
+    target.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  showAction(label: string | null): void {
+    const on = !!label && this.enabled;
+    this.act.classList.toggle('show', on);
+    this.act.style.pointerEvents = on ? 'auto' : 'none';
+    if (label) this.act.textContent = label;
+  }
+
+  private down(e: PointerEvent): void {
+    if (!this.enabled || this.pid !== null) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    this.pid = e.pointerId;
+    this.sx = e.clientX;
+    this.sy = e.clientY;
+    this.t0 = performance.now();
+    this.dragging = false;
+  }
+
+  private move(e: PointerEvent): void {
+    if (e.pointerId !== this.pid) return;
+    const dx = e.clientX - this.sx;
+    const dy = e.clientY - this.sy;
+    if (!this.dragging && Math.hypot(dx, dy) > 14) {
+      this.dragging = true;
+      this.tap = null;
+      this.stick.style.left = `${this.sx}px`;
+      this.stick.style.top = `${this.sy}px`;
+      this.stick.classList.add('show');
+    }
+    if (this.dragging) {
+      const len = Math.hypot(dx, dy);
+      const k = len > this.radius ? this.radius / len : 1;
+      this.knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+      this.vec.x = Math.max(-1, Math.min(1, dx / this.radius));
+      this.vec.y = Math.max(-1, Math.min(1, dy / this.radius));
+      // small dead zone
+      if (Math.abs(this.vec.x) < 0.12) this.vec.x = 0;
+      if (Math.abs(this.vec.y) < 0.2) this.vec.y = 0;
+    }
+  }
+
+  private up(e: PointerEvent): void {
+    if (e.pointerId !== this.pid) return;
+    if (!this.dragging && performance.now() - this.t0 < 450) this.tap = { x: e.clientX, y: e.clientY };
+    this.pid = null;
+    this.dragging = false;
+    this.vec.x = 0;
+    this.vec.y = 0;
+    this.knob.style.transform = '';
+    this.stick.classList.remove('show');
+  }
+
+  reset(): void {
+    this.pid = null;
+    this.dragging = false;
+    this.vec.x = this.vec.y = 0;
+    this.tap = null;
+    this.interactQueued = false;
+    this.stick.classList.remove('show');
+  }
+}

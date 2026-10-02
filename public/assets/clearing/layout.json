@@ -1,0 +1,80 @@
+{
+  "world": "clearing",
+  "width": 2560,
+  "height": 720,
+  "band": [
+    548,
+    636
+  ],
+  "spawn": {
+    "x": 160,
+    "y": 596
+  },
+  "exit": {
+    "x": 2460
+  },
+  "tint": {
+    "ambient": "#fff6e8",
+    "shadow": "#4a4070"
+  },
+  "layers": [
+    {
+      "key": "sky",
+      "file": "sky.svg",
+      "scrollFactor": 0.0,
+      "depth": 0,
+      "width": 1280,
+      "height": 720
+    },
+    {
+      "key": "far",
+      "file": "far.svg",
+      "scrollFactor": 0.12,
+      "depth": 10,
+      "width": 1434,
+      "height": 720
+    },
+    {
+      "key": "mid",
+      "file": "mid.svg",
+      "scrollFactor": 0.35,
+      "depth": 20,
+      "width": 1728,
+      "height": 720
+    },
+    {
+      "key": "near",
+      "file": "near.svg",
+      "scrollFactor": 0.7,
+      "depth": 30,
+      "width": 2176,
+      "height": 720
+    },
+    {
+      "key": "ground",
+      "file": "ground.svg",
+      "scrollFactor": 1.0,
+      "depth": 40,
+      "width": 2560,
+      "height": 720
+    },
+    {
+      "key": "fore",
+      "file": "fore.svg",
+      "scrollFactor": 1.25,
+      "depth": 100,
+      "width": 2880,
+      "height": 720
+    }
+  ],
+  "points": {
+    "tree": {
+      "x": 1700,
+      "y": 536
+    },
+    "center": {
+      "x": 1560,
+      "y": 598
+    }
+  }
+}
