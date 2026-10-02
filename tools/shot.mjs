@@ -33,6 +33,8 @@
  *       bg:<ms>        simulate the tab going to the background for <ms>, then returning
  *       js:<code>      evaluate code in the page (escape commas as \\, e.g. "js:f(1\\,2)")
  *       log:<expr>     print the value of a page expression (same escaping)
+ *       until:<expr>   wait (up to 90 s) until a page expression is truthy, e.g.
+ *                      "until:__quest.scene()?.world==='lake'" (same escaping)
  *       choice         show a test ending choice (__quest.test.choice())
  *
  * Prints console errors / page errors at the end; exit code 2 if there were any.
@@ -102,7 +104,16 @@ async function main() {
     await page.waitForSelector('#start [data-start-primary]:not([disabled])', { timeout: 30000 });
     if (label) await page.locator('#start button', { hasText: label }).first().click();
     else await page.click('#start [data-start-primary]');
-    await page.waitForFunction(() => window.__quest?.scene()?.ready && window.__quest.scene().inputState?.enabled, null, { timeout: 30000 });
+    // the chapter has begun: `entered` is set on entry even when the scene keeps input
+    // locked (e.g. a clearing restored mid-invitation), so don't wait for input alone
+    await page.waitForFunction(
+      () => {
+        const s = window.__quest?.scene();
+        return !!s?.ready && !window.__quest.overlay.startVisible && (s.entered || s.inputState?.enabled);
+      },
+      null,
+      { timeout: 30000 },
+    );
     await page.waitForTimeout(900);
   };
   if (!o.noBegin) await begin();
@@ -172,6 +183,9 @@ async function main() {
         break;
       case 'choice':
         await page.evaluate(() => window.__quest.test.choice());
+        break;
+      case 'until':
+        await page.waitForFunction(arg, null, { timeout: 90000, polling: 200 });
         break;
       case 'log':
         console.log(`  ${arg} =`, JSON.stringify(await page.evaluate(arg)));
