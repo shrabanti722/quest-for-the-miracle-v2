@@ -11,7 +11,6 @@ export const VALLEY_TEXT = {
 
   // accessible route (screen readers / keyboard)
   approachStone: 'Approach the stone',
-  continueOn: 'Continue to the plateau',
   dismissLine: 'Dismiss',
   quietName: 'the quiet traveller',
 

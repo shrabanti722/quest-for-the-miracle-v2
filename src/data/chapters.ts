@@ -28,7 +28,7 @@ export const CHAPTERS: Record<WorldKey, Chapter> = {
     world: 'forest',
     name: 'Forest of Whispers',
     to: 'the forest',
-    describe: 'A green forest full of birdsong and drifting petals. Fireflies glimmer off the trail, and somewhere ahead a wind chime hangs from a bamboo pole.',
+    describe: 'A green forest full of birdsong and drifting petals. Fireflies glimmer off the trail, and somewhere ahead a wind chime hangs from the low branch of a giant mossy tree.',
   },
   lake: {
     world: 'lake',
@@ -51,7 +51,7 @@ export const CHAPTERS: Record<WorldKey, Chapter> = {
   sky: {
     world: 'sky',
     name: 'The Silent Sky',
-    to: 'the open sky',
+    to: 'the plateau',
     describe: 'An open grassy plateau under a deep night sky. The ground is safe and simple; there is room to stop and look up.',
   },
   clearing: {

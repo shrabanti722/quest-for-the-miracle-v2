@@ -33,6 +33,7 @@ import { services } from '../core/services';
 import { settings } from '../core/Settings';
 import { loadSprite } from '../core/SvgLayerLoader';
 import { WorldScene } from '../core/WorldScene';
+import { CHAPTERS } from '../data/chapters';
 import { LINES } from '../data/lines';
 import { VALLEY_TEXT } from '../data/text/valley';
 import { assetBase } from '../data/worlds';
@@ -276,7 +277,7 @@ export class ValleyScene extends WorldScene {
         },
       },
       {
-        label: VALLEY_TEXT.continueOn,
+        label: LINES.continueTo(CHAPTERS.sky.to),
         when: () => this.exitOpen && !this.transitioning,
         run: () => this.autoWalkTo(this.layout.exit.x + 60),
       },
