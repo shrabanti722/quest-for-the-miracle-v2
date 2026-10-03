@@ -40,6 +40,18 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string,
 const ORNAMENT =
   '<svg class="orn" viewBox="0 0 160 10" aria-hidden="true"><path d="M2 5H73M87 5H158" stroke="currentColor" stroke-width="0.9"/><path d="M80 1.2L83.8 5L80 8.8L76.2 5Z" fill="none" stroke="currentColor" stroke-width="1"/></svg>';
 
+/** Twinkling stars on the start screen: [left %, top %, size px, delay s]. */
+const START_TWINKLES: [number, number, number, number][] = [
+  [12, 9, 3, 0],
+  [27, 31, 2.4, 2.2],
+  [41, 7, 2.6, 4.1],
+  [58, 16, 2.2, 1.3],
+  [69, 4, 3, 3.3],
+  [83, 22, 2.6, 0.7],
+  [92, 9, 2.2, 5.2],
+  [7, 38, 2.2, 2.8],
+];
+
 /** Small line icons for the pill buttons (stroke = currentColor). */
 export const ICONS = {
   pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 7V17M14.5 7V17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
@@ -85,6 +97,7 @@ export class Overlay {
   private describer: HTMLElement;
   private hud: HTMLElement;
   private start: HTMLElement;
+  private startCanvas: HTMLCanvasElement;
   private startButtons: HTMLElement;
   private loading: HTMLElement;
   private beginCb: ((mode: 'continue' | 'new') => void) | null = null;
@@ -192,11 +205,21 @@ export class Overlay {
     this.pauseBtn = el('button', { id: 'pause-btn', class: 'round interactive hidden', type: 'button', 'aria-label': LINES.pause, html: ICONS.pause }, this.hud);
     this.pauseBtn.addEventListener('click', () => this.setPaused(true));
 
-    // ---------------- start screen
+    // ---------------- start screen (v1's beginning in the cosmic palette: a translucent deep-blue
+    // sky with a soft Milky Way over the live trailhead, which shows through below)
     this.start = el('div', { id: 'start', class: 'interactive' }, root);
     const sky = el('div', { class: 'start-sky', 'aria-hidden': 'true' }, this.start);
-    sky.innerHTML =
-      '<div class="clouds"></div><div class="hills"></div><div class="well"><div class="water"><div class="star"></div></div><div class="rim"></div></div>';
+    this.startCanvas = el('canvas', {}, sky);
+    for (const [x, y, s, d] of START_TWINKLES) {
+      const t = el('i', { class: 'tw' }, sky);
+      t.style.cssText = `left:${x}%;top:${y}%;--s:${s};animation-delay:${d}s`;
+    }
+    this.paintStartSky();
+    let resizeTimer = 0;
+    window.addEventListener('resize', () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => this.startVisible && this.paintStartSky(), 150);
+    });
     const card = el('div', { class: 'start-card' }, this.start);
     el('h1', { text: LINES.title }, card);
     card.insertAdjacentHTML('beforeend', ORNAMENT);
@@ -261,6 +284,100 @@ export class Overlay {
       mk(LINES.continue, 'continue', true, chapterName);
       mk(LINES.beginAnew, 'new', false);
     } else mk(LINES.begin, 'new', true);
+  }
+
+  /**
+   * The start screen's sky: a soft diagonal Milky Way (lavender / cyan dust, faint dark lanes,
+   * dense fine stars) and sparse stars, fading out toward the bottom where the scene shows.
+   * Deterministic, painted once per size (no animation; the CSS twinkles are separate).
+   */
+  private paintStartSky(): void {
+    const c = this.startCanvas;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(320, window.innerWidth);
+    const h = Math.max(240, window.innerHeight);
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    const gauss = () => (rnd() + rnd() + rnd() - 1.5) / 1.5;
+    const k = Math.min(w, h * 1.8) / 1280; // scale to the screen
+    // the band: from the lower left to the upper right
+    const x0 = -0.05 * w;
+    const y0 = 0.62 * h;
+    const x1 = 1.05 * w;
+    const y1 = -0.06 * h;
+    const L = Math.hypot(x1 - x0, y1 - y0);
+    const ang = Math.atan2(y1 - y0, x1 - x0);
+    const wid = 190 * Math.max(0.6, k);
+    const fade = (y: number) => 1 - Math.min(1, Math.max(0, (y / h - 0.42) / 0.3));
+    ctx.save();
+    ctx.translate(x0, y0);
+    ctx.rotate(ang);
+    const blob = (u: number, v: number, rx: number, ry: number, col: string, a: number) => {
+      const yy = y0 + u * Math.sin(ang) + v * Math.cos(ang);
+      const al = a * fade(yy);
+      if (al <= 0.003) return;
+      ctx.save();
+      ctx.translate(u, v);
+      ctx.scale(rx / ry, 1);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, ry);
+      g.addColorStop(0, `rgba(${col},${al})`);
+      g.addColorStop(0.45, `rgba(${col},${al * 0.45})`);
+      g.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, ry, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+    const swell = (u: number) => 0.35 + 0.65 * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, u / L))), 0.7);
+    for (const [col, wk, a, step, off] of [
+      ['116,112,224', 1.7, 0.1, 120, 0],
+      ['165,150,244', 1, 0.17, 70, -0.05],
+      ['134,214,255', 0.6, 0.13, 60, 0.22],
+      ['236,220,255', 0.4, 0.15, 50, -0.04],
+    ] as [string, number, number, number, number][]) {
+      for (let u = rnd() * step; u < L; u += step * (0.6 + 0.4 * rnd())) {
+        blob(u, off * wid + (rnd() - 0.5) * 0.28 * wid * wk, step * (1.2 + 0.8 * rnd()), wid * wk * (0.36 + 0.24 * rnd()), col, a * swell(u));
+      }
+    }
+    for (let u = 60 + rnd() * 80; u < L * 0.94; u += 70 + rnd() * 110) {
+      let off = (rnd() * 0.28 - 0.1) * wid;
+      for (let i = 0, n = 2 + Math.floor(rnd() * 4); i < n; i++, u += 22 + rnd() * 22) {
+        blob(u, off, 30 + rnd() * 30, 6 + rnd() * 7, '26,30,88', 0.32);
+        off += (rnd() - 0.5) * 18;
+      }
+    }
+    const n = Math.round(L * 2.2);
+    for (let i = 0; i < n; i++) {
+      const u = rnd() * L;
+      const v = gauss() * wid * 0.55;
+      const yy = y0 + u * Math.sin(ang) + v * Math.cos(ang);
+      const p = swell(u) * fade(yy) * Math.exp(-(v * v) / (2 * (wid * 0.42) ** 2));
+      if (rnd() > p) continue;
+      const r = rnd() < 0.85 ? 0.35 + rnd() * 0.5 : 0.85 + rnd() * 0.6;
+      ctx.fillStyle = `rgba(240,242,255,${0.45 + 0.5 * rnd()})`;
+      ctx.beginPath();
+      ctx.arc(u, v, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    // sparse stars elsewhere in the upper sky
+    for (let i = 0; i < 260 * (w / 1280); i++) {
+      const x = rnd() * w;
+      const y = Math.pow(rnd(), 1.4) * h * 0.62;
+      if (rnd() > fade(y)) continue;
+      const r = rnd() < 0.8 ? 0.4 + rnd() * 0.5 : 0.9 + rnd() * 0.7;
+      ctx.fillStyle = `rgba(236,238,255,${0.4 + 0.5 * rnd()})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   setStartReady(): void {

@@ -1,20 +1,25 @@
 /*
  * v2 HUD, after the concept boards: ivory serif text with a soft dark shadow and a
- * thin ornament rule; round outlined pause button; outlined pill buttons; a deep
- * navy → dusk violet start screen. Text must read over bright (mountain) and dark
- * (night sky) scenes alike: every text element carries its own soft dark halo.
+ * thin ornament rule; round outlined pause button; outlined pill buttons.
+ * v2.1 cosmic-day palette (docs/CHANGES-v2.1.md §A): deep navy → indigo → violet with a
+ * luminous peach horizon; the start screen is v1's, a translucent cosmic sky with a soft
+ * Milky Way over the live trailhead. Text must read over bright land and deep sky alike:
+ * every text element carries its own soft dark halo.
  */
 :root {
   --ivory: #f8f0dd;
-  --ivory-soft: rgba(248, 240, 221, 0.82);
+  --ivory-soft: rgba(248, 240, 221, 0.84);
   --ivory-line: rgba(248, 240, 221, 0.72);
   --warm: #fff1cf;
-  --navy: #0e1430;
-  --navy-2: #1b1f48;
-  --dusk: #4a3a6e;
-  --panel: rgba(16, 17, 40, 0.84);
-  --shade: rgba(12, 10, 26, 0.86);
-  --halo: 0 1px 2px rgba(12, 10, 26, 0.9), 0 0 10px rgba(12, 10, 26, 0.55), 0 0 26px rgba(12, 10, 26, 0.38);
+  --navy: #0d1748;
+  --navy-2: #141c5e;
+  --indigo: #2c2a7c;
+  --violet: #4a3592;
+  --horizon: #ffd9a2;
+  --dusk: #4a3592;
+  --panel: rgba(14, 20, 70, 0.86);
+  --shade: rgba(10, 14, 50, 0.86);
+  --halo: 0 1px 2px rgba(10, 12, 44, 0.9), 0 0 10px rgba(10, 12, 44, 0.55), 0 0 26px rgba(10, 12, 44, 0.38);
   --serif: 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --sans: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --focus: 0 0 0 2px rgba(14, 20, 48, 0.9), 0 0 0 4px var(--warm), 0 0 22px rgba(255, 241, 207, 0.65);
@@ -26,7 +31,7 @@ html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(120% 120% at 50% 40%, #2a2550 0%, #0e1430 70%);
+  background: radial-gradient(120% 120% at 50% 40%, #2c2a7c 0%, #141c5e 45%, #0d1748 75%);
   color: var(--ivory);
   font-family: var(--sans);
   -webkit-tap-highlight-color: transparent;
@@ -110,7 +115,7 @@ button.round svg { width: 100%; height: 100%; display: block; }
 button.round:hover { background: rgba(255, 241, 207, 0.14); }
 button.round:focus-visible { outline: none; box-shadow: var(--focus); }
 
-/* ---------- start screen ---------- */
+/* ---------- start screen (v1's beginning, cosmic palette) ---------- */
 #start {
   position: absolute;
   inset: 0;
@@ -118,74 +123,32 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: linear-gradient(180deg, #0b1130 0%, #1a1d4a 38%, #3d3266 70%, #6a4a74 88%, #8a5c6e 100%);
+  /* a translucent deep-blue sky over the live trailhead: opaque above, clearing toward the land */
+  background:
+    radial-gradient(120% 55% at 50% 108%, rgba(255, 214, 168, 0.16), transparent 60%),
+    linear-gradient(180deg, rgba(13, 23, 72, 0.96) 0%, rgba(20, 28, 94, 0.9) 26%, rgba(44, 42, 124, 0.72) 48%, rgba(74, 53, 146, 0.42) 66%, rgba(74, 53, 146, 0.12) 84%, rgba(74, 53, 146, 0) 100%);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
   transition: opacity 2.2s ease, visibility 2.2s;
   text-align: center;
   padding: 1rem;
   z-index: 2;
 }
-#start .start-sky { position: absolute; inset: 0; }
-#start .clouds {
+#start .start-sky { position: absolute; inset: 0; pointer-events: none; }
+#start .start-sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#start .tw {
   position: absolute;
-  left: -10%;
-  right: -10%;
-  top: 46%;
-  height: 22%;
-  background:
-    radial-gradient(40% 50% at 22% 60%, rgba(150, 120, 170, 0.35), transparent 70%),
-    radial-gradient(36% 46% at 70% 40%, rgba(130, 110, 170, 0.3), transparent 70%),
-    radial-gradient(30% 40% at 50% 80%, rgba(190, 140, 160, 0.22), transparent 70%);
-  filter: blur(6px);
-}
-#start .hills {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 26%;
-  background:
-    radial-gradient(70% 90% at 18% 100%, #15142e 60%, transparent 61%),
-    radial-gradient(80% 80% at 85% 100%, #1a1834 58%, transparent 59%),
-    linear-gradient(180deg, transparent 55%, #121128 56%);
-}
-#start .well {
-  position: absolute;
-  left: 50%;
-  bottom: 6%;
-  width: min(220px, 34vw);
-  aspect-ratio: 2.6 / 1;
-  transform: translateX(-50%);
-}
-#start .well .water {
-  position: absolute;
-  inset: 0;
+  width: calc(var(--s) * 1px);
+  height: calc(var(--s) * 1px);
+  margin: calc(var(--s) * -0.5px);
   border-radius: 50%;
-  background: radial-gradient(60% 70% at 50% 45%, #1f2a5c 0%, #10163a 65%, #0a0e28 100%);
-  box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.6);
-  overflow: hidden;
+  background: #fffaf0;
+  box-shadow: 0 0 4px 1px rgba(236, 240, 255, 0.85), 0 0 14px 4px rgba(190, 200, 255, 0.28);
+  animation: twinkle 4.8s ease-in-out infinite;
 }
-#start .well .rim {
-  position: absolute;
-  inset: -7px;
-  border-radius: 50%;
-  border: 6px solid #2c2846;
-  box-shadow: 0 0 0 1px rgba(248, 240, 221, 0.18), inset 0 0 0 1px rgba(248, 240, 221, 0.12);
-}
-#start .well .star {
-  position: absolute;
-  left: 58%;
-  top: 40%;
-  width: 7px;
-  height: 7px;
-  margin: -3.5px;
-  border-radius: 50%;
-  background: #fff8e6;
-  box-shadow: 0 0 6px 2px rgba(255, 241, 207, 0.9), 0 0 22px 8px rgba(255, 214, 150, 0.35);
-  animation: starbreath 5.5s ease-in-out infinite;
-}
-@keyframes starbreath {
-  0%, 100% { opacity: 0.85; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.18); }
+@keyframes twinkle {
+  0%, 100% { opacity: 0.55; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
 }
 #start .start-card {
   position: relative;
@@ -193,7 +156,7 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   flex-direction: column;
   align-items: center;
   gap: 0.9rem;
-  margin-top: -9vh;
+  margin-top: -14vh;
 }
 #start h1 {
   font-family: var(--serif);
@@ -202,7 +165,7 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   letter-spacing: 0.03em;
   margin: 0;
   color: var(--ivory);
-  text-shadow: 0 0 30px rgba(255, 220, 170, 0.25), 0 2px 4px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 0 34px rgba(255, 220, 170, 0.32), 0 2px 4px rgba(6, 8, 36, 0.6);
 }
 #start svg.orn { width: 220px; margin-top: -0.2rem; }
 #start p {
@@ -220,7 +183,10 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
 #veil {
   position: absolute;
   inset: 0;
-  background: radial-gradient(90% 90% at 50% 50%, #2a2756 0%, #171a3e 60%, #0e1430 100%);
+  /* cosmic: deep blue with a soft luminous horizon (day, not night) */
+  background:
+    radial-gradient(130% 55% at 50% 115%, rgba(255, 214, 168, 0.32), rgba(255, 214, 168, 0) 62%),
+    radial-gradient(90% 90% at 50% 45%, #2c2a7c 0%, #1a2066 55%, #0d1748 100%);
   opacity: 0;
   transition-property: opacity;
   transition-timing-function: ease-in-out;
@@ -410,13 +376,13 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(8, 9, 24, 0.5);
+  background: rgba(8, 12, 44, 0.5);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
   transition: opacity 0.4s ease, visibility 0.4s;
   z-index: 3;
 }
-#confirm { z-index: 4; background: rgba(8, 9, 24, 0.35); }
+#confirm { z-index: 4; background: rgba(8, 12, 44, 0.35); }
 #pause .panel, #confirm .panel {
   width: min(430px, 92vw);
   max-height: 92vh;
@@ -441,7 +407,7 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
 .menu-row button.pill { font-size: 1.02rem; padding: 0.3em 1.2em; min-height: 42px; }
 #pause .note { font-size: 0.78rem; opacity: 0.7; margin-top: 0.9rem; line-height: 1.45; }
 #confirm p { font-family: var(--serif); font-size: 1.2rem; line-height: 1.4; margin: 0.2rem 0 0.6rem; }
-#resume { flex-direction: column; gap: 1rem; background: rgba(8, 9, 24, 0.62); }
+#resume { flex-direction: column; gap: 1rem; background: rgba(8, 12, 44, 0.62); }
 #resume .big { font-size: clamp(1.4rem, 3vw, 2rem); font-style: italic; }
 
 /* ---------- ending choice ---------- */
@@ -630,10 +596,10 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
 @media (prefers-reduced-motion: reduce) {
   #clue, #hint, #veil, #choice, #chapter, #held { transition-duration: 0.8s !important; }
   #chapter { transform: none; }
-  #start .well .star { animation: none; }
+  #start .tw { animation: none; }
 }
 
 /* the in-game Reduce motion setting (html.reduce-motion) mirrors the media query */
 .reduce-motion #clue, .reduce-motion #hint, .reduce-motion #veil, .reduce-motion #choice, .reduce-motion #chapter, .reduce-motion #held { transition-duration: 0.8s !important; }
 .reduce-motion #chapter { transform: none; }
-.reduce-motion #start .well .star { animation: none; }
+.reduce-motion #start .tw { animation: none; }

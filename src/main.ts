@@ -42,7 +42,7 @@ const game = new Phaser.Game({
   parent: 'game',
   width: Math.round(1280 * Q),
   height: Math.round(720 * Q),
-  backgroundColor: '#0e1430',
+  backgroundColor: '#0d1748',
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   render: { antialias: true, pixelArt: false, roundPixels: false, powerPreference: 'high-performance' },
   input: { keyboard: true, mouse: false, touch: false, gamepad: false },

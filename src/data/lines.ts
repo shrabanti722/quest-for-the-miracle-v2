@@ -5,7 +5,8 @@
  */
 export const LINES = {
   title: 'The Quest for the Miracle',
-  startSub: 'A quiet walk toward a light that seems to be calling.',
+  /** v1's subtitle (v2.1: the beginning is v1's) */
+  startSub: 'A quiet walk. Headphones welcome.',
   begin: 'Begin',
   continue: 'Continue',
   beginAnew: 'Begin anew',
