@@ -15,7 +15,7 @@
 # sprite (clearing/veins.svg) that the scene lights during the ending. Nothing here
 # suggests a chest, a prize or a missing objective.
 #
-# Walk (world x, 150 px/s): spawn 160 -> the tree 700 -> the sitting stone 822 (~4.4 s).
+# v2.2: the traveller arrives directly under the tree (spawn 768), beside the sitting stone (822).
 # The crown sweeps east over the meadow but ends before the right of the ending's frame,
 # so the Milky Way and the stars that share the light stay in open sky there.
 
@@ -465,7 +465,7 @@ def build_clearing():
     vx, vy, vw, vh = VEINS
     layout = {
         'world': 'clearing', 'width': W, 'height': VH, 'band': [548, 626],
-        'spawn': {'x': 160, 'y': 598}, 'exit': {'x': 99999},
+        'spawn': {'x': 768, 'y': 596}, 'exit': {'x': 99999},
         'tint': {'ambient': '#ffe8d6', 'shadow': C_SHADOW},
         'points': {
             'tree': {'x': TX, 'y': TY},

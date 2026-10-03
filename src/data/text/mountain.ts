@@ -1,18 +1,20 @@
 /** Mountain of Echoes copy. Owned by the mountain world. GDD §4. v2.1: nature only. v2.2: captions only with gameplay meaning. */
 export const MOUNTAIN_TEXT = {
-  /** the older traveller at the foot of the climb (v2.2 §C; place him with addNpc, docs/CHANGES-v2.2.md §D) */
+  /** the older traveller at the foot of the climb (v2.2 §C) */
   npc: ['I reached the top once. I came down to look again.', 'Up there, they say, you can see everything.', 'The wind is strong today. Let it pass.'],
-  /** the summit revelation's words (two beats, v2.2 §A); `clue` until the scene uses revelation.run({ words }) */
+  /** the summit revelation's words (two beats, v2.2 §A) */
   words: ['You came a long way.', 'Were you ever far from it?'],
-  clue: 'You came a long way. Were you ever far from it?',
-  hintSummit: 'Sit on the rock a while.',
-  seatName: 'the flat rock',
+  /** caption as each of the two gusts gathers (it changes what the player should do: stop and let it pass) */
+  capGust: 'a gust of wind is coming',
+  hintSummit: 'Sit here a while.',
+  edgeName: 'the edge of the summit',
   // accessible route (GDD §10)
   a11yClimb: 'Climb to the summit',
-  a11ySit: 'Sit on the flat rock',
+  a11ySit: 'Sit at the edge',
+  a11yFollow: 'Follow the light',
   // screen readers only (v2.2: no decorative captions; nothing visible during a revelation)
-  srLightNear: 'A small warm light shows beside your shadow.',
-  srConstellation: 'A small constellation of cyan-white stars shows above the ridge for a moment, then fades.',
-  srPetals: 'Petals turn toward the valley.',
-  srRestored: 'A stream of warm petals drifts down the trail toward the valley.',
+  srEdge: 'The path ends here, at the edge. A pebble tumbles down into the cloud.',
+  srReveal: 'The wind dies away. The small warm light beside you grows brighter, and the cloud around the summit clears: the whole wide view opens below.',
+  srRelease: 'The light rises, circles you once, touches your chest, and floats ahead down the far side. Follow it.',
+  srRestored: 'The cloud has cleared from the summit. The small warm light waits at the top of the way down.',
 };

@@ -14,6 +14,8 @@ const BLADE_COLS = [0x9ad27a, 0x5eae68, 0x3f8460, 0xd8eea0];
 export type TuftDef = [number, number, number, number];
 
 export class Tufts {
+  /** tufts right of `x` are drawn at alpha `a` (the summit's far side, while cloud hides it) */
+  beyond = { x: Infinity, a: 1 };
   private back: Phaser.GameObjects.Graphics;
   private front: Phaser.GameObjects.Graphics;
   private list: { x: number; y: number; s: number; blades: { dx: number; h: number; c: number; ph: number }[]; front: boolean }[];
@@ -39,6 +41,8 @@ export class Tufts {
     this.front.clear();
     for (const tf of this.list) {
       if (tf.x < view.x - 30 || tf.x > view.x + view.w + 30) continue;
+      const fade = tf.x > this.beyond.x ? this.beyond.a : 1;
+      if (fade < 0.02) continue;
       const g = tf.front ? this.front : this.back;
       for (const b of tf.blades) {
         const sway = Math.sin(t * (1.6 + wind * 4) + tf.x * 0.04 + b.ph) * (0.08 + 0.22 * wind);
@@ -49,7 +53,7 @@ export class Tufts {
         const my = y0 - b.h * 0.55;
         const tx = x0 + lean * b.h;
         const ty = y0 - b.h * Math.cos(Math.min(1.2, Math.abs(lean)) * 0.8);
-        g.lineStyle(1.3, b.c, 0.95);
+        g.lineStyle(1.3, b.c, 0.95 * fade);
         g.beginPath();
         g.moveTo(x0, y0);
         g.lineTo(mx, my);

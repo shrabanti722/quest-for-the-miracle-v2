@@ -1,8 +1,10 @@
 /**
- * The mountain wind, made visible (cosmetic only; it never moves the traveller):
+ * The mountain wind, made visible:
  *   CloudWisps  thin luminous cloud wisps drifting left across the vista, faster in a gust
  *               (in a parallax plane between the near layer and the ground)
  *   Sprigs      pine-needle sprigs at the tips of the painted windswept pines, fluttering
+ *   Streaks     v2.2: dust and fine grit streaking left across the view as a gust gathers and
+ *               blows (the telegraph and the gust itself; the scene pushes the traveller)
  */
 import Phaser from 'phaser';
 
@@ -94,5 +96,106 @@ export class Sprigs {
         g.strokePath();
       }
     }
+  }
+}
+
+/** Soft horizontal streak (dust carried by the wind), head at the left: made once per game. */
+function ensureStreakTexture(scene: Phaser.Scene, Q: number): void {
+  if (scene.textures.exists('qm:mtstreak')) return;
+  const w = Math.round(150 * Q);
+  const h = Math.max(6, Math.round(9 * Q));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createLinearGradient(0, 0, w, 0);
+  g.addColorStop(0, 'rgba(255,255,255,0)');
+  g.addColorStop(0.05, 'rgba(255,255,252,1)');
+  g.addColorStop(0.4, 'rgba(255,250,242,0.7)');
+  g.addColorStop(1, 'rgba(255,244,232,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(w / 2, h / 2, w / 2, h / 2.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  scene.textures.addCanvas('qm:mtstreak', c);
+}
+
+interface Streak {
+  img: Phaser.GameObjects.Image;
+  vx: number;
+  life: number;
+  max: number;
+  a: number;
+  wob: number;
+  fleck: boolean;
+  spin: number;
+}
+
+const GUST_PETALS = [0xffd6ea, 0xffc4de, 0xffe8f3];
+
+/**
+ * Dust and grit streaking left across the view in a gust (in front of the land, behind the HUD).
+ * `level` 0..1: the gathering wind (a few) up to the full gust (many). Reduced motion: fewer and slower.
+ */
+export class Streaks {
+  private list: Streak[] = [];
+  private acc = 0;
+
+  constructor(
+    private scene: Phaser.Scene,
+    private Q: number,
+    private density = 1,
+  ) {
+    ensureStreakTexture(scene, Q);
+  }
+
+  update(dt: number, level: number, view: { x: number; y: number; w: number; h: number }, aroundY: number, reduced: boolean): void {
+    const k = reduced ? 0.3 : 1;
+    this.acc += dt * level * level * 26 * this.density * k;
+    while (this.acc >= 1) {
+      this.acc -= 1;
+      this.spawn(level, view, aroundY, reduced);
+    }
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const s = this.list[i];
+      s.life += dt;
+      const t = s.life / s.max;
+      s.img.x += s.vx * dt;
+      s.img.y += Math.sin(s.life * 3 + s.wob) * (s.fleck ? 18 : 5) * dt;
+      if (s.spin) s.img.rotation += s.spin * dt;
+      const env = Math.min(1, t * 6) * Math.min(1, (1 - t) * 4);
+      s.img.setAlpha(s.a * env);
+      if (t >= 1 || s.img.x < view.x - 200) {
+        s.img.destroy();
+        this.list.splice(i, 1);
+      }
+    }
+  }
+
+  private spawn(level: number, view: { x: number; y: number; w: number; h: number }, aroundY: number, reduced: boolean): void {
+    const r = Math.random();
+    const kind = r < 0.28 ? 'fleck' : r < 0.5 ? 'petal' : r < 0.62 ? 'drift' : 'streak';
+    const y = Phaser.Math.Clamp(aroundY - 210 + Math.random() * 300, view.y + 20, view.y + view.h - 20);
+    const key = kind === 'fleck' ? 'common:orb' : kind === 'petal' ? 'common:petal' : kind === 'drift' ? 'common:mist' : 'qm:mtstreak';
+    const img = this.scene.add
+      .image(view.x + view.w + 30 + Math.random() * 140, y, key)
+      .setDepth(Math.random() < 0.3 ? 92 : 47.5)
+      .setAlpha(0);
+    let spin = 0;
+    if (kind === 'fleck') img.setScale((0.08 + Math.random() * 0.08) / this.Q).setTint(0xfffaf2);
+    else if (kind === 'petal') {
+      img.setScale((0.5 + Math.random() * 0.35) / this.Q).setTint(GUST_PETALS[Math.floor(Math.random() * GUST_PETALS.length)]).setRotation(Math.random() * 6);
+      spin = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 5) * (reduced ? 0.3 : 1);
+    } else if (kind === 'drift') img.setScale((0.5 + Math.random() * 0.4) / this.Q, (0.28 + Math.random() * 0.16) / this.Q).setTint(0xfff4ea);
+    else img.setScale((0.6 + Math.random() * 0.8) / this.Q, (0.9 + Math.random() * 0.6) / this.Q).setTint(0xffffff);
+    const speed = kind === 'fleck' ? 440 : kind === 'petal' ? 400 : kind === 'drift' ? 520 : 860;
+    const vx = -speed * (0.6 + 0.5 * level) * (0.75 + Math.random() * 0.5) * (reduced ? 0.45 : 1);
+    const a = kind === 'fleck' || kind === 'petal' ? 0.95 : kind === 'drift' ? 0.3 + Math.random() * 0.14 : 0.55 + Math.random() * 0.3;
+    this.list.push({ img, vx, life: 0, max: (view.w + 360) / -vx, a: a * (0.55 + 0.45 * level), wob: Math.random() * 6, fleck: kind !== 'streak', spin });
+  }
+
+  destroy(): void {
+    this.list.forEach((s) => s.img.destroy());
+    this.list = [];
   }
 }

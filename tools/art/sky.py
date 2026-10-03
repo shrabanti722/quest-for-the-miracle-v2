@@ -1,45 +1,37 @@
-# World 5 - The Silent Sky (v2.1: the richest cosmic-day sky, nothing built, 2000 px).
+# World 5 - The Silent Sky (v2.2: the cliff; the richest cosmic-day sky, nothing built, 1500 px).
 #
 # Executed inside tools/gen-art.py's namespace (every helper there is a global here).
 # Defines build_sky() -> (layers, layout).
 #
-# A high grassy plateau with white flowers, boulders and tall rounded rock pillars (the
-# forest's, met again near the end of the journey) under the richest sky of the game:
-# cosmic_sky(accent='sky') - the deepest blue with almost no band, a broad Milky Way and
-# many more stars. Cosmic day, not night: the land stays lit - pale grass, flowers and
-# rocks take the starlight-blue sky from above and a faint warm horizon from the east
-# (sun = 1), where the final tree will appear on a far knoll. Below the plateau lies a
-# valley of luminous cloud. Nothing built anywhere (rule 4): the overlooks are flat rocks.
+# v2.2 (docs/CHANGES-v2.2.md point 4): v1 had a cliff. The traveller arrives a few steps from
+# it: a short high grassy plateau with white flowers and boulders that simply ENDS at a cliff
+# (a broken rocky lip running back in perspective, the rock face falling away into a sea of
+# luminous cloud far below). Past the lip there is only air and the deepest sky of the journey:
+# cosmic_sky(accent='sky') - the deepest blue with almost no band, the Milky Way kept to the
+# upper left so the open sky past the cliff (where the journey constellation draws itself) is
+# dark and clear. Cosmic day, not night: the land stays lit - pale grass and flowers take the
+# starlight-blue sky from above and a faint warm horizon from the east. Tall rounded rock
+# pillars (the forest's) frame the west only. Nothing built anywhere (rule 4).
 #
-# Everything very far away (stars, Milky Way, the far range and the knoll where the final
-# tree appears) lives in the fixed sky layer, so the journey constellation, the warm star
-# and the horizon tree (drawn by SkyScene) stay aligned with it.
-#
-# Open sky for the constellation (sky-layer x 130-975, y < ~400): every tall land shape
-# stays clear of it while the traveller stands at the central overlook (camera D ~300-420)
-# and near the exit (D = 720, where the small version plays), and clear of the far knoll
-# (sky x ~880-1040) at every camera position. So the tall pillars frame the west (left)
-# and the far east only; the middle of each layer stays low.
+# Everything very far away (stars, Milky Way, the far range) lives in the fixed sky layer, so
+# the journey constellation and the warm star (drawn by SkyScene) stay aligned with it.
 #
 # Walk (world x, 150 px/s):
-#      150  spawn (the valley's last fog thins)
-#      520  a small overlook (a low flat rock): pausing brings a shooting star    ~2.5 s
-#      960  the central overlook (a broad flat rock): the sky event              ~3 s
-#     1420  a second small overlook                                              ~3 s
-#     1560  walked past without stopping: the small sky event (SkyScene)
-#     1900  exit: the trail goes on east, down toward the clearing                ~3 s
+#      560  spawn (the valley's last mist thins)
+#      800  the older traveller sits a little way back from the edge, gazing up
+#      ~925 the edge: the walk stops a step before the lip (S_LIP)        ~2.5 s
+# The camera's design window D runs 0..220 (it is 220 at the edge).
 
 exec(open(os.path.join(ROOT, 'tools', 'art', 'sky_parts.py')).read(), globals())
 
-SKY_W = 2000
-S_H = 448                 # horizon in the sky layer (the far range's foot)
-S_TREE = (962, 446)       # the final tree's foot on the far knoll (sky-layer coords)
-S_STAR = (962, 380)       # the warm star at the end of the constellation
-S_OVERLOOK = 960          # the central overlook (a broad flat rock), world x
-S_OVERLOOK_Y = 562
-S_SMALL = (520, 1420)     # small overlooks (a low flat rock each)
-S_SMALL_Y = 560
-S_EXIT = 1900
+SKY_W = 1500
+S_H = 452                 # horizon in the sky layer (the cloud sea's far edge)
+S_LIP = (984, 520, 896, 720)   # the plateau's lip: back (x, y) -> front (x, y), world px
+S_SPAWN = 560
+S_NPC = (800, 566)        # the older traveller, sitting at the back of the trail, gazing up
+S_EDGE_PAD = 24           # the walk stops this far before the lip
+S_BAND = (562, 632)
+S_D_END = SKY_W - 1280    # the design window's left edge at the cliff (220)
 S_HAZE = '#ecd8ea'        # luminous lavender-ivory air near the horizon
 S_HAZE_FAR = '#dccaee'    # the far land sinks into a cooler lilac glow
 S_SHADOW = '#2e2a62'      # cool violet shade (vignette tint, shadows)
@@ -131,36 +123,50 @@ def cloud_bank(svg, x0, x1, y, w0, w1, h0, h1, depth, rng, lit, mid, shade, cres
             svg.ellipse(cx + w * 0.08, cy + h * 0.45, w * 0.36, h * 0.55, gl)
 
 
+def lip_x(y):
+    """The lip's x at screen-depth y (it runs back in perspective from the front to the back)."""
+    xb, yb, xf, yf = S_LIP
+    return xb + (xf - xb) * (y - yb) / (yf - yb)
+
+
+def lip_inv(x):
+    """For a ground x, the y below which the plateau is gone (large left of the lip)."""
+    xb, yb, xf, yf = S_LIP
+    if x <= xf:
+        return 9999
+    if x >= xb:
+        return yb
+    return yb + (xb - x) / (xb - xf) * (yf - yb)
+
+
 # --------------------------------------------------------------------------
 # layers
 # --------------------------------------------------------------------------
 def s_sky():
+    # the Milky Way stays upper left; the open sky past the cliff (upper right) is deep and clear
     s, cosmic = cosmic_sky(
-        accent='sky', horizon=S_H, band=190, sun=None,
-        milky={'x0': 120, 'y0': -100, 'x1': 1420, 'y1': 330, 'width': 260, 'strength': 1.7},
-        clouds={'high': [(1130, 150, 240)],
-                'low': [(230, 422, 380, 34), (690, 436, 240, 22), (1210, 418, 300, 32)]},
-        stars=2.0, seed='sky-sky', twinklers=48)
-    rng = random.Random('sky-range')
+        accent='sky', horizon=S_H, band=170, sun=None,
+        milky={'x0': -90, 'y0': 420, 'x1': 760, 'y1': -90, 'width': 250, 'strength': 1.6},
+        clouds={'high': [(320, 140, 240)], 'low': [(190, 430, 360, 28), (1130, 436, 300, 24)]},
+        stars=1.6, seed='sky-cliff', twinklers=48)
     nz = Noise('sky-range-n')
     H = S_H
-    kx, ky = S_TREE
-    # the faint warm horizon in the east, where the final tree will stand
-    s.ellipse(kx + 30, H - 8, 640, 100, glow_grad(s, S_WARM, 0.55))
-    s.ellipse(kx + 10, H - 3, 260, 24, glow_grad(s, '#fff2e2', 0.55))
-    # the far range on the horizon: hazy lilac, its east faces catching the warm glow
-    peaks = [(60, 62, 230), (300, 42, 210), (560, 66, 250), (740, 26, 130), (1180, 52, 230)]
+    # the faint warm horizon in the east, far out past the cliff
+    s.ellipse(1060, H - 6, 640, 92, glow_grad(s, S_WARM, 0.5))
+    s.ellipse(1030, H - 2, 300, 22, glow_grad(s, '#fff2e2', 0.5))
+    # the far range on the horizon: low, hazy lilac, its east faces catching the warm glow
+    peaks = [(70, 50, 220), (330, 32, 200), (610, 40, 230), (1240, 26, 200)]
 
     def ry(x):
-        y = H + 2 - 8 * (0.5 + 0.5 * nz.fbm(x / 90))
+        y = H + 2 - 6 * (0.5 + 0.5 * nz.fbm(x / 90))
         for px, ph, pw in peaks:
             t = (x - px) / pw
             if abs(t) < 1:
                 y = min(y, H + 2 - ph * (0.5 + 0.5 * math.cos(math.pi * t)) ** 1.2 * (0.94 + 0.06 * nz(x / 25)))
         return y
-    s.path(ridge_d(0, VW, ry, VH, 8), s.lin([(0, '#a796d0'), (1, '#9a8ccc')], 0, H - 70, 0, H + 10, user=True))
+    s.path(ridge_d(0, VW, ry, VH, 8), s.lin([(0, '#a796d0'), (1, '#9a8ccc')], 0, H - 60, 0, H + 10, user=True))
     for px, ph, pw in peaks:
-        warm = max(0.25, 1 - abs(px - kx) / 900)
+        warm = max(0.25, 1 - abs(px - 1040) / 900)
         pts = [(px, ry(px))]
         for i in range(1, 9):
             xx = px + i * pw / 8
@@ -168,12 +174,7 @@ def s_sky():
         pts += [(px + pw * 0.9, H + 8), (px + pw * 0.1, H + 8)]
         s.path(smooth_open(pts) + 'Z', '#f0c4cc', 0.42 * warm)
         sp_stroke(s, smooth_open(pts[:5]), '#ffe0d0', 1.1, 0.35 * warm)
-    vband(s, VW, H - 56, H + 6, S_HAZE_FAR, 0, 0.42)
-    # the knoll where the tree will stand: a little nearer, warm-rimmed
-    s.path('M%s %sQ%s %s %s %sQ%s %s %s %sZ' % (f(kx - 160), f(H + 14), f(kx - 40), f(ky - 6), f(kx), f(ky - 4),
-                                                 f(kx + 60), f(ky - 4), f(kx + 180), f(H + 14)), '#9486c6')
-    sp_stroke(s, 'M%s %sQ%s %s %s %s' % (f(kx - 40), f(ky - 4), f(kx + 40), f(ky - 6), f(kx + 130), f(ky + 5)),
-              '#ffd8c4', 1.3, 0.6)
+    vband(s, VW, H - 50, H + 6, S_HAZE_FAR, 0, 0.42)
     vband(s, VW, H + 2, H + 52, S_HAZE, 0.35, 0.85, extend=VH)
     return s, cosmic
 
@@ -181,262 +182,257 @@ def s_sky():
 def s_far():
     lw = layer_w(SKY_W, 0.12)
     s = Svg(lw, VH)
-    rng = random.Random('sky-far')
-    nz = Noise('sky-far-n')
+    rng = random.Random('sky-far2')
     P = with_rock(toward(S_PAL, S_HAZE_FAR, 0.6), S_ROCK_FAR)
-    # west: hazy hills with a few far rock pillars (x <= ~150: clear of the constellation)
-    hills = [(30, 76, 220), (250, 40, 200)]
-
-    def hy(x):
-        y = 486
-        for px, ph, pw in hills:
-            t = (x - px) / pw
-            if abs(t) < 1:
-                y = min(y, 486 - ph * (0.5 + 0.5 * math.cos(math.pi * t)) ** 1.1 * (0.95 + 0.05 * nz(x / 30)))
-        return y
-    for x, w, h in ((-10, 90, 210), (64, 70, 150), (128, 44, 96)):
-        pillar(s, x, 470, w, h, rng, P, 1, lod=0.3, shoulder=False)
-    # east, beyond the knoll: two far pillars (x >= ~1150)
-    for x, w, h in ((1200, 60, 130), (1290, 96, 190), (1360, 60, 120)):
-        pillar(s, x, 476, w, h, rng, P, 1, lod=0.3, shoulder=False)
-    s.path(ridge_d(0, 520, hy, 560, 12), s.lin([(0, mix(P['gr_l'], S_HAZE_FAR, 0.3)), (1, mix(P['gr_m'], S_HAZE_FAR, 0.2))],
-                                              0, 400, 0, 520, user=True))
-    sp_stroke(s, smooth_open([(x, hy(x) + 1) for x in range(20, 470, 12)]), '#fff0f0', 1.2, 0.35)
-    vband(s, lw, 300, 486, S_HAZE_FAR, 0, 0.42)
-    # the valley of luminous cloud below the plateau, warmest in the east
-    s.rect(0, 474, lw, VH - 474, s.lin([(0, '#f4e6f2'), (0.25, '#d8c8ec'), (1, '#b4a6dc')], 0, 474, 0, VH, user=True))
-    for i, (y, a) in enumerate(((478, 0.9), (494, 0.95), (516, 1.0), (548, 1.0))):
-        k = i / 3
-        cloud_bank(s, -20, lw + 20, y, 80 + 100 * k, 160 + 160 * k, 4 + 6 * k, 9 + 10 * k, 60 + 80 * k, rng,
+    # far pillars rising from the cloud: a group in the west, one far out in the east
+    for x, w, h in ((-10, 90, 200), (66, 66, 140), (130, 42, 92), (1262, 54, 104)):
+        pillar(s, x, 478, w, h, rng, P, 1, lod=0.3, shoulder=False)
+    # the sea of luminous cloud far below, out to the horizon (warmest in the east)
+    s.rect(0, 464, lw, VH - 464, s.lin([(0, '#f4e6f2'), (0.25, '#dccbee'), (1, '#b8a8dc')], 0, 464, 0, VH, user=True))
+    for i, (y, a) in enumerate(((470, 0.9), (488, 0.95), (512, 1.0), (546, 1.0), (596, 1.0))):
+        k = i / 4
+        cloud_bank(s, -20, lw + 20, y, 80 + 110 * k, 160 + 180 * k, 4 + 7 * k, 9 + 12 * k, 60 + 90 * k, rng,
                    mix('#fbf0f6', '#f2e2f0', k), mix('#ddd0ee', '#c4b6e4', k), mix('#beb0e2', '#a698d6', k),
                    '#fff8fa', 0.3 + 0.15 * k, a)
-    s.ellipse(lw - 300, 486, 560, 34, glow_grad(s, '#ffe2d2', 0.4))
+    s.ellipse(lw - 280, 478, 560, 34, glow_grad(s, '#ffe2d2', 0.4))
     return s
 
 
 def s_mid():
     lw = layer_w(SKY_W, 0.35)
     s = Svg(lw, VH)
-    rng = random.Random('sky-mid')
-    nz = Noise('sky-mid-n')
+    rng = random.Random('sky-mid2')
     P = with_rock(toward(S_PAL, S_HAZE, 0.4), S_ROCK_MID)
     PT = toward(S_PAL, S_HAZE, 0.34)
     pine = lambda sz: (lambda px, py: pine_tree(s, px, py + 6, sz, rng, PT, 1, lod=0.45))
-    # west: a cluster of tall rounded pillars (right edge <= ~225)
-    for x, w, h, cap in ((-30, 170, 340, 70), (88, 120, 250, 0), (178, 70, 150, 46)):
-        pillar(s, x, 486, w, h, rng, P, 1, lod=0.7, cap=pine(cap) if cap else None, shoulder=False)
-    # east, beyond the knoll (x >= ~1300): a second group
-    for x, w, h, cap in ((1352, 90, 190, 0), (1450, 160, 300, 64), (1540, 110, 220, 0)):
-        pillar(s, x, 490, w, h, rng, P, 1, lod=0.7, cap=pine(cap) if cap else None, shoulder=False)
-    # low hills rising out of the cloud, with small groves (kept low: tops below ~430)
-    hy = lambda x: 506 - 16 * (0.5 + 0.5 * nz.fbm(x / 160 + 4)) - 20 * math.exp(-((x - 640) / 200) ** 2) \
-        - 30 * math.exp(-((x - 120) / 160) ** 2)
-    s.path(ridge_d(-20, lw + 20, hy, VH, 18),
-           s.lin([(0, mix(PT['gr_l'], S_HAZE, 0.3)), (0.4, mix(PT['gr_m'], S_HAZE, 0.15)), (1, PT['gr_d'])], 0, 470, 0, 560, user=True))
-    sp_stroke(s, smooth_open([(x, hy(x) + 1) for x in range(260, 1300, 16)]), '#fff2ec', 1.2, 0.3)
-    for x in (300, 330, 352, 600, 628, 1080, 1104, 1240):
-        pine_tree(s, x, hy(x) + 4, rng.uniform(36, 54), rng, PT, 1, lod=0.4)
-    for x in (470, 800, 960, 1180):
-        rock(s, x, hy(x) + 6, rng.uniform(30, 48), rng.uniform(14, 22), rng, P, 1, rim_a=0.35, moss=False)
-    vband(s, lw, 330, 540, S_HAZE, 0, 0.36, extend=VH)
+    # west: a cluster of tall rounded pillars rising from the cloud (right edge <= ~250)
+    for x, w, h, cap in ((-30, 170, 360, 70), (90, 120, 270, 0), (182, 70, 160, 46)):
+        pillar(s, x, 560, w, h, rng, P, 1, lod=0.7, cap=pine(cap) if cap else None, shoulder=False)
+    # east, far out past the cliff: two low pillars standing in the cloud (tops below ~440)
+    for x, w, h in ((1210, 70, 110), (1290, 110, 150)):
+        pillar(s, x, 590, w, h, rng, P, 1, lod=0.6, shoulder=False)
+    # the cloud sea at this distance: billowing banks, lit on top
+    for i, (y, a) in enumerate(((548, 0.85), (590, 0.95), (640, 1.0), (690, 1.0))):
+        k = i / 3
+        cloud_bank(s, -20, lw + 20, y, 100 + 120 * k, 200 + 200 * k, 8 + 8 * k, 16 + 14 * k, 80 + 90 * k, rng,
+                   mix('#fff4f8', '#f6e8f2', k), mix('#e2d6f0', '#cdbfe8', k), mix('#c4b6e6', '#ac9edc', k),
+                   '#fffafc', 0.35 + 0.15 * k, a)
+    vband(s, lw, 380, 560, S_HAZE, 0, 0.3)
     return s
 
 
 def s_near():
-    lw = layer_w(SKY_W, 0.7)
+    sf = 0.7
+    lw = layer_w(SKY_W, sf)
     s = Svg(lw, VH)
-    rng = random.Random('sky-near')
-    nz = Noise('sky-near-n')
+    rng = random.Random('sky-near2')
+    nz = Noise('sky-near2-n')
     P = with_rock(toward(S_PAL, S_HAZE, 0.14), S_ROCK_NEAR)
+    end_l = S_LIP[0] - (1 - sf) * S_D_END - 40       # the plateau's back rim ends before the lip (end camera)
 
     def rim(x):
         y = 500 - 8 * (0.5 + 0.5 * nz.fbm(x / 240))
         y -= 56 * math.exp(-((x - 120) / 240) ** 2)        # the west rise under the tall pillars
-        if x > lw - 360:
-            y += (x - (lw - 360)) * 0.08                    # easing down toward the descent
+        if x > end_l - 80:
+            y += (x - (end_l - 80)) ** 1.35 * 0.5           # falls away toward the lip
         return y
-    # west: tall rounded pillars (right edge <= ~330)
-    # (the first stays below the chapter title at the top left)
+    # west: tall rounded pillars (the first stays below the chapter title at the top left)
     for x, w, h, cap in ((30, 190, 370, 0), (190, 130, 310, 92), (286, 64, 140, 0)):
         pillar(s, x, rim(x) + 30, w, h, rng, P, 1, lod=1.0, shoulder=False,
                cap=(lambda px, py, c=cap: pine_tree(s, px, py + 8, c, rng, P, 1, lod=0.8)) if cap else None)
-    # far east, framing the way down (x >= ~1580)
-    for x, w, h in ((1640, 150, 340), (1745, 110, 250)):
-        pillar(s, x, rim(x) + 30, w, h, rng, P, 1, lod=1.0, shoulder=False)
-    s.path(ridge_d(-20, lw + 20, rim, VH, 20),
-           s.lin([(0, mix(P['gr_l'], S_HAZE, 0.3)), (0.12, P['gr_l']), (0.5, P['gr_m']), (1, P['gr_d'])], 0, 440, 0, 600, user=True))
-    sp_stroke(s, smooth_open([(x, rim(x) + 1) for x in range(300, lw, 20)]), '#fff4ea', 1.3, 0.35)
-    # a few low pines on the west rise (tops below ~300)
+    xs = list(range(-20, int(end_l) + 40, 20))
+    pts = [(x, rim(x)) for x in xs]
+    d = 'M-20 %s L%s %s' % (f(VH), f(pts[0][0]), f(pts[0][1])) + smooth_open(pts, move=False) + \
+        'L%s %s Z' % (f(end_l + 30), f(VH))
+    s.path(d, s.lin([(0, mix(P['gr_l'], S_HAZE, 0.3)), (0.12, P['gr_l']), (0.5, P['gr_m']), (1, P['gr_d'])],
+                    0, 440, 0, 600, user=True))
+    sp_stroke(s, smooth_open([(x, rim(x) + 1) for x in range(300, int(end_l) - 40, 20)]), '#fff4ea', 1.3, 0.35)
     for x, h in ((360, 96), (412, 70)):
         pine_tree(s, x, rim(x) + 6, h, rng, P, 1, lod=0.8)
-    # boulders, low outcrops and white flowers along the rim (the middle stays low)
-    for x, w, h in ((470, 56, 26), (520, 30, 16), (760, 44, 20), (1080, 70, 28), (1300, 40, 18), (1500, 60, 24)):
+    for x, w, h in ((470, 56, 26), (520, 30, 16), (700, 44, 20)):
         rock(s, x, rim(x) + 6, w, h, rng, P, 1)
-    fl = [(x, rim(x) + rng.uniform(3, 14), rng.uniform(1.0, 1.8)) for x in place_along(rng, 0, lw, lambda x: rng.uniform(5, 16))]
+    fl = [(x, rim(x) + rng.uniform(3, 14), rng.uniform(1.0, 1.8)) for x in place_along(rng, 0, end_l - 30, lambda x: rng.uniform(5, 16))]
     daisies(s, fl, '#f6f2ee', '#e8c460', 0.8)
-    items = [(x, rim(x) + rng.uniform(2, 10), rng.uniform(5, 9), 3) for x in place_along(rng, 0, lw, lambda x: rng.uniform(14, 34))]
+    items = [(x, rim(x) + rng.uniform(2, 10), rng.uniform(5, 9), 3) for x in place_along(rng, 0, end_l - 20, lambda x: rng.uniform(14, 34))]
     s.path(tufts_d(items, rng), P['gr_h'], 0.4)
     vband(s, lw, 430, 520, S_HAZE, 0, 0.2)
+    # past the cliff, far below: the nearest cloud, billowing up
+    cloud_bank(s, end_l - 60, lw + 20, 680, 160, 300, 20, 36, 90, rng, '#fff6fa', '#e6dcf2', '#c8bae8', '#fffcfd', 0.5, 0.95)
     return s
 
 
 def sky_ground():
     W = SKY_W
     s = Svg(W, VH)
-    rng = random.Random('sky-ground')
-    nz = Noise('sky-ground-n')
+    rng = random.Random('sky-ground2')
+    nz = Noise('sky-ground2-n')
     P = S_PAL
     top = lambda x: 520 - 7 * nz.fbm(x / 210)
-    ground_base(s, W, top, P, S_HAZE)
+    xb, yb, xf, yf = S_LIP
+    # the plateau ends at a softly bulging, broken lip running back in perspective (v1's cliff)
+    xs = list(range(-20, int(xb) - 20, 30))
+    tp = [(x, top(x)) for x in xs] + [(xb - 10, yb + 1)]
+    lip = []
+    for i in range(1, 17):
+        y = yb + (yf + 10 - yb) * i / 16
+        t = (y - yb) / (yf - yb)
+        lip.append((lip_x(y) + 12 * math.sin(math.pi * min(1, t)) + 7 * nz(y / 31 + 3) + 2.5 * nz(y / 7 + 1), y))
+    plat = 'M-20 %s L%s %s' % (f(VH), f(tp[0][0]), f(tp[0][1])) + smooth_open(tp, move=False) + \
+        smooth_open([tp[-1]] + lip, move=False) + 'L-20 %s Z' % f(VH)
+    # the cliff face below the lip: stacked weathered strata, lavender in shade with a rose light on
+    # their upper edges, dissolving into the cloud below
+    RK = with_rock(P, S_ROCK_NEAR)
+    rx_ = lambda y: xb + 14 + 40 * ((y - yb) / (VH - yb)) ** 1.3 + 6 * nz(y / 17 + 9)
+    face = [(xb - 14, yb + 4)] + lip + [(xb + 90, VH + 10)]
+    for i in range(10, 0, -1):
+        y = yb + 4 + (VH - yb) * i / 10
+        face.append((rx_(y), y))
+    face.append((xb + 4, yb + 12))
+    s.path(smooth_open(face) + 'Z', s.lin([(0, RK['rock_d']), (0.45, mix(RK['rock_d'], S_HAZE, 0.3)),
+                                           (1, mix(RK['rock_m'], S_HAZE, 0.75))], 0, yb, 0, VH, user=True))
+    y = yb + 10
+    k = 0
+    while y < VH - 10:
+        hgt = rng.uniform(20, 36) * (1 + (y - yb) / 300)
+        lx0 = lip_x(y) + 8
+        rx0 = rx_(y) - rng.uniform(2, 8)
+        lx1 = lip_x(y + hgt) + 6
+        rx1 = rx_(y + hgt) - rng.uniform(4, 12)
+        slab = [(lx0, y + 3), (lx0 + (rx0 - lx0) * 0.5, y - 1), (rx0, y + 2), (rx1, y + hgt), (lx1, y + hgt)]
+        fade = max(0.0, 1 - (y - yb) / (VH - yb)) ** 0.7
+        s.path(smooth_closed(slab, 0.5), RK['rock_dd'] if k % 2 == 0 else RK['rock_d'], 0.4 * fade)
+        sp_stroke(s, smooth_open([(lx0 + 4, y + 3), (lx0 + (rx0 - lx0) * 0.5, y - 1), (rx0 - 2, y + 2)]),
+                  RK['rock_l'], 1.3, 0.42 * fade)
+        y += hgt + rng.uniform(2, 6)
+        k += 1
+    g = s.lin([(0, mix(P['gr_l'], S_HAZE, 0.35)), (0.1, mix(P['gr_l'], S_HAZE, 0.12)), (0.3, P['gr_m']),
+               (0.62, P['gr_d']), (1, P['gr_dd'])], 0, 500, 0, 720, user=True)
+    s.path(plat, g)
+    clip = 'M-20 -10 L%s -10 L%s %s' % (f(xb - 10), f(xb - 10), f(yb + 1)) + \
+        smooth_open([(xb - 10, yb + 1)] + lip, move=False) + 'L-20 %s Z' % f(VH + 10)
+    s.defs.append('<clipPath id="plat"><path d="%s"/></clipPath>' % clip)
+    s.open('clip-path="url(#plat)"')
     # broad light and soft cool shade (starlight from above, a faint warmth from the east)
     shd = glow_grad(s, '#3d3a8a', 0.24)
-    for x in place_along(rng, 0, W, lambda x: rng.uniform(300, 460)):
+    for x in place_along(rng, 0, xb, lambda x: rng.uniform(300, 460)):
         s.ellipse(x, rng.uniform(640, 700), rng.uniform(200, 320), rng.uniform(26, 44), shd)
     sunp = glow_grad(s, '#fff0e6', 0.4)
-    for x in place_along(rng, 100, W, lambda x: rng.uniform(240, 380)):
+    for x in place_along(rng, 100, xb - 60, lambda x: rng.uniform(240, 380)):
         s.ellipse(x, rng.uniform(540, 600), rng.uniform(120, 240), rng.uniform(12, 24), sunp)
-    # the trail: a faint trodden way along the plateau, toward the east
-    ptop, pbot = path_edges(nz, W, 584, 610, 6)
-    xs = list(range(-20, W + 40, 40))
-    up = [(x, ptop(x)) for x in xs]
-    dn = [(x, pbot(x)) for x in reversed(xs)]
-    gp = s.lin([(0, P['path_m'], 0.0), (0.05, P['path_m'], 0.6), (0.9, P['path_m'], 0.6), (1, P['path_l'], 0.7)],
-               -20, 0, W + 40, 0, user=True)
+    # the trail: a faint trodden way that simply gives out a few steps before the lip
+    ptop, pbot = path_edges(nz, W, 586, 612, 5)
+    pe = int(lip_x(600)) - 6
+    xs2 = list(range(-20, pe + 1, 30))
+    up = [(x, ptop(x)) for x in xs2]
+    dn = [(x, pbot(x)) for x in reversed(xs2)]
+    gp = s.lin([(0, P['path_m'], 0.0), (0.04, P['path_m'], 0.6), (0.82, P['path_m'], 0.6), (1, P['path_m'], 0)],
+               -20, 0, pe, 0, user=True)
     s.path(smooth_open(up) + 'L' + smooth_open(dn)[1:] + 'Z', gp)
-    s.path(smooth_open([(x, ptop(x) + 2) for x in xs]) + 'L' + smooth_open([(x, ptop(x) + 6) for x in reversed(xs)])[1:] + 'Z',
-           P['path_l'], 0.3)
     peb = []
-    for x in place_along(rng, 0, W, lambda x: rng.uniform(50, 130)):
+    for x in place_along(rng, 0, pe - 30, lambda x: rng.uniform(50, 130)):
         peb.append((x, rng.uniform(ptop(x) + 4, pbot(x) - 4), rng.uniform(2.5, 5.5), rng.uniform(1.4, 2.6)))
     ellipses(s, [(a, b + 1, c, d) for a, b, c, d in peb], P['path_d'], 0.7)
     ellipses(s, [(a - 1, b, c * 0.7, d * 0.6) for a, b, c, d in peb], P['path_l'], 0.8)
-    # back-edge boulders (none right behind the overlooks)
+    # back-edge boulders and low flowering bushes (none right behind the older traveller)
     things = []
-    for x, w, h in ((250, 64, 30), (380, 40, 18), (700, 70, 32), (820, 36, 16), (1180, 58, 26), (1290, 44, 20),
-                    (1640, 76, 34), (1760, 48, 22), (1960, 60, 28)):
+    for x, w, h in ((140, 64, 30), (300, 40, 18), (470, 70, 32), (590, 36, 16), (900, 58, 26)):
         things.append((top(x) + 22, x, w, h))
     things.sort()
-    for y, x, w, h in things:
-        rock(s, x, y, w, h, rng, P, 1)
-    # a few low flowering bushes at the back edge (pale lilac and white blossoms)
-    for x, w, h, fl in ((300, 90, 34, '#fff6fb'), (640, 70, 28, '#e6d6f8'), (1110, 96, 36, '#fff6fb'), (1560, 80, 30, '#e6d6f8'),
-                        (1840, 110, 40, '#fff6fb')):
+    for y_, x, w, h in things:
+        rock(s, x, y_, w, h, rng, P, 1)
+    for x, w, h, fl in ((220, 90, 34, '#fff6fb'), (520, 70, 28, '#e6d6f8'), (640, 96, 36, '#fff6fb')):
         bush(s, x, top(x) + 18, w, h, rng, toward(P, S_HAZE, 0.06), 1, flowers=fl)
-    # the central overlook: a broad flat rock at the back of the trail, flowers around it
-    flat_rock(s, S_OVERLOOK, S_OVERLOOK_Y, 124, 18, rng, P)
-    rock(s, S_OVERLOOK - 98, S_OVERLOOK_Y - 12, 32, 16, rng, P, 1)
-    # small overlooks: a low flat rock each, a boulder leaning beside it
-    for x in S_SMALL:
-        flat_rock(s, x, S_SMALL_Y, 80, 14, rng, P)
-        rock(s, x + 56, S_SMALL_Y - 6, 26, 14, rng, P, 1)
     # grass: lit tips along the back, texture mid-plateau, dark clumps in front
     bl, bm, bd, bh = [], [], [], []
-    for x in place_along(rng, 0, W, lambda x: rng.uniform(12, 30)):
+    for x in place_along(rng, 0, xb - 20, lambda x: rng.uniform(12, 30)):
         bl.append((x, top(x) + rng.uniform(3, 20), rng.uniform(7, 13), 3))
-    for x in place_along(rng, 0, W, lambda x: rng.uniform(12, 30)):
-        y = rng.uniform(545, 668)
-        if ptop(x) - 4 < y < pbot(x) + 4:
-            y = rng.choice([ptop(x) - 3, pbot(x) + 7])
-        k = (y - 545) / 123
-        bm.append((x, y, rng.uniform(8, 14) * (0.8 + 0.5 * k), 4))
+    for x in place_along(rng, 0, xb - 30, lambda x: rng.uniform(12, 30)):
+        y_ = rng.uniform(545, 668)
+        if y_ > lip_inv(x) - 6:
+            continue
+        if ptop(x) - 4 < y_ < pbot(x) + 4 and x < pe:
+            y_ = rng.choice([ptop(x) - 3, pbot(x) + 7])
+        k = (y_ - 545) / 123
+        bm.append((x, y_, rng.uniform(8, 14) * (0.8 + 0.5 * k), 4))
         if rng.random() < 0.55:
-            bh.append((x + rng.uniform(-6, 6), y - 2, rng.uniform(7, 12) * (0.8 + 0.5 * k), 2))
-    for x in place_along(rng, 0, W, lambda x: rng.uniform(14, 32)):
-        bd.append((x, rng.uniform(665, 732), rng.uniform(16, 30), 5))
+            bh.append((x + rng.uniform(-6, 6), y_ - 2, rng.uniform(7, 12) * (0.8 + 0.5 * k), 2))
+    for x in place_along(rng, 0, xf - 10, lambda x: rng.uniform(14, 32)):
+        y_ = rng.uniform(665, 732)
+        if y_ > lip_inv(x) + 4:
+            continue
+        bd.append((x, y_, rng.uniform(16, 30), 5))
     s.path(tufts_d(bl, rng), P['gr_h'], 0.55)
     s.path(tufts_d(bm, rng), P['gr_l'], 0.8)
     s.path(tufts_d(bh, rng), P['gr_h'], 0.45)
     s.path(tufts_d(bd, rng), P['gr_d'])
-    # flowers: drifts of white daisies (denser around the overlooks), pale lavender, a few pinks
+    # flowers: drifts of white daisies, pale lavender, a few pinks (thinning toward the lip)
     fl, lv, pk = [], [], []
-    for x in place_along(rng, 0, W, lambda x: rng.uniform(6, 20)):
-        y = rng.uniform(top(x) + 8, 712)
-        if ptop(x) < y < pbot(x):
+    for x in place_along(rng, 0, xb - 30, lambda x: rng.uniform(6, 20)):
+        y_ = rng.uniform(top(x) + 8, 712)
+        if ptop(x) < y_ < pbot(x) and x < pe or y_ > lip_inv(x) - 8:
             continue
-        k = (y - 520) / 190
+        k = (y_ - 520) / 190
         r = (1.3 + 2.6 * k) * rng.uniform(0.8, 1.2)
         c = rng.random()
         if c < 0.78:
-            fl.append((x, y, r))
+            fl.append((x, y_, r))
         elif c < 0.9:
-            lv.append((x, y, r * 6))
+            lv.append((x, y_, r * 6))
         else:
-            pk.append((x, y, r * 0.8))
-    for cx in (S_OVERLOOK, ) + S_SMALL:
-        for _ in range(46):
-            x = cx + rng.gauss(0, 90)
-            y = rng.uniform(548, 580) if rng.random() < 0.6 else rng.uniform(616, 700)
-            k = (y - 520) / 190
-            fl.append((x, y, (1.4 + 2.6 * k) * rng.uniform(0.8, 1.2)))
-    stems(s, [(x, y, r * 3) for x, y, r in fl if r > 2.4], P['gr_m'], 0.8)
+            pk.append((x, y_, r * 0.8))
+    stems(s, [(x, y_, r * 3) for x, y_, r in fl if r > 2.4], P['gr_m'], 0.8)
     lavender(s, sorted(lv, key=lambda t: t[1]), '#a68ad8', '#dccaf6', P['gr_d'])
     small_flowers(s, pk, '#f4a6cc', '#ffe6f2')
     daisies(s, fl, '#fbf8f2', '#efc65a')
-    # dew catching the faint warm light
     dew = glow_grad(s, '#fff0dc', 0.6)
-    for x in place_along(rng, 200, W, lambda x: rng.uniform(300, 520)):
-        y = rng.uniform(560, 690)
-        s.circle(x, y, 9, dew)
-        s.circle(x, y, 1.4, '#fffaf0')
-    # front boulders, half cut by the frame
-    for x, w, h in ((120, 220, 92), (760, 130, 50), (1240, 240, 90), (1880, 160, 60)):
-        rock(s, x, 766, w, h, rng, toward(P, S_SHADOW, 0.12), 1, rim_a=0.45)
-    # the way on: the trail brightens into a soft glow at the edge of the plateau
-    s.circle(S_EXIT + 90, 556, 280, glow_grad(s, '#fff0e6', 0.6))
+    for x in place_along(rng, 200, xb - 120, lambda x: rng.uniform(300, 520)):
+        y_ = rng.uniform(560, 690)
+        if y_ > lip_inv(x) - 10:
+            continue
+        s.circle(x, y_, 9, dew)
+        s.circle(x, y_, 1.4, '#fffaf0')
+    # a front boulder, half cut by the frame (left)
+    rock(s, 120, 766, 220, 92, rng, toward(P, S_SHADOW, 0.12), 1, rim_a=0.45)
+    s.close()
+    # the lip: overhanging grass, a few loose stones, a fine rim of faint warm light
+    over = []
+    for x_, y_ in lip[:12]:
+        over.append((x_ - 6, y_ + 4, rng.uniform(10, 18), 4))
+    s.path(tufts_d(over, rng), P['gr_d'])
+    s.path(tufts_d(over[::2], rng), P['gr_h'], 0.5)
+    for i in (2, 6):
+        x_, y_ = lip[i]
+        rock(s, x_ - 22, y_ + 8, rng.uniform(26, 40), rng.uniform(12, 18), rng, P, 1, rim_a=0.4)
+    sp_stroke(s, smooth_open([(xb - 140, top(xb - 140) + 1), (xb - 10, yb + 1)] + lip[:11]), S_RIM, 2.0, 0.55)
+    # cloud breathing up the cliff from below
+    puff = puff_grad(s, '#ece2f6', 0.5)
+    for _ in range(14):
+        y_ = rng.uniform(610, 760)
+        x_ = rng.uniform(lip_x(y_) + 10, W + 40)
+        r = rng.uniform(40, 100) * (0.6 + 0.6 * (y_ - 610) / 150)
+        s.ellipse(x_, y_, r * 1.9, r * 0.65, puff)
     return s
 
 
 def sky_fore():
     W = layer_w(SKY_W, 1.25)
     s = Svg(W, VH)
-    rng = random.Random('sky-fore')
+    rng = random.Random('sky-fore2')
     P = toward(toward(S_PAL, S_SHADOW, 0.14), '#b8a6e0', 0.08)
+    end_l = S_LIP[2] + 0.25 * S_D_END - 40           # the lip's front in fore-layer coords (end camera)
     s.open('filter="%s"' % s.blur(2.0))
     items = []
-    for x in place_along(rng, 40, W, lambda x: rng.uniform(320, 620)):
+    for x in place_along(rng, 40, end_l, lambda x: rng.uniform(260, 480)):
         for k in range(rng.randint(3, 6)):
             items.append((x + rng.uniform(-70, 70), rng.uniform(718, 742), rng.uniform(30, 64), 5))
     s.path(tufts_d(items, rng), P['gr_dd'])
-    for x in place_along(rng, 300, W, lambda x: rng.uniform(900, 1500)):
-        rock(s, x, 772, rng.uniform(160, 230), rng.uniform(64, 84), rng, with_rock(P, S_ROCK_NEAR), 1, rim_a=0.3, moss=False)
+    rock(s, 380, 772, 200, 74, rng, with_rock(P, S_ROCK_NEAR), 1, rim_a=0.3, moss=False)
     fl = []
-    for x in place_along(rng, 60, W, lambda x: rng.uniform(40, 120)):
+    for x in place_along(rng, 60, end_l - 30, lambda x: rng.uniform(40, 120)):
         fl.append((x, rng.uniform(690, 716), rng.uniform(3.2, 4.6)))
     stems(s, [(x, y, 26) for x, y, r in fl], P['gr_d'], 0.9)
     daisies(s, fl, mix('#fbf8f2', S_SHADOW, 0.12), '#d8a848')
     s.close()
-    return s
-
-
-def horizon_tree():
-    """The final tree, far away on the knoll (sky/horizon-tree.svg, 160 x 110, foot at
-    (80, 108)): the clearing's great tree in miniature - a broad trunk, a wide crown with
-    one long limb sweeping east. Hazy lilac like the far land, its east side and rim lit
-    by the faint warm horizon (a far shape, not a dark silhouette). Drawn by SkyScene."""
-    s = Svg(160, 110)
-    rng = random.Random('sky-htree')
-    s.ellipse(84, 58, 78, 50, glow_grad(s, '#ffdcc0', 0.42))
-    trunk, trunk_l = '#6c5c9c', '#e8bcbc'
-    body = [(70, 109), (73, 92), (75, 74), (70, 62), (64, 56), (72, 58), (78, 64), (84, 56), (96, 50), (88, 60),
-            (85, 74), (87, 92), (91, 109)]
-    s.path(smooth_closed(body, 0.5), trunk)
-    s.path(poly([(84, 76), (88, 74), (89, 106), (85, 106)]), trunk_l, 0.45)
-    s.path(smooth_closed(taper([(88, 56), (108, 48), (128, 46), (146, 50)], 5, 1.6), 0.8), trunk)
-    s.path(smooth_closed(taper([(70, 60), (56, 52), (40, 50)], 4.5, 1.4), 0.8), trunk)
-    cl = []
-    for i in range(22):
-        t = i / 21
-        x = 26 + t * 124
-        y = 36 + 6 * math.sin(t * 3.1) - 20 * (1 - abs(2 * t - 0.5)) + rng.uniform(-3, 3)
-        cl.append((x, y, rng.uniform(9, 14) * (1.15 - 0.4 * t)))
-    for cx, cy, r in cl:
-        s.circle(cx, cy, r, '#7a6aa8')
-    for cx, cy, r in cl:
-        s.circle(cx - r * 0.2, cy + r * 0.3, r * 0.7, '#6a5c9c', 0.8)
-    for cx, cy, r in cl:
-        if cx > 60:
-            s.circle(cx + r * 0.3, cy - r * 0.35, r * 0.5, '#f0c2c0', 0.45)
-    sp_stroke(s, smooth_open([(70, 22), (100, 18), (130, 26), (150, 40)]), '#ffdcb8', 1.2, 0.65)
     return s
 
 
@@ -451,19 +447,19 @@ def build_sky():
         'ground': sky_ground(),
         'fore': sky_fore(),
     }
-    G = f.__globals__          # f() reads gen-art's own DEC
-    G['DEC'] = 1
-    horizon_tree().save(os.path.join('sky', 'horizon-tree.svg'))
-    G['DEC'] = 0
+    stale = os.path.join(OUT, 'sky', 'horizon-tree.svg')
+    if os.path.exists(stale):
+        os.remove(stale)
+    xb, yb, xf, yf = S_LIP
     layout = {
-        'world': 'sky', 'width': W, 'height': VH, 'band': [548, 640],
-        'spawn': {'x': 150, 'y': 600}, 'exit': {'x': S_EXIT},
+        'world': 'sky', 'width': W, 'height': VH, 'band': list(S_BAND),
+        'spawn': {'x': S_SPAWN, 'y': 600}, 'exit': {'x': 99999},
         'tint': {'ambient': '#f6e6ee', 'shadow': S_SHADOW},
         'points': {
-            'overlook': {'x': S_OVERLOOK, 'y': S_OVERLOOK_Y},
-            'smallOverlooks': [{'x': x, 'y': S_SMALL_Y} for x in S_SMALL],
-            'warmStar': {'x': S_STAR[0], 'y': S_STAR[1]},
-            'tree': {'x': S_TREE[0], 'y': S_TREE[1]},
+            # the plateau's lip (back -> front, world px); the walk stops edgePad before it
+            'lip': {'xb': xb, 'yb': yb, 'xf': xf, 'yf': yf},
+            'edgePad': S_EDGE_PAD,
+            'npc': {'x': S_NPC[0], 'y': S_NPC[1]},
             'horizonY': S_H,
         },
         'cosmic': cosmic,

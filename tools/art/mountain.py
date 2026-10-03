@@ -1,4 +1,5 @@
-# World 3 - Mountain of Echoes (v2.1: cosmic-day sky, nature only, 2600 px).
+# World 3 - Mountain of Echoes (v2.1: cosmic-day sky, nature only, 2600 px; v2.2: the summit is a
+# dead end at the lip of the massif, the descent hidden in cloud until the summit is understood).
 #
 # Executed inside gen-art.py's namespace (every helper there is a global here).
 # Defines build_mountain() -> (layers, layout).
@@ -16,25 +17,31 @@
 # from a sea of clouds; a river valley glimpsed far below. A natural rocky trail of rock
 # ledges climbs a mountainside of alpine grass, weathered boulders, windswept pines and
 # flowering shrubs (their petals carry the wind), with sparse cyan mineral threads in a few
-# rocks. The summit: a flat sun-warmed rock to sit on, at the edge of a great rock massif
-# above the vast view; the descent drops away to the right toward the valley.
+# rocks. The summit: the top of a great rock massif; the trail ends at its lip (MT_EDGE_X),
+# where a small blossom tree leans over the drop. Beyond the lip the scene lays a bank of
+# cloud (mountain/cloud.svg, drawn by MountainScene) over the far side: the descent down the
+# massif's shoulder only shows when that cloud clears.
 # Nothing built (rule 4). Wind blows from the right: pines lean left, petals stream left.
 #
 # Cosmic day, not night: land values mid to high and saturated; lit planes take the band's
 # warm peach, shade sides the sky's cool lavender; mist is luminous peach-ivory.
 #
 # Walk (world x, 150 px/s, a little slower uphill):
-#    150  spawn on the meadow at the foot
-#    850  overlook 1: a rock shelf over the sea of clouds         ~5 s
-#   1385  overlook 2: the river far below                          ~4 s
-#   1770  the flat rock on the summit; the lookout at ~1900        ~3 s
-#   1978  the top of the descent (gate) -> exit 2520               ~4 s
+#     90  spawn on the meadow at the foot
+#    740  the older traveller beside the trail as the climb begins (seen from the spawn; he
+#         speaks once the traveller is within ~150 px: ~4 s of walking)
+#    850  overlook 1: a rock shelf over the sea of clouds
+#    960  the first gust                                                     ~2 s
+#   1240  the second gust                                                    ~2.5 s
+#   1385  overlook 2: the river far below                                    ~1.5 s
+#   1690  the summit; the lip at 1990 (the walk stops at 1982)              ~5 s
+#   1990  after the summit: the descent down the shoulder -> exit 2330      ~3 s
 import bisect
 
 MT_W = 2600
 MT_HAZE = '#fde0c8'          # luminous peach-ivory air (the band's lower colours)
 MT_HAZE_FAR = '#f4d0d4'      # the far ranges sink into a rosier glow
-MT_CLOUD = '#fff1e2'         # sunlit cloud tops
+MT_CLOUD_LIT = '#fff1e2'     # sunlit cloud tops
 MT_CLOUD_MID = '#f6d6d2'
 MT_CLOUD_SH = '#d4bce0'      # cloud undersides: lavender, never grey
 MT_SHADOW = '#2e2a62'        # cool violet shade (vignette tint, shadows)
@@ -61,9 +68,9 @@ MT_SEGS = [
     (920, 1320, 512, 406, 'ledges'),
     (1320, 1450, 406, 400, 'slope'),      # overlook 2
     (1450, 1690, 400, 312, 'ledges'),
-    (1690, 1975, 312, 312, 'crown'),      # the summit
-    (1975, 2200, 312, 556, 'ledges'),     # the descent: steeply down the cliff's shoulder
-    (2200, MT_W, 556, 600, 'slope'),      # then gently into the valley mist
+    (1690, 1990, 312, 312, 'crown'),      # the summit: the trail ends at the lip (1990)
+    (1990, 2215, 312, 556, 'ledges'),     # the descent: steeply down the cliff's shoulder (in cloud until revealed)
+    (2215, MT_W, 556, 600, 'slope'),      # then gently into the valley mist
 ]
 MT_RAMP = 14
 MT_HALF = 22
@@ -71,12 +78,16 @@ MT_OVERLOOKS = [(800, 912), (1326, 1444)]
 MT_LOOKOUT = (1852, 1950)
 MT_SEAT_X = 1770
 MT_SEAT = 14
-MT_SUM_X0, MT_SUM_X1 = 1690, 1975
-MT_GATE_X = 1978
+MT_SUM_X0, MT_SUM_X1 = 1690, 1990
+MT_EDGE_X = 1982                     # the walk stops here (the lip) until the summit is understood
 MT_SHRUBS = [330, 720, 1150, 1520]   # flowering shrubs whose petals carry the wind
-MT_GUIDE_X = 2000                    # the small blossom tree at the top of the descent
-MT_EXIT = 2520
-MT_EXIT_MIST = (2470, 548)
+MT_GUIDE_X = 1944                    # the small blossom tree at the lip, leaning over the drop
+MT_NPC_X = 740                       # the older traveller beside the trail as the climb begins (v2.2 §C)
+MT_SPAWN_X = 90
+MT_GUSTS = (960, 1240)               # exactly two gusts during the climb (v2.2 point 4)
+MT_CLOUD = (1920, 280, 880, 470)     # the cloud bank over the far side: world x, y, w, h (mountain/cloud.svg)
+MT_EXIT = 2330
+MT_EXIT_MIST = (2330, 548)
 
 
 def _make_ledges():
@@ -538,7 +549,7 @@ def mountain_far():
             if gap(x) * gapk > 0.4:
                 continue
             items.append((x, y, r6.uniform(80, 200), r6.uniform(rmin, rmax)))
-        billows(s, items, r6, MT_CLOUD, MT_CLOUD_MID, '#c8b0da', 0.85, sunx, '#fff6dc')
+        billows(s, items, r6, MT_CLOUD_LIT, MT_CLOUD_MID, '#c8b0da', 0.85, sunx, '#fff6dc')
     bank(398, 416, 0.0, 4, 7, 0.45, 'fc-a')
     s.ellipse(sunx - 30, 402, 220, 14, glow_grad(s, '#fff4d8', 0.7))
     bank(470, 560, 1.0, 12, 22, 0.7, 'fc-b')
@@ -576,11 +587,11 @@ def mountain_mid():
         if win(lx) > 0.5:
             continue
         items.append((lx, rng.uniform(560, 610), rng.uniform(220, 380), rng.uniform(16, 26)))
-    billows(s, items, rng, MT_CLOUD, MT_CLOUD_MID, MT_CLOUD_SH, 0.9, sunx, '#fff6dc')
+    billows(s, items, rng, MT_CLOUD_LIT, MT_CLOUD_MID, MT_CLOUD_SH, 0.9, sunx, '#fff6dc')
     items = []
     for lx in place_along(rng, -100, lw + 100, lambda x: rng.uniform(90, 180)):
         items.append((lx, rng.uniform(640, 690), rng.uniform(260, 420), rng.uniform(18, 30)))
-    billows(s, items, rng, MT_CLOUD, MT_CLOUD_MID, MT_CLOUD_SH, 0.9, sunx, '#fff6dc')
+    billows(s, items, rng, MT_CLOUD_LIT, MT_CLOUD_MID, MT_CLOUD_SH, 0.9, sunx, '#fff6dc')
     s.ellipse(sunx, 560, 420, 46, glow_grad(s, '#fff0cc', 0.45))
     vband(s, lw, 670, 720, '#f2d6dc', 0, 1)
     return s
@@ -637,7 +648,7 @@ def mountain_near():
     # luminous cloud along the bottom
     items = [(lx, rng.uniform(668, 706), rng.uniform(220, 360), rng.uniform(16, 24))
              for lx in place_along(rng, 0, lw, lambda x: rng.uniform(180, 300))]
-    billows(s, items, rng, MT_CLOUD, MT_CLOUD_MID, MT_CLOUD_SH, 0.85, sunx, '#fff6dc')
+    billows(s, items, rng, MT_CLOUD_LIT, MT_CLOUD_MID, MT_CLOUD_SH, 0.85, sunx, '#fff6dc')
     vband(s, lw, 690, 721, '#f2d8dc', 0, 1)
     return s
 
@@ -910,8 +921,12 @@ def mountain_ground():
         flower_dots(s, d, P['bl_l'], '#fff0e4')
         shrubs_out.append({'x': x, 'y': round(yb - h * 0.62, 1), 'r': round(w * 0.4, 1)})
     # the summit: low rocks, flowers, the flat sun-warmed rock to sit on
-    for cx, cw, ch in ((1720, 50, 18), (1880, 40, 14), (1958, 60, 20)):
+    for cx, cw, ch in ((1720, 50, 18), (1880, 40, 14), (1994, 58, 24)):
         stone(s, cx, ptop(cx) + 2, cw, ch, random.Random('sumrock%d' % cx), P, 1, lod=0.7)
+    # the lip: the trail ends at a weathered rounded rock at the front edge of the massif's top
+    lx = MT_SUM_X1
+    stone(s, lx + 6, pbot(MT_EDGE_X) + 14, 46, 26, random.Random('lip-rock'), LR, 1, lod=0.8, moss=True, sq=2.6)
+    stone(s, lx - 26, pbot(MT_EDGE_X) + 9, 24, 12, random.Random('lip-pebble'), LR, 1, lod=0.4, moss=False, sq=2.4)
     bx = MT_SEAT_X
     by = ptop(bx) - 1
     seat = MT_SEAT
@@ -976,6 +991,52 @@ def mountain_ground():
     return s, threads_out, tufts_out, sprigs_out, shrubs_out, guide
 
 
+def summit_cloud():
+    """The bank of cloud over the far side of the summit (mountain/cloud.svg, MT_CLOUD[2] x MT_CLOUD[3]):
+    the scene lays it beyond the lip (world MT_CLOUD[0], MT_CLOUD[1]) until the summit is understood.
+    Luminous billows on top at the trail's level (the sun is to the right), lavender undersides, a
+    dense soft body that fills down past the bottom of the frame. Its left side is soft and lumpy:
+    nothing above the lip's level left of the lip, a few billows leaning over the massif's shoulder
+    lower down (the cliff face falls into it)."""
+    X0, Y0, W, H = MT_CLOUD
+    lip = MT_SUM_X1 - X0                      # the lip in local px
+    s = Svg(W, H)
+    rng = random.Random('mt-summit-cloud2')
+    # a soft mask: clear left of the lip above its level; a feathered, lumpy left edge lower down
+    mk = s.uid('m')
+    fade = s.lin([(0, '#fff', 0), (1, '#fff', 1)], lip - 6, 0, lip + 46, 0, user=True)
+    puff = s.rad([(0, '#fff', 1), (0.55, '#fff', 0.85), (1, '#fff', 0)])
+    parts = ['<rect x="%s" y="0" width="%s" height="%s" fill="%s"/>' % (f(lip - 6), f(W - lip + 6), f(H), fade),
+             '<rect x="%s" y="0" width="%s" height="%s" fill="#fff"/>' % (f(lip + 46), f(W - lip - 46), f(H))]
+    for y in range(86, H + 60, 38):
+        k = min(1.0, (y - 70) / 160)
+        rx = rng.uniform(40, 64) * (0.6 + 0.6 * k)
+        parts.append('<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="%s"/>' % (
+            f(lip + 6 - rng.uniform(0, 34) * k), f(y), f(rx), f(rng.uniform(26, 40)), puff))
+    s.defs.append('<mask id="%s" maskUnits="userSpaceOnUse" x="0" y="0" width="%d" height="%d">%s</mask>' % (mk, W, H, ''.join(parts)))
+    s.open('mask="url(#%s)"' % mk)
+    body = s.lin([(0, '#fbe6dc'), (0.22, '#f2d6dc'), (0.6, '#e2cce4'), (1, '#e8d8ea')], 0, 30, 0, H, user=True)
+    pts = [(0, H + 4), (0, 70)]
+    x = 0
+    while x < W + 40:
+        pts.append((x, 34 + 10 * math.sin(x / 70.0) + rng.uniform(-5, 5) + 30 * max(0.0, 1 - abs(x - lip) / 60)))
+        x += 40
+    pts += [(W + 20, H + 4)]
+    s.path(smooth_open(pts) + 'Z', body)
+    # billows down the left side and along the top (warmer toward the sun on the right)
+    items = [(lip + rng.uniform(-24, 24), y, rng.uniform(80, 130), rng.uniform(18, 30)) for y in range(84, H + 40, 44)]
+    billows(s, items, rng, '#fff0e4', '#f4dad8', MT_CLOUD_SH, 0.95, None)
+    for row, (y0, y1, rmin, rmax) in enumerate(((40, 66, 16, 26), (96, 150, 20, 34), (180, 260, 24, 40))):
+        items = []
+        for xx in place_along(rng, lip - 10, W + 40, lambda v: rng.uniform(46, 90)):
+            items.append((xx, rng.uniform(y0, y1) + (24 if row == 0 and xx < lip + 60 else 0),
+                          rng.uniform(110, 210), rng.uniform(rmin, rmax)))
+        billows(s, items, rng, MT_CLOUD_LIT, MT_CLOUD_MID, MT_CLOUD_SH, 0.92 - 0.1 * row, W * 0.8, '#fff6dc')
+    s.ellipse(W * 0.7, 56, 300, 26, glow_grad(s, '#fff4dc', 0.55))
+    s.close()
+    return s
+
+
 def mountain_fore():
     W = layer_w(MT_W, 1.25)
     s = Svg(W, VH)
@@ -1032,6 +1093,10 @@ def build_mountain():
     stale = os.path.join(OUT, 'mountain', 'peak.svg')
     if os.path.exists(stale):
         os.remove(stale)
+    G = f.__globals__          # f() reads gen-art's own DEC
+    G['DEC'] = 1
+    summit_cloud().save(os.path.join('mountain', 'cloud.svg'))
+    G['DEC'] = 0
     path = []
     for x in range(0, MT_W + 1, 5):
         a, b = ptop(x), pbot(x)
@@ -1043,12 +1108,17 @@ def build_mountain():
     layout = {
         'world': 'mountain', 'width': MT_W, 'height': VH,
         'band': [int(ptop(0)), int(pbot(0))],
-        'spawn': {'x': 150, 'y': round(tread(150))}, 'exit': {'x': MT_EXIT},
+        'spawn': {'x': MT_SPAWN_X, 'y': round(tread(MT_SPAWN_X))}, 'exit': {'x': MT_EXIT},
         'tint': {'ambient': '#ffe6c8', 'shadow': MT_SHADOW},
         'points': {
             'path': path,
             'summit': {'x0': MT_SUM_X0, 'x1': MT_SUM_X1, 'y': round(tread(1830))},
-            'gateX': MT_GATE_X,
+            'edgeX': MT_EDGE_X,
+            'npc': {'x': MT_NPC_X, 'y': round(ptop(MT_NPC_X) + 5, 1)},
+            'gusts': list(MT_GUSTS),
+            'cloud': {'x': MT_CLOUD[0], 'y': MT_CLOUD[1], 'w': MT_CLOUD[2], 'h': MT_CLOUD[3]},
+            # the light leads down the descent along these points (feet level - 34)
+            'lead': [[x, round(tread(x) - 34, 1)] for x in range(MT_EDGE_X, MT_EXIT + 101, 10)],
             'seat': {'x': bx, 'y': round(ptop(bx) - 1, 1), 'seat': MT_SEAT},
             'lookout': {'x': (MT_LOOKOUT[0] + MT_LOOKOUT[1]) // 2,
                         'y': round(pbot((MT_LOOKOUT[0] + MT_LOOKOUT[1]) / 2) - 6, 1)},

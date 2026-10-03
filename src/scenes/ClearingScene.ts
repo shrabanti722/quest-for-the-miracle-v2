@@ -1,34 +1,32 @@
 /**
- * The Clearing (v2, GDD §6 + §11, board 03 bottom) — the ending.
+ * The Clearing (v2, GDD §6 + §11, board 03 bottom) — the ending. v2.2: docs/CHANGES-v2.2.md point 4.
  *
  * A great old tree with fine veins in its bark, a flower meadow, a flat sitting stone
  * at the roots and a small pool in front that mirrors the sky; far away a lake among soft
  * hills, hazy rock pillars and groves. Nothing built (docs/CHANGES-v2.1.md rule 4), and
  * nothing suggests a prize or an objective. Under the shared cosmic sky (violet-peach band,
- * the Milky Way, a low sun on the right), the meadow is lit: cosmic day, not night.
- * 1800 px: spawn 160 → the sitting stone at the tree 822 (~4.4 s of walking).
+ * the Milky Way, a low sun on the right), the meadow is lit: cosmic day, not night. No older
+ * traveller: the traveller is alone at the end.
  *
- * Discovery `clearing-light`: **Sit** at the stone (or 3 s of stillness there, Show the
- * way, or the accessible Continue) starts the ending. Beats (design targets):
- *   Settle     0–3 s     the seated traveller stays visible; leaves settle (v2.2: no tone)
- *   Remember   3–7 s     the pool reflects a few stars; some veins glow faint cyan; for a
- *                        moment the reflected stars trace the Silent Sky's journey (the quiet surprise)
- *   Recognize  7–9.9 s   a warm point becomes visible within the traveller; small ivory lights from
- *                        all around the clearing (and a few cyan ones from the veins) gather to it
- *   Awakening  9.9 s     the light of awakening (clearing/Awakening.ts): the warm point blooms into a
- *                        radiant glow, a large soft halo, slow god-rays, three rings of light, the
- *                        veins flare cyan → gold and the light flows up into the crown, the pool's and
- *                        the sky's stars brighten, a brief warm wash over everything (peak 0.3); the
- *                        recurring tune plays in full (with its swell)
- *              11.6 s   the glow settles (~3 s) into a lasting gentle light around the traveller and the tree
- *   Meaning    13.3 s   "The Miracle was never somewhere else." while the glow settles
- *   Invitation 18.8 s   "You have travelled far. Rest here a while." Begin meditation /
- *                        Stay in the clearing (player paced; the line stays until a choice)
- * Skip reveal goes straight to the invitation (the settled glow; v2.2: no tune on Skip).
+ * v2.2: the traveller arrives directly under the tree, beside the sitting stone (spawn 768, the
+ * stone 822): the stone glows softly and Sit is offered at once; 3 s of stillness (counted once
+ * the veil has lifted) also works, as do Show the way and the accessible Continue.
+ *
+ * The Revelation 'clearing-light' (core/Revelation.ts; Skip reveal offered):
+ *   Hush     2 s      the traveller sits on the stone; the frame closes in (END_ZOOM)
+ *   Unfold   ~8 s     leaves settle (0 s); the pool reflects a few stars and the veins glow faint
+ *                     cyan (1.2 s); for a moment the reflected stars trace the way you came (2.6 s);
+ *                     a warm point within the traveller and small lights gathering to it (4.0 s);
+ *                     the light of awakening blooms (clearing/Awakening.ts: halo, rays, rings, veins
+ *                     to gold, the crown) = the peak: the tune in full, closing on a held G4
+ *   Wonder   2.5 s    the glow settles into a lasting gentle light
+ *   Words            "The Miracle was never somewhere else."
+ *   Release          ~1.5 s after the line is fully in, the invitation: Begin meditation / Stay in
+ *                    the clearing (the line holds a moment above it, then fades)
+ * Skip reveal: the settled image at once, a short release, the invitation (no tune).
  * Reduced motion: settled images through short fades (no zoom, no drifting leaves, no gathering
- * lights, rings or turning rays): a short dissolve to the bright moment, then to the settled glow.
- * The traveller never disappears and the world stays intact (every glow is behind the traveller
- * except the small warm core).
+ * lights, rings or turning rays), same pacing. The traveller never disappears and the world stays
+ * intact (every glow is behind the traveller except the small warm core).
  *
  * Begin meditation: services/meditation.ts saves the clearing checkpoint and stops game
  * audio; failure → "The meditation couldn't open." (Try again / Stay in the clearing);
@@ -43,6 +41,7 @@ import { leafSettle, poolGlint, warmBloom } from '../audio/synths/clearing';
 import { BASE_ZOOM, CameraRig } from '../core/CameraRig';
 import type { CosmicOpts } from '../core/CosmicSky';
 import { Discovery } from '../core/Discovery';
+import type { RevelationRun } from '../core/Revelation';
 import { gameState } from '../core/GameState';
 import type { Zone } from '../core/Interactables';
 import { save } from '../core/Save';
@@ -97,9 +96,8 @@ export class ClearingScene extends WorldScene {
   private after = false;
   private found!: Discovery;
   private crig!: CameraRig;
+  /** the ending's pending steps (the invitation after the release) */
   private token = 0;
-  private revealing = false;
-  private resolveReveal: (() => void) | null = null;
 
   // pictures
   private veins: Phaser.GameObjects.Image | null = null;
@@ -129,8 +127,6 @@ export class ClearingScene extends WorldScene {
     super.init(data);
     this.after = !!data?.warm || gameState.warm;
     this.token = 0;
-    this.revealing = false;
-    this.resolveReveal = null;
     this.veins = null;
     this.vein = { v: 0 };
     this.share = { v: 0 };
@@ -248,11 +244,11 @@ export class ClearingScene extends WorldScene {
     // the reveal began before a reload, but the invitation was never answered: offer it again
     if (this.found.done && !this.after) {
       this.lockInput(true);
-      this.time.delayedCall(1200, () => {
-        void services.overlay.finalLineShow(CLEARING_TEXT.reveal);
-        this.invite();
-      });
+      this.time.delayedCall(1600, () => this.invite());
+      return;
     }
+    // arriving under the tree: the stillness that starts the ending counts once the veil has lifted
+    if (!this.found.done) this.time.delayedCall(2400, () => this.stillness.reset());
   }
 
   protected material(): Material {
@@ -266,10 +262,6 @@ export class ClearingScene extends WorldScene {
   }
 
   // ---------------------------------------------------------------- the ending
-  private wait(ms: number, token: number): Promise<boolean> {
-    return new Promise((r) => this.time.delayedCall(ms, () => r(token === this.token && this.sys.isActive())));
-  }
-
   private tw(target: object, props: Record<string, number>, ms: number, ease = 'Sine.easeInOut'): void {
     this.tweens.add({ targets: target, ...props, duration: this.reduced ? Math.min(ms, 700) : ms, ease });
   }
@@ -298,88 +290,96 @@ export class ClearingScene extends WorldScene {
     this.crig.targetOffsetX = this.framingOffset(z);
   }
 
-  private async beginEnding(): Promise<void> {
+  /** Discovery onStart: come to the stone and sit, then the Revelation. */
+  private async beginEnding(): Promise<unknown> {
     const P = this.P;
-    const token = ++this.token;
-    this.revealing = true;
-    const done = new Promise<void>((r) => (this.resolveReveal = r));
+    const pl = this.player;
     services.overlay.hint(null);
-    // come to the stone, then sit
-    if (Math.hypot(this.player.x - P.seat.x, (this.player.y - P.seat.y) * 2) > 12) {
-      await this.autoWalkTo(P.seat.x, P.seat.y);
-    }
-    if (token !== this.token) return done;
-    this.lockInput(true);
-    // come to rest on the stone (any leftover step would stand the traveller up again)
-    this.player.vx = 0;
-    this.player.vy = 0;
-    this.player.facing = 1;
-    this.player.sitting = true;
+    // come to the stone (Show the way, or Sit from a step away), then sit
+    if (Math.hypot(pl.x - P.seat.x, (pl.y - P.seat.y) * 2) > 12) await this.autoWalkTo(P.seat.x, P.seat.y);
+    if (!this.sys.isActive()) return 'aborted';
+    pl.vx = 0;
+    pl.vy = 0;
+    pl.facing = 1;
+    pl.sitting = true;
+    // the frame closes in before the revelation begins (it keeps this framing through its release)
     this.frameEnding();
-    services.overlay.skip(CLEARING_TEXT.skipReveal, () => this.toInvitation());
     this.tw(this.seatGlow, { alpha: 0 }, 2000);
+    return this.revelation.run({
+      id: ID,
+      hush: 2,
+      sit: true,
+      sr: CLEARING_TEXT.srReveal,
+      tune: { level: 'full', variant: 'clearing' },
+      unfold: (r) => this.unfoldAwakening(r),
+      wonder: 2.5,
+      words: CLEARING_TEXT.words,
+      skip: { label: CLEARING_TEXT.skipReveal, onSkip: () => this.settled(false) },
+      release: (r) => this.releaseAwakening(r),
+    });
+  }
 
-    // Settle (0–3 s): leaves settle (v2.2: no tone here; the tune waits for the awakening's peak)
+  /** Unfold (~8 s): leaves settle; stars in the pool, the veins; the light within; the awakening blooms (the peak). */
+  private async unfoldAwakening(r: RevelationRun): Promise<void> {
+    const reduced = r.reduced;
+    // Settle: a few leaves drift down
     audio.duck('ambience', 0.55, 4);
     this.dropLeaves();
     audio.play('sfx', leafSettle(-0.2, 0.008));
-    if (!(await this.wait(3000, token))) return done;
-
-    // Remember (3–7 s): stars in the pool; the veins glow faint cyan
-    services.overlay.announce(CLEARING_TEXT.srRemember);
-    this.poolStars.forEach((s, i) =>
-      this.time.delayedCall(i * 260, () => {
-        if (token !== this.token) return;
-        this.tweens.add({ targets: s, alpha: 0.85, duration: this.reduced ? 500 : 900 });
-        audio.play('sfx', poolGlint((s.x - this.player.x) / 600, 0.004, i));
-      }),
-    );
-    this.time.delayedCall(800, () => token === this.token && this.tw(this.vein, { v: 0.55 }, 2600));
-    if (!(await this.wait(2000, token))) return done;
+    // Remember: the pool reflects a few stars; the veins glow faint cyan
+    r.at(1200, () => {
+      this.poolStars.forEach((st, i) =>
+        r.at(i * 260, () => {
+          this.tweens.add({ targets: st, alpha: 0.85, duration: reduced ? 500 : 900 });
+          audio.play('sfx', poolGlint((st.x - this.player.x) / 600, 0.004, i));
+        }),
+      );
+      this.tw(this.vein, { v: 0.55 }, 2600);
+    });
     // the quiet surprise: for a moment the reflected stars trace the way you came
-    void this.poolEcho(token);
-    if (!(await this.wait(2000, token))) return done;
+    r.at(2600, () => void this.poolEcho(r));
+    if (!(await r.wait(4000))) return;
 
-    // Recognize (7 s): a warm point within the traveller; small lights gather to it
-    const reduced = this.reduced;
+    // Recognize: a warm point within the traveller; small lights gather to it
     audio.play('music', warmBloom);
-    services.overlay.announce(CLEARING_TEXT.srLight);
     this.tw(this.inner, { intensity: 0.8 }, reduced ? 700 : 2600, 'Sine.easeOut');
     this.tw(this.share, { v: 0.6 }, 2600);
-    let bloomAt = 1200;
+    let bloomAt = 1400;
     if (!reduced) {
       const ms = this.awake.converge(this.rig.view());
-      bloomAt = Math.max(2600, Math.min(3200, ms - 250));
+      bloomAt = Math.max(2400, Math.min(3000, ms - 250));
     }
-    if (!(await this.wait(bloomAt, token))) return done;
+    if (!(await r.wait(bloomAt))) return;
 
-    // the light of awakening: the warm point blooms (v2.2: the tune, in full, is this revelation's
-    // peak: r.peak({ level: 'full', variant: 'clearing' }), wired by the clearing agent)
-    services.overlay.announce(CLEARING_TEXT.srBloom);
+    // the light of awakening: the warm point blooms (the peak: the tune in full, closing on a held G4)
     this.awake.bloom(reduced);
     this.tw(this.inner, { intensity: 1.25 }, 1200, 'Sine.easeOut');
     this.tw(this.share, { v: 1 }, 1600);
     this.tw(this.vein, { v: 1 }, 1400);
-    if (!(await this.wait(reduced ? 2200 : 1700, token))) return done;
+    r.peak({ level: 'full', variant: 'clearing' });
+    if (!(await r.wait(reduced ? 1200 : 1400))) return;
+    // nothing left to skip: the words arrive alone
+    services.overlay.hideSkip();
+    // the glow begins to settle (through Wonder) into a lasting gentle light
+    this.awake.to(SETTLED, reduced ? 1200 : 3200);
+    this.tw(this.share, { v: 0.55 }, 3200);
+    this.tw(this.vein, { v: 0.6 }, 3200);
+    this.tw(this.inner, { intensity: 1 }, 3200);
+  }
 
-    // the glow settles (~3 s) into a lasting gentle light around the traveller and the tree
-    this.awake.to(SETTLED, reduced ? 1200 : 3000);
-    this.tw(this.share, { v: 0.55 }, 3000);
-    this.tw(this.vein, { v: 0.6 }, 3000);
-    this.tw(this.inner, { intensity: 1 }, 3000);
-    if (!(await this.wait(reduced ? 1100 : 1700, token))) return done;
-
-    // Meaning: the line, while the glow settles
-    void services.overlay.finalLineShow(CLEARING_TEXT.reveal);
-    if (!(await this.wait(5500, token))) return done;
-
-    // Invitation (player paced)
-    this.toInvitation();
-    return done;
+  /** Release: after a beat, the invitation (the traveller stays seated; the choice waits). */
+  private releaseAwakening(r: RevelationRun): void {
+    const token = ++this.token;
+    this.lockInput(true);
+    this.player.sitting = true;
+    save.setFinaleSeen();
+    if (this.echo) this.echo.level = 0;
+    // the invitation follows the line ~1.5 s after it is fully in (control returns 0.6 s after it is in)
+    this.time.delayedCall(r.alive ? 900 : 600, () => token === this.token && this.sys.isActive() && this.invite());
   }
 
   /** The pool's stars glide into the journey constellation (mirrored, small), then relax. */
-  private async poolEcho(token: number): Promise<void> {
+  private async poolEcho(r: RevelationRun): Promise<void> {
     const P = this.P;
     const about = { x: 556, y: 249 };
     this.echo = new Constellation(this, this.Q, {
@@ -390,29 +390,12 @@ export class ClearingScene extends WorldScene {
       lineAlpha: 0.5,
       starTint: 0xf2f6ff,
     });
-    services.overlay.announce(CLEARING_TEXT.srEcho);
     this.tw(this.pool, { v: 1 }, 900);
     await this.echo.play({ segDur: 0.08, reduced: this.reduced });
-    if (!(await this.wait(1800, token))) return;
+    if (!(await r.wait(1600))) return;
     const e = this.echo;
     this.tweens.add({ targets: e, level: 0, duration: this.reduced ? 700 : 2200, ease: 'Sine.easeInOut' });
     this.tw(this.pool, { v: 0 }, 2200);
-  }
-
-  /** Skip reveal (or the end of Meaning): the settled image and the invitation. */
-  private toInvitation(): void {
-    if (!this.revealing) return;
-    this.revealing = false;
-    this.token++;
-    services.overlay.hideSkip();
-    this.settled(false);
-    // skipped before the awakening: the settled glow (v2.2: no tune on Skip)
-    if (!services.overlay.choiceOpen) void services.overlay.finalLineShow(CLEARING_TEXT.reveal);
-    save.setFinaleSeen();
-    this.invite();
-    const r = this.resolveReveal;
-    this.resolveReveal = null;
-    r?.();
   }
 
   /** The settled key image of the ending (also the after-state's look). */
@@ -429,6 +412,8 @@ export class ClearingScene extends WorldScene {
       s.setAlpha(0.85);
     }
     for (const l of this.leaves) if (!l.landed) l.img.setAlpha(0);
+    this.tweens.killTweensOf(this.seatGlow);
+    this.seatGlow.setAlpha(0);
     this.player.sitting = true;
   }
 
@@ -494,7 +479,6 @@ export class ClearingScene extends WorldScene {
       this.addAfterZones();
     } else {
       // the reveal began but was never answered: the invitation is offered again on entry (onEnter)
-      this.revealing = false;
       this.frameEnding();
     }
   }
@@ -638,12 +622,9 @@ export class ClearingScene extends WorldScene {
     // a soft light on the stone while the ending waits (sit here)
     if (!this.found.resolved) {
       const near = Math.abs(this.player.x - P.seat.x) < 500;
-      const target = near ? 0.16 + 0.06 * Math.sin(t * 1.2) : 0.06;
+      const target = near ? 0.24 + (reduced ? 0 : 0.08 * Math.sin(t * 1.2)) : 0.08;
       if (this.stillness.stillFor < 0.2) this.seatGlow.setAlpha(this.seatGlow.alpha + (target - this.seatGlow.alpha) * Math.min(1, dt * 2));
     }
-
-    // the seated traveller stays seated through the reveal
-    if (this.revealing && !this.player.sitting && Math.hypot(this.player.vx, this.player.vy) <= 6) this.player.sitting = true;
 
     // after the ending: Sit only when standing
     const sit = this.zones[1];
@@ -653,6 +634,6 @@ export class ClearingScene extends WorldScene {
   protected override debugText(): string {
     const A = this.awake?.L;
     const a = A ? ` halo ${A.halo.toFixed(2)} rays ${A.rays.toFixed(2)} flash ${A.flash.toFixed(2)}` : '';
-    return `${super.debugText()}\nending ${this.found?.state} revealing ${this.revealing} after ${this.after} vein ${this.vein.v.toFixed(2)} share ${this.share.v.toFixed(2)}${a}`;
+    return `${super.debugText()}\nending ${this.found?.state} ${this.revelation.phase} after ${this.after} vein ${this.vein.v.toFixed(2)} share ${this.share.v.toFixed(2)}${a}`;
   }
 }
