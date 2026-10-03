@@ -78,17 +78,17 @@ interface Ring {
   speed: number;
 }
 
-/** Lake points plus the v2.1 far-bank marker (the glowing flowers; replaces the old lantern). */
-type LakePts = LakePoints & { farMarker?: Pt | null };
-
 /** y of the warm light before the water is still (out on the lake, in view from the shore). */
 const LIGHT_Y = 556;
+/** the low sun in the sky layer (tools/art/lake.py L_SUN: y, r); its x is layout `sunX` */
+const SUN_Y = 410;
+const SUN_R = 22;
 
 export class LakeScene extends WorldScene {
   readonly world = 'lake' as const;
   readonly soundscape = 'lake' as const;
 
-  private P!: LakePts;
+  private P!: LakePoints;
   private waterTop = 455;
   private axis = 455;
   private landing: Pt = { x: 1690, y: 598 };
@@ -123,6 +123,8 @@ export class LakeScene extends WorldScene {
   private hopAir = false;
   /** PostFX uv.y grows upward (GL); our band maths is y-down */
   private uvFlip = true;
+  /** 0..1 how much of the low sun shows above the land (the glitter fades with it) */
+  private sunVis = 1;
 
   constructor() {
     super('Lake');
@@ -142,10 +144,11 @@ export class LakeScene extends WorldScene {
     this.lightGone = false;
     this.water = null;
     this.markerGlow = null;
+    this.sunVis = 1;
   }
 
   protected setup(): void {
-    this.P = { ...LAKE_POINTS, ...(this.layout.points as Partial<LakePts>) };
+    this.P = { ...LAKE_POINTS, ...(this.layout.points as Partial<LakePoints>) };
     const P = this.P;
     const Q = this.Q;
     this.waterTop = P.waterTop;
@@ -234,7 +237,7 @@ export class LakeScene extends WorldScene {
       .setScale(120 / 64 / Q, 34 / 64 / Q)
       .setDepth(41)
       .setAlpha(0);
-    const marker = P.farMarker ?? (P.farLantern ? { x: P.farLantern.x, y: P.farLantern.y - 33 } : null);
+    const marker = P.farMarker ?? null;
     if (marker) {
       this.markerGlow = this.add
         .image(marker.x, marker.y - 14, 'common:orb')
@@ -254,6 +257,8 @@ export class LakeScene extends WorldScene {
       verbAt: { x: verbX, y: this.bandMid(verbX), r: 150 },
       name: LAKE_TEXT.shoreName,
       hint: LAKE_TEXT.hint,
+      // the hint timer starts at the shore, not at the trailhead (spawn 140, shore 360)
+      nearPad: 40,
       onProgress: (t) => (this.progress = t),
       onStart: (how) => {
         if (how !== 'still') this.player.sitting = true;
@@ -536,7 +541,20 @@ export class LakeScene extends WorldScene {
 
     this.updateLight(dt, vis);
     this.updateHop(dt);
+    this.updateSun(dt);
     this.drawReflection(vis, calm);
+  }
+
+  /** How much of the low sun shows above the land (it sinks behind the far-bank rise late in the walk). */
+  private updateSun(dt: number): void {
+    const cs = this.cosmicSky;
+    if (!cs) return;
+    const sx = this.P.sunX ?? 860;
+    // full while the upper part of the disc is clear (the far shore already grazes its foot)
+    let v = 0;
+    for (const dx of [-SUN_R * 0.6, 0, SUN_R * 0.6]) v += Phaser.Math.Clamp((cs.landTop(sx + dx) - (SUN_Y - SUN_R)) / (1.2 * SUN_R), 0, 1);
+    v /= 3;
+    this.sunVis += (v - this.sunVis) * Math.min(1, dt * 2.5);
   }
 
   /** The warm light in the water: trembles under ripples; once the water is still it leads the way. */
@@ -638,8 +656,10 @@ export class LakeScene extends WorldScene {
     st.setFlipY(false).setScale(1);
     // 2. warm glitter under the low sun (screen-fixed like the sun)
     const sunX = this.P.sunX ?? 470;
-    st.setTexture('lake:glitter').setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.5 + 0.35 * calm);
-    rt.batchDraw(st, (sunX - 130) * Q, 0);
+    if (this.sunVis > 0.01) {
+      st.setTexture('lake:glitter').setBlendMode(Phaser.BlendModes.ADD).setAlpha((0.5 + 0.35 * calm) * this.sunVis);
+      rt.batchDraw(st, (sunX - 130) * Q, 0);
+    }
     // 3. the deep blue starfield / galaxy in the water
     st.setTexture('lake:stars').setBlendMode(Phaser.BlendModes.NORMAL).setAlpha(1);
     rt.batchDraw(st, -STARS_SCROLL * D * Q, 0);
@@ -699,6 +719,6 @@ export class LakeScene extends WorldScene {
   }
 
   protected override debugText(): string {
-    return `${super.debugText()}\ndisturb ${this.disturb.toFixed(2)} settled ${this.settled.toFixed(2)} progress ${this.progress.toFixed(2)} stones ${this.stonesUp} rings ${this.rings.length}`;
+    return `${super.debugText()}\nsun ${this.sunVis.toFixed(2)} disturb ${this.disturb.toFixed(2)} settled ${this.settled.toFixed(2)} progress ${this.progress.toFixed(2)} stones ${this.stonesUp} rings ${this.rings.length}`;
   }
 }

@@ -101,7 +101,7 @@ function forest(key: string, L: WorldLayout): Painter | null {
         for (const x of scatter(w, 420, 57, 200)) if (inRange(x, x0, x1, 80)) rock(ctx, x, 548 + r() * 6, 50 + r() * 40, 30 + r() * 20, '#8b9bc4', '#c3cde6');
         // trailhead marker stones near spawn
         if (inRange(90, x0, x1, 100)) rock(ctx, 90, 560, 40, 70, '#9aa7c9', '#cfd8ee');
-        // shrine-ish lantern post by the chime
+        // a plain rock by the chime
         const cx = P.chime.x;
         if (inRange(cx, x0, x1, 200)) rock(ctx, cx + 60, 556, 70, 44, '#8b9bc4', '#c3cde6');
       };

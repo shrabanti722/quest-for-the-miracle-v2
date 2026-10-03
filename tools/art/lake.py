@@ -610,7 +610,6 @@ def build_lake():
             'reflectionAxisY': L_WATER_TOP,
             'stones': [{'x': x, 'y': y} for x, y in zip(STONES, STONE_Y)],
             'standingStone': {'x': STANDING_ROCK[0], 'y': STANDING_ROCK[1]},
-            'farLantern': None,
             'farMarker': {'x': FAR_MARKER[0], 'y': FAR_MARKER[1]},
             'landing': {'x': LANDING[0], 'y': LANDING[1]},
             'sunX': L_SUN[0],

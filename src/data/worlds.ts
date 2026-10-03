@@ -78,33 +78,37 @@ export const FOREST_POINTS: ForestPoints = {
 };
 
 export interface LakePoints {
+  /** the shoreline zone (stillness / Sit) */
   shore: Span;
   waterTop: number;
   reflectionAxisY: number;
+  /** the broad stepping stones, submerged until the water settles */
   stones: Pt[];
+  /** the plain weathered standing rock on the shore (the observation spot) */
   standingStone: Pt;
-  farLantern: Pt | null;
+  /** the far bank's glowing flowers (the crossing marker; v2.1 replaces the old lantern) */
+  farMarker?: Pt | null;
+  /** where the crossing ends on the far bank */
   landing: Pt;
+  /** the low sun's sky-layer x (the glitter on the water sits under it) */
   sunX: number;
 }
 export const LAKE_POINTS: LakePoints = {
-  shore: { x0: 930, x1: 1290 },
+  shore: { x0: 360, x1: 690 },
   waterTop: 455,
   reflectionAxisY: 455,
   stones: [
-    { x: 1400, y: 602 },
-    { x: 1550, y: 594 },
-    { x: 1700, y: 604 },
-    { x: 1850, y: 596 },
-    { x: 2000, y: 606 },
-    { x: 2150, y: 597 },
-    { x: 2300, y: 603 },
-    { x: 2450, y: 595 },
+    { x: 800, y: 602 },
+    { x: 940, y: 594 },
+    { x: 1080, y: 604 },
+    { x: 1220, y: 596 },
+    { x: 1360, y: 606 },
+    { x: 1500, y: 597 },
   ],
-  standingStone: { x: 1060, y: 548 },
-  farLantern: { x: 2640, y: 560 },
-  landing: { x: 2640, y: 598 },
-  sunX: 470,
+  standingStone: { x: 480, y: 548 },
+  farMarker: { x: 1745, y: 556 },
+  landing: { x: 1690, y: 598 },
+  sunX: 860,
 };
 
 export interface SkyPoints {
@@ -116,14 +120,14 @@ export interface SkyPoints {
   horizonY: number;
 }
 export const SKY_POINTS: SkyPoints = {
-  overlook: { x: 1600, y: 562 },
+  overlook: { x: 960, y: 562 },
   smallOverlooks: [
-    { x: 760, y: 560 },
-    { x: 2470, y: 560 },
+    { x: 520, y: 560 },
+    { x: 1420, y: 560 },
   ],
   warmStar: { x: 962, y: 380 },
   tree: { x: 962, y: 446 },
-  horizonY: 440,
+  horizonY: 448,
 };
 
 export interface ClearingPoints {
@@ -135,10 +139,10 @@ export interface ClearingPoints {
   veins: Pt & { w: number; h: number };
 }
 export const CLEARING_POINTS: ClearingPoints = {
-  tree: { x: 1460, y: 566 },
-  seat: { x: 1582, y: 568 },
-  pool: { x: 1990, y: 664, rx: 236, ry: 36 },
-  veins: { x: 1310, y: 280, w: 300, h: 320 },
+  tree: { x: 700, y: 566 },
+  seat: { x: 822, y: 568 },
+  pool: { x: 1210, y: 664, rx: 236, ry: 36 },
+  veins: { x: 550, y: 280, w: 300, h: 320 },
 };
 
 export function layerWidth(worldWidth: number, scrollFactor: number): number {
@@ -172,48 +176,48 @@ const DEFAULTS: Record<WorldKey, Omit<WorldLayout, 'fromFile'>> = {
     points: { ...FOREST_POINTS },
   }),
   lake: world('lake', {
-    width: 3200,
+    width: 2200,
     height: 720,
     band: [548, 640],
     spawn: { x: 140, y: 596 },
-    exit: { x: 3080 },
-    tint: { ambient: '#e6c8e6', shadow: '#241a3c' },
+    exit: { x: 2060 },
+    tint: { ambient: '#ffe8ee', shadow: '#2e2a62' },
     points: { ...LAKE_POINTS },
   }),
   mountain: world('mountain', {
-    width: 4400,
+    width: 2600,
     height: 720,
-    band: [594, 638],
-    spawn: { x: 150, y: 612 },
-    exit: { x: 4300 },
-    tint: { ambient: '#ffe0bc', shadow: '#3a2a40' },
+    band: [596, 640],
+    spawn: { x: 150, y: 614 },
+    exit: { x: 2520 },
+    tint: { ambient: '#ffe6c8', shadow: '#2e2a62' },
     points: {}, // MountainScene defaultPoints()
   }),
   valley: world('valley', {
-    width: 3300,
+    width: 2500,
     height: 720,
     band: [490, 672],
     spawn: { x: 110, y: 606 },
-    exit: { x: 3180 },
-    tint: { ambient: '#dfe4f4', shadow: '#1d2340' },
+    exit: { x: 2410 },
+    tint: { ambient: '#eeeaff', shadow: '#2e2a62' },
     points: {}, // scenes/valley/layout.ts DEFAULT_POINTS
   }),
   sky: world('sky', {
-    width: 3200,
+    width: 2000,
     height: 720,
     band: [548, 640],
     spawn: { x: 150, y: 600 },
-    exit: { x: 3110 },
-    tint: { ambient: '#9fa6d8', shadow: '#0c1124' },
+    exit: { x: 1900 },
+    tint: { ambient: '#f6e6ee', shadow: '#2e2a62' },
     points: { ...SKY_POINTS },
   }),
   clearing: world('clearing', {
-    width: 2800,
+    width: 1800,
     height: 720,
     band: [548, 626],
     spawn: { x: 160, y: 598 },
     exit: { x: 99999 },
-    tint: { ambient: '#ffe8dc', shadow: '#2a2440' },
+    tint: { ambient: '#ffe8d6', shadow: '#2e2a62' },
     points: { ...CLEARING_POINTS },
   }),
 };
