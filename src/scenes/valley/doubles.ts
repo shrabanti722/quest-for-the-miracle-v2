@@ -9,8 +9,11 @@
  *   uncertain  starts along a branch, stops, chooses another (short overlapping arcs)
  *   quiet      sits beside the stone and does not beckon (steady light, clear ground)
  *
- * Every route is a loop on the walk network that ends at the stone, so following
- * any of them leads the traveller around and back to the stone.
+ * The moving ones come out of the traveller (v1): a double starts `inside` (invisible),
+ * and `peel()` lets it step out of the traveller's own body (fading in with a brief
+ * shimmer) and stride off along a lead-in route before its looping script. Every script
+ * is a loop on the walk network that ends at the stone. At the realization they `halt()`
+ * and turn toward the light, then `release()` and drift on, fainter (`speedK`, `alpha`).
  */
 import Phaser from 'phaser';
 import { SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT, travellerKey } from '../../core/Player';
@@ -209,6 +212,24 @@ export class Double {
   lift = 0;
   /** brightness of the glow (0..1) */
   glowLevel = 0.42;
+  /** still inside the traveller (not peeled out yet): invisible and not walking */
+  inside = false;
+  /** 0..1 fade-in while peeling out of the traveller */
+  born = 1;
+  /** walking speed factor (drifting on, slower, after the realization) */
+  speedK = 1;
+  /** horizontal squash for a turn (the quiet one turning toward the traveller) */
+  turnK = 1;
+  /** stopped by the realization: stands and faces `haltX` */
+  halted = false;
+  private haltX = 0;
+  /** a brief brightening of the outline as it steps out of the traveller */
+  private flash = 0;
+  /** seconds since it stepped out (it pulls away from the traveller gradually, v1) */
+  private peelT = 9;
+  /** lead-in steps walked before the looping script (after a peel) */
+  private lead: Step[] = [];
+  private resumeAt = 0;
   readonly root: Phaser.GameObjects.Container;
   readonly body: Phaser.GameObjects.Image;
   /** the same figure drawn additively: makes the body read as light, not paint */
@@ -292,9 +313,68 @@ export class Double {
     return depthScale(this.y);
   }
 
+  /** the step being played: the lead-in first, then the looping script */
+  private get step(): Step | undefined {
+    return this.lead[0] ?? this.script[this.si];
+  }
+
   get beckoning(): boolean {
-    const s = this.script[this.si];
-    return !!s && s.kind === 'pause' && s.act === 'beckon';
+    const s = this.step;
+    return !this.inside && !this.halted && !!s && s.kind === 'pause' && s.act === 'beckon';
+  }
+
+  /**
+   * Step out of the traveller at `from` (their feet, facing `facing`), walk the lead-in
+   * steps, then the looping script from step `resumeAt`.
+   */
+  peel(from: NetPt, facing: number, lead: Step[], resumeAt = 0, reduced = false): void {
+    this.inside = false;
+    this.halted = false;
+    this.x = from.x;
+    this.y = from.y;
+    this.facing = facing || 1;
+    this.lastTrail = { ...from };
+    this.lead = lead.slice();
+    this.resumeAt = resumeAt % Math.max(1, this.script.length);
+    this.si = this.resumeAt;
+    this.wi = 0;
+    this.stepT = 0;
+    this.beckonT = 0;
+    this.born = 0;
+    this.peelT = 0;
+    this.flash = reduced ? 0 : 1;
+    this.trail = [];
+    this.arcs = [];
+    this.leg = [];
+  }
+
+  /** Back inside the traveller (a loop): invisible until the next peel. */
+  absorb(): void {
+    this.inside = true;
+    this.born = 0;
+    this.moving = false;
+    this.lead = [];
+    this.trail = [];
+    this.arcs = [];
+    this.leg = [];
+    for (const s of this.sparks) {
+      s.img.setVisible(false);
+      this.pool.push(s.img);
+    }
+    this.sparks = [];
+    this.root.setVisible(false);
+  }
+
+  /** Stop and turn toward world x (the light of the realization). */
+  halt(towardX: number): void {
+    this.halted = true;
+    this.haltX = towardX;
+    this.moving = false;
+  }
+
+  /** Walk on after a halt. */
+  release(): void {
+    this.halted = false;
   }
 
   get paused(): boolean {
@@ -308,13 +388,20 @@ export class Double {
   }
 
   update(dt: number, env: DoubleEnv): void {
-    if (this.kind !== 'quiet') this.advance(dt, env);
+    if (this.inside) return;
+    if (this.born < 1) this.born = Math.min(1, this.born + dt / (env.reduced ? 0.4 : 0.75));
+    if (this.flash > 0) this.flash = Math.max(0, this.flash - dt / 0.9);
+    this.peelT += dt;
+    if (this.halted) {
+      this.moving = false;
+      if (Math.abs(this.haltX - this.x) > 4) this.facing = Math.sign(this.haltX - this.x);
+    } else if (this.kind !== 'quiet') this.advance(dt, env);
     this.draw(dt, env);
     this.updateSparks(dt, env);
   }
 
   private advance(dt: number, env: DoubleEnv): void {
-    const step = this.script[this.si];
+    const step = this.step;
     if (!step) return;
     if (step.kind === 'pause') {
       this.moving = false;
@@ -324,9 +411,10 @@ export class Double {
         // look back at the traveller and lean toward the way ahead
         if (Math.abs(p.x - this.x) > 20) this.facing = Math.sign(p.x - this.x);
         this.beckonT += dt;
-        // wait (a little) for a follower, never forever
-        const waiting = env.followerNear(this) && this.stepT < step.t + 2.5 && Math.hypot(p.x - this.x, (p.y - this.y) * 2) > 190;
-        if (this.stepT >= step.t && !waiting) this.next();
+        // wait (a little) for a follower, never forever; once caught up with, hurry on ahead
+        const dist = Math.hypot(p.x - this.x, (p.y - this.y) * 2);
+        const waiting = env.followerNear(this) && this.stepT < step.t + 2.5 && dist > 190;
+        if ((this.stepT >= step.t && !waiting) || (this.stepT > 0.6 && dist < 120)) this.next();
         return;
       }
       if (step.act === 'lookBack' && this.stepT < 0.15) this.facing = -this.facing;
@@ -348,7 +436,9 @@ export class Double {
     const dx = t.x - this.x;
     const dy = t.y - this.y;
     const dist = Math.hypot(dx, dy);
-    const v = step.speed * this.k * (env.reduced ? 0.9 : 1);
+    // stepping out: it keeps pace with the traveller for a moment, then pulls away
+    const out = this.peelT < 1 ? 0.55 + 0.45 * Phaser.Math.Clamp((this.peelT - 0.15) / 0.85, 0, 1) : 1;
+    const v = step.speed * this.k * this.speedK * out * (env.reduced ? 0.9 : 1);
     if (dist < 1) {
       this.wi++;
       if (this.wi >= step.pts.length) {
@@ -386,7 +476,10 @@ export class Double {
   }
 
   private next(): void {
-    this.si = (this.si + 1) % this.script.length;
+    if (this.lead.length) {
+      this.lead.shift();
+      if (!this.lead.length) this.si = this.resumeAt;
+    } else this.si = (this.si + 1) % this.script.length;
     this.wi = 0;
     this.stepT = 0;
     this.beckonT = 0;
@@ -402,7 +495,7 @@ export class Double {
       if (!env.reduced) bob = -Math.abs(Math.sin(this.phase * Math.PI * 2)) * 1.4;
     }
     // beckon: a small lean toward the way ahead and back, twice
-    const step = this.script[this.si];
+    const step = this.halted ? undefined : this.step;
     let lean = 0;
     let lift = 0;
     if (step?.kind === 'pause' && step.act === 'beckon') {
@@ -416,10 +509,11 @@ export class Double {
     this.body
       .setTexture(dblKey(frame))
       .setFlipX(this.facing < 0)
-      .setScale(this.baseScale, this.baseScale * breathe)
+      .setScale(this.baseScale * this.turnK, this.baseScale * breathe)
       .setY(bob - lift - this.lift)
       .setRotation(this.tilt);
-    const a = Phaser.Math.Clamp(this.alpha * env.vis, 0, 1);
+    const a = Phaser.Math.Clamp(this.alpha * env.vis * this.born, 0, 1);
+    this.root.setVisible(a > 0.004);
     this.body.setAlpha(0.9 * a);
     this.shine
       .setTexture(this.body.texture.key)
@@ -427,16 +521,18 @@ export class Double {
       .setScale(this.body.scaleX, this.body.scaleY)
       .setY(this.body.y)
       .setRotation(this.tilt)
-      .setAlpha(0.36 * a);
+      .setAlpha(Math.min(1, (0.36 + 0.9 * this.flash) * a));
     const beck = step?.kind === 'pause' && step.act === 'beckon' ? 0.12 * Math.max(0, Math.sin(this.beckonT * 3)) : 0;
     this.aura.setY(-24 - this.lift).setAlpha(0.46 * a);
     this.glow
       .setY(-22 - this.lift)
-      .setAlpha(Math.min(1, (this.glowLevel + beck) * a))
-      .setScale((1.15 + beck * 2) / this.Q);
+      .setAlpha(Math.min(1, (this.glowLevel + beck + 0.5 * this.flash) * a))
+      .setScale((1.15 + beck * 2 + 0.8 * this.flash) / this.Q);
     for (const tw of this.twinkles) {
       const s = env.reduced ? 0.6 : 0.5 + 0.5 * Math.sin(env.time * 2.1 + tw.ph);
-      tw.img.setPosition(tw.ox * 0.6, tw.oy * 0.9 - this.lift).setAlpha(0.55 * s * a);
+      // stepping out: the stardust starts scattered wide and gathers into the figure
+      const spread = 1 + 2.2 * this.flash;
+      tw.img.setPosition(tw.ox * 0.6 * spread, (tw.oy * 0.9 - this.lift) * (1 + 0.4 * this.flash)).setAlpha(Math.min(1, (0.55 + 0.45 * this.flash) * s * a));
     }
     this.root.setPosition(this.x, this.y).setScale(k).setDepth(50 + (this.y - 540) / 1000 - 0.0003);
   }
@@ -445,9 +541,9 @@ export class Double {
     if (this.kind !== 'hurried') return;
     const k = this.k;
     // a quick but gentle stream of particles while it hurries (and a puff when it beckons)
-    const step = this.script[this.si];
+    const step = this.halted ? undefined : this.step;
     const beckoning = step?.kind === 'pause' && step.act === 'beckon' && this.beckonT < 1.6;
-    if (this.moving || beckoning) {
+    if (!this.inside && (this.moving || beckoning)) {
       this.sparkTimer -= dt;
       const every = this.moving ? 0.045 : 0.12;
       while (this.sparkTimer <= 0) {
@@ -474,7 +570,7 @@ export class Double {
       s.y += s.vy * dt;
       s.vx *= 1 - dt * 1.5;
       const f = s.life / s.max;
-      s.img.setPosition(s.x, s.y).setAlpha(0.6 * (1 - f) * Math.min(1, s.life * 8) * env.vis).setDepth(50 + (this.y - 540) / 1000 - 0.0004);
+      s.img.setPosition(s.x, s.y).setAlpha(0.6 * (1 - f) * Math.min(1, s.life * 8) * env.vis * this.alpha).setDepth(50 + (this.y - 540) / 1000 - 0.0004);
       if (f >= 1) {
         s.img.setVisible(false);
         this.pool.push(s.img);
@@ -538,6 +634,8 @@ export class Double {
 
   /** Jump to an arbitrary point of the script (scene start: spread the doubles out). */
   skip(seconds: number, env: DoubleEnv): void {
+    this.peelT = 9;
+    this.flash = 0;
     const step = 1 / 30;
     for (let t = 0; t < seconds; t += step) this.advance(step, env);
     this.trail = [];

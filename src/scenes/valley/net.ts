@@ -223,7 +223,7 @@ export class WalkNet {
     const uy = vy / len;
     const made = ((plain.x - px) * ux + (plain.y - py) * SY * uy) / len;
     if (made > 0.6) return { ...plain, cid: prev && made > 0.9 ? prev : null };
-    let best: { tx: number; ty: number; score: number; cid: string } | null = null;
+    let best: { tx: number; ty: number; score: number; cid: string; c: NetPt } | null = null;
     for (const s of this.shapes) {
       if (s.kind !== 'seg' || !this.active(s)) continue;
       const c = this.closestOnSeg(s, px, py);
@@ -238,12 +238,16 @@ export class WalkNet {
         const same = s.cid === prev;
         if (dot < (same ? 0.1 : 0.3)) continue;
         const score = dot + (same ? 0.2 : 0);
-        if (!best || score > best.score) best = { tx, ty, score, cid: s.cid };
+        if (!best || score > best.score) best = { tx, ty, score, cid: s.cid, c };
       }
     }
     if (!best) return { ...plain, cid: null };
     const step = len * Math.min(1, 0.55 + 0.45 * (best.score - (best.cid === prev ? 0.2 : 0)));
-    const q = this.constrain(px + best.tx * step, py + (best.ty * step) / SY);
+    // follow the branch, easing onto its centre line (a corridor that starts just beside the
+    // edge of a clearing is entered by simply pressing toward it)
+    const gap = best.c.y - py;
+    const pull = Math.sign(gap) * Math.min(Math.abs(gap), 0.6 * step);
+    const q = this.constrain(px + best.tx * step, py + (best.ty * step) / SY + pull);
     return { ...q, cid: best.cid };
   }
 

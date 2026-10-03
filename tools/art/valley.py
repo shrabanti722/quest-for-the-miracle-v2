@@ -17,11 +17,16 @@
 # path, there all along under a low bank of mist, goes down natural rock ledges to a lower
 # path and stepping stones across a stream, then on toward the plateau. Nothing is built.
 #
+# Since the v1-style staging (3 October 2026) the scene covers the valley in runtime fog
+# (src/scenes/valley/fog.ts): the traveller's loops are v1's (pushing on along a path into the
+# fog closes it in to white and brings them back to the stone, ValleyScene EDGE_EAST /
+# EDGE_WEST); the painted loops are walked by the doubles, mostly hidden in the fog.
+#
 # Walk (world x; the traveller walks ~150 px/s, a little slower further up the valley):
 #      110  spawn on the entry path
 #      470  the west junction (the west loop's bend climbs from here)         ~2.5 s
 #     1110  the split stone; the seat at 1186                                  ~4 s
-#    loops  west ~7 s, east ~8.5 s, each back to the stone
+#    loops  ~4 s on into the fog east (x 1690) or ~3 s back west (x 600), then the whiteout
 #     1975  stepping stones (after the reveal)                                 ~5.5 s from the seat
 #     2410  exit toward the plateau                                            ~3 s
 #

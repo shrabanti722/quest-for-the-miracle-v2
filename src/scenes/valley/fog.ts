@@ -1,23 +1,33 @@
 /**
- * The valley's mist: a soft, low-resolution screen-space layer drawn over the
- * landscape but under the characters (the traveller and the doubles are always
- * readable). It is luminous (v2.1 cosmic day: the haze of the sky's pale periwinkle
- * band, never grey). Three parts:
- *   - the general mist (heavier toward the middle distance), drifting banks;
- *   - clear pockets: a little around the traveller, around the stone (so the
- *     loop's landmark is always recognisable) and the clear patch around the
- *     quiet figure (it grows with each loop);
- *   - the low bank lying over the fourth path (the lower terrace, the stepping
- *     stones and the far bank). It is not erased by the pockets; it only thins when
- *     the traveller sits beside the quiet figure, in a slow wave from the seat.
+ * The valley's fog (v1's valley, in the v2.1 cosmic-day light): a soft, low-resolution
+ * screen-space layer drawn over the landscape AND the figures (they vanish into it as
+ * they walk away), under the foreground. It is luminous periwinkle-ivory, lit, never grey
+ * and never night; the upper sky (the Milky Way) stays clear.
+ *
+ *   - the general fog: a vertical profile (heavy over the land and the horizon, clear in the
+ *     upper sky) whose density varies along the valley (`densAt(x)`: thicker where the paths
+ *     run on into the fog), with drifting banks;
+ *   - clear pockets: v1's visibility pocket around the traveller (it grows while they stand
+ *     still and shrinks while they move or push on into the fog), around the stone (the
+ *     loop's landmark always reads), the patch around the quiet figure (it grows with each
+ *     loop) and small pockets around the walking doubles (glimpsed, fading with distance);
+ *   - the low bank lying over the fourth path (rock ledges, the lower path, the stepping
+ *     stones): only the lifting wave clears it;
+ *   - the realization: a clear wave grows from the traveller outward (`wave`, a radius on the
+ *     ground) while the whole fog thins (`lift`), leaving a light luminous haze;
+ *   - a loop: `cover` closes the fog in to white (the scene adds a full-screen veil on top).
  */
 import Phaser from 'phaser';
 import type { NetPt } from './net';
 
 const RW = 320;
 const RH = 180;
-export const FOG_TINT = 0xf2f0ff;
-const FOG_CSS = 'rgba(242,240,255,';
+/** the lit fog: periwinkle-ivory (the valley band's lower colours) */
+export const FOG_TINT = 0xefeefd;
+/** brighter drifting banks */
+const BANK_TINT = 0xf8f6ff;
+/** number of vertical strips the density is sampled in across the view */
+const STRIPS = 24;
 
 interface Bank {
   x: number;
@@ -29,19 +39,32 @@ interface Bank {
 }
 
 interface PathPuff extends Bank {
-  /** distance along the fourth path from the seat (for the opening wave) */
+  /** puffs near the start of the fourth path are smaller (keep the quiet figure clear) */
   s: number;
 }
 
 export interface FogState {
-  /** 0..1 general thinning after the reveal */
+  /** 0..1 how far the fog has lifted (the realization); 1 = the cleared valley */
   lift: number;
-  /** distance (px along the path) the opening wave has reached; Infinity = fully open */
+  /** radius (ground px) of the clear wave around `waveAt`; 0 = none; Infinity = all clear */
   wave: number;
+  waveAt: NetPt;
   /** clear patch around the quiet figure: radius in px */
   patch: number;
   /** the traveller's pocket radius */
   pocket: number;
+  /** 0..1 pushing on into the fog at the end of a path: thicker fog, a smaller pocket */
+  press: number;
+  /** 0..1 a loop's whiteout */
+  cover: number;
+}
+
+export interface FogPockets {
+  player: NetPt;
+  stone: NetPt;
+  quiet: NetPt;
+  /** the walking doubles: feet, perspective scale, how clearly they show through (0..1) */
+  figures: { x: number; y: number; k: number; a: number }[];
 }
 
 export class ValleyFog {
@@ -50,42 +73,72 @@ export class ValleyFog {
   private puffs: PathPuff[] = [];
   private Q: number;
 
-  /** crossX: where the fourth path reaches the stream (the bank beyond it gets taller puffs) */
-  constructor(scene: Phaser.Scene, Q: number, truePath: NetPt[], worldW: number, crossX: number, depth = 45) {
+  constructor(scene: Phaser.Scene, Q: number, truePath: NetPt[], worldW: number, crossX: number, depth = 95) {
     this.Q = Q;
     const tx = scene.textures;
-    if (!tx.exists('valley:fogv')) {
-      const t = tx.createCanvas('valley:fogv', 4, 64)!;
-      const c = t.getContext();
+    const canvas = (key: string, w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) => {
+      if (tx.exists(key)) return;
+      const t = tx.createCanvas(key, w, h);
+      if (!t) return;
+      paint(t.getContext());
+      t.refresh();
+    };
+    const css = (r: number, g: number, b: number) => (a: number) => `rgba(${r},${g},${b},${a})`;
+    const fog = css(234, 233, 251);
+    // the fog's vertical profile in design y 0..720: the upper sky clear, the horizon band and the
+    // middle distance heaviest, the near meadow a little lighter
+    canvas('valley:fogv2', 4, 128, (c) => {
+      const g = c.createLinearGradient(0, 0, 0, 128);
+      const stops: [number, number][] = [
+        [0, 0],
+        [0.2, 0],
+        [0.3, 0.14],
+        [0.4, 0.55],
+        [0.5, 0.9],
+        [0.6, 0.98],
+        [0.72, 0.97],
+        [0.82, 0.92],
+        [0.92, 0.86],
+        [1, 0.82],
+      ];
+      for (const [o, a] of stops) g.addColorStop(o, fog(a));
+      c.fillStyle = g;
+      c.fillRect(0, 0, 4, 128);
+    });
+    // the cleared valley's light haze (the v2.1 look): over the middle distance, light on the walk
+    canvas('valley:hazev', 4, 64, (c) => {
       const g = c.createLinearGradient(0, 0, 0, 64);
-      // design y 0..720: light high up, heaviest over the middle distance (≈ y 400-520), light over the walk area
-      g.addColorStop(0, `${FOG_CSS}0.0)`);
-      g.addColorStop(0.5, `${FOG_CSS}0.04)`);
-      g.addColorStop(0.62, `${FOG_CSS}0.3)`);
-      g.addColorStop(0.7, `${FOG_CSS}0.32)`);
-      g.addColorStop(0.8, `${FOG_CSS}0.18)`);
-      g.addColorStop(0.92, `${FOG_CSS}0.08)`);
-      g.addColorStop(1, `${FOG_CSS}0.05)`);
+      g.addColorStop(0, fog(0));
+      g.addColorStop(0.5, fog(0.04));
+      g.addColorStop(0.62, fog(0.28));
+      g.addColorStop(0.7, fog(0.3));
+      g.addColorStop(0.8, fog(0.14));
+      g.addColorStop(0.92, fog(0.05));
+      g.addColorStop(1, fog(0.04));
       c.fillStyle = g;
       c.fillRect(0, 0, 4, 64);
-      t.refresh();
-    }
-    if (!tx.exists('valley:hole')) {
-      const t = tx.createCanvas('valley:hole', 128, 128)!;
-      const c = t.getContext();
+    });
+    canvas('valley:hole', 128, 128, (c) => {
       const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
       g.addColorStop(0, 'rgba(255,255,255,1)');
-      g.addColorStop(0.45, 'rgba(255,255,255,0.85)');
-      g.addColorStop(0.75, 'rgba(255,255,255,0.35)');
+      g.addColorStop(0.42, 'rgba(255,255,255,0.88)');
+      g.addColorStop(0.72, 'rgba(255,255,255,0.4)');
       g.addColorStop(1, 'rgba(255,255,255,0)');
       c.fillStyle = g;
       c.fillRect(0, 0, 128, 128);
-      t.refresh();
-    }
-    if (!tx.exists('valley:puff')) {
+    });
+    // the lifting wave: clear inside, a soft but readable front
+    canvas('valley:wave', 128, 128, (c) => {
+      const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.72, 'rgba(255,255,255,1)');
+      g.addColorStop(0.88, 'rgba(255,255,255,0.55)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 128, 128);
+    });
+    canvas('valley:puff', 128, 128, (c) => {
       // a soft round puff with a slightly brighter top (lying fog)
-      const t = tx.createCanvas('valley:puff', 128, 128)!;
-      const c = t.getContext();
       const g = c.createRadialGradient(64, 58, 4, 64, 64, 64);
       g.addColorStop(0, 'rgba(255,255,255,0.95)');
       g.addColorStop(0.4, 'rgba(255,255,255,0.7)');
@@ -93,60 +146,49 @@ export class ValleyFog {
       g.addColorStop(1, 'rgba(255,255,255,0)');
       c.fillStyle = g;
       c.fillRect(0, 0, 128, 128);
-      t.refresh();
-    }
+    });
     this.rt = scene.add.renderTexture(0, 0, RW, RH).setOrigin(0, 0).setDepth(depth);
 
-    // drifting banks in the middle distance and along the back paths
+    // drifting banks over the middle distance and the paths
     const r = new Phaser.Math.RandomDataGenerator(['valley-fog']);
-    for (let x = 200; x < worldW; x += 200 + r.frac() * 160) {
-      this.banks.push({ x, y: 470 + r.frac() * 40, w: 420 + r.frac() * 300, h: 90 + r.frac() * 50, a: 0.34 + 0.2 * r.frac(), ph: r.frac() * 6 });
-      if (r.frac() < 0.5) this.banks.push({ x: x + 80, y: 520 + r.frac() * 30, w: 360, h: 70, a: 0.22, ph: r.frac() * 6 });
+    for (let x = 120; x < worldW + 200; x += 170 + r.frac() * 140) {
+      this.banks.push({ x, y: 470 + r.frac() * 50, w: 460 + r.frac() * 320, h: 110 + r.frac() * 60, a: 0.4 + 0.25 * r.frac(), ph: r.frac() * 6 });
+      if (r.frac() < 0.65) this.banks.push({ x: x + 90, y: 560 + r.frac() * 70, w: 420 + r.frac() * 200, h: 100 + r.frac() * 40, a: 0.3 + 0.15 * r.frac(), ph: r.frac() * 6 });
     }
-    // the bank over the fourth path: soft heaped puffs along it, over the lower terrace and the far bank
+    // the bank over the fourth path: soft heaped puffs along it
     let s = 0;
     for (let i = 0; i < truePath.length - 1; i++) {
       const a = truePath[i];
       const b = truePath[i + 1];
       const L = Math.hypot(b.x - a.x, b.y - a.y);
-      for (let d = 0; d < L; d += 34) {
+      for (let d = 0; d < L; d += 48) {
         const t = d / L;
         const x = a.x + (b.x - a.x) * t;
         const y = a.y + (b.y - a.y) * t;
-        const n = x > truePath[0].x + 90 ? 3 : 2;
+        const near = Phaser.Math.Clamp((s + d) / 160, 0.45, 1);
+        const n = 2;
         for (let j = 0; j < n; j++) {
-          const w = 90 + r.frac() * 120;
+          const w = (110 + r.frac() * 130) * near;
           this.puffs.push({
-            x: x + (r.frac() - 0.5) * 50,
-            y: y - 6 + (r.frac() - 0.5) * 36 + (j === 2 ? 30 : 0),
+            x: x + 12 + (r.frac() - 0.3) * 50,
+            y: y - 6 + (r.frac() - 0.5) * 36 + (j === 1 ? 14 : 0),
             w,
             h: w * (0.32 + r.frac() * 0.14),
             a: 0.72 + r.frac() * 0.26,
             ph: r.frac() * 6,
-            s: s + d + j * 10,
+            s: s + d,
           });
         }
-        if (x > crossX + 45 && r.frac() < 0.6) {
+        if (x > crossX + 45 && r.frac() < 0.5) {
           const w = 160 + r.frac() * 160;
-          this.puffs.push({ x: x + (r.frac() - 0.5) * 80, y: y - 34 - r.frac() * 36, w, h: w * 0.36, a: 0.6, ph: r.frac() * 6, s: s + d + 30 });
+          this.puffs.push({ x: x + (r.frac() - 0.5) * 80, y: y - 34 - r.frac() * 36, w, h: w * 0.36, a: 0.6, ph: r.frac() * 6, s: s + d });
         }
       }
       s += L;
     }
   }
 
-  /** total length of the fourth path's bank (for the opening wave) */
-  get pathLength(): number {
-    return this.puffs.length ? this.puffs[this.puffs.length - 1].s + 60 : 0;
-  }
-
-  draw(
-    view: { x: number; y: number; w: number; h: number },
-    time: number,
-    st: FogState,
-    pockets: { player: NetPt; stone: NetPt; quiet: NetPt },
-    reduced: boolean,
-  ): void {
+  draw(view: { x: number; y: number; w: number; h: number }, time: number, st: FogState, pk: FogPockets, reduced: boolean, densAt: (x: number) => number): void {
     const rt = this.rt;
     rt.setPosition(view.x, view.y).setScale(view.w / RW, view.h / RH);
     rt.clear();
@@ -154,37 +196,94 @@ export class ValleyFog {
     const rx = (wx: number) => (wx - view.x) * k;
     const ry = (wy: number) => (wy - view.y) * k;
     const lift = st.lift;
+    const cover = st.cover;
+    const open = 1 - cover;
+    const drift = reduced ? 0 : 1;
+    const y0 = ry(0);
+    const yh = ry(720) - y0;
+
+    // everything is drawn in a few batches (one capture + blit each): painting, then erasing
+    // the pockets, painting the path's bank, erasing the wave, painting the haze
+    let mode: 0 | 1 | 2 = 0; // 0 none, 1 paint, 2 erase
+    const batch = (m: 1 | 2) => {
+      if (mode === m) return;
+      if (mode) rt.endDraw(mode === 2);
+      rt.beginDraw();
+      mode = m;
+    };
+    const stamp = (key: string, x: number, y: number, cfg: Phaser.Types.Textures.StampConfig) => rt.stamp(key, undefined, x, y, { ...cfg, skipBatch: true });
+    const hole = (x: number, y: number, rw: number, rh: number, a: number, key = 'valley:hole') => {
+      if (a < 0.01 || rw < 1) return;
+      batch(2);
+      stamp(key, rx(x), ry(y), { scaleX: (2 * rw * k) / 128, scaleY: (2 * rh * k) / 128, alpha: Math.min(1, a) });
+    };
+
+    // 1. the general fog, sampled in strips (its density varies along the valley). While the
+    //    wave runs, the fog it has not reached yet stays (thinning a little); the rest of it goes
+    //    when the wave is done (by then far outside the view). Without a wave it simply thins.
+    const waving = st.wave > 0 && st.wave !== Infinity;
+    const thin = waving ? 0.35 * lift : lift;
+    const fogK = (1 - thin) * (1 - cover) + cover;
+    if (fogK > 0.005) {
+      batch(1);
+      const sw = RW / STRIPS;
+      for (let i = 0; i < STRIPS; i++) {
+        const wx = view.x + ((i + 0.5) * sw) / k;
+        const a = Math.min(1, densAt(wx) * (1 + 0.6 * cover)) * fogK;
+        if (a < 0.005) continue;
+        stamp('valley:fogv2', i * sw, y0, { originX: 0, originY: 0, scaleX: sw / 4, scaleY: yh / 128, alpha: a });
+      }
+    }
+
+    // 2. drifting banks (they part outward from the wave's centre as the fog lifts)
     const mw = 512 * this.Q;
     const mh = 160 * this.Q;
-    // general mist: the vertical profile is in design y, so map it to the view
-    const y0 = ry(0);
-    const y1 = ry(720);
-    rt.stamp('valley:fogv', undefined, 0, y0, { originX: 0, originY: 0, scaleX: RW / 4, scaleY: (y1 - y0) / 64, alpha: 1 - 0.42 * lift });
-    const drift = reduced ? 0 : 1;
-    const bankK = 1 - 0.5 * lift;
-    for (const b of this.banks) {
-      const bx = b.x + Math.sin(time * 0.05 + b.ph) * 60 * drift + lift * 140 * Math.sign(b.x - pockets.quiet.x);
-      if (bx + b.w / 2 < view.x || bx - b.w / 2 > view.x + view.w) continue;
-      rt.stamp('common:mist', undefined, rx(bx), ry(b.y), { scaleX: (b.w * k) / mw, scaleY: (b.h * k) / mh, alpha: b.a * bankK, tint: FOG_TINT });
+    const bankK = (1 - thin) * (1 - 0.3 * cover);
+    if (bankK > 0.01) {
+      batch(1);
+      for (const b of this.banks) {
+        const bx = b.x + Math.sin(time * 0.05 + b.ph) * 60 * drift + lift * 220 * Math.sign(b.x - st.waveAt.x);
+        if (bx + b.w / 2 < view.x || bx - b.w / 2 > view.x + view.w) continue;
+        stamp('common:mist', rx(bx), ry(b.y), { scaleX: (b.w * k) / mw, scaleY: (b.h * k) / mh, alpha: b.a * bankK, tint: BANK_TINT });
+      }
     }
-    // clear pockets in the general mist
-    const hole = (x: number, y: number, rw: number, rh: number, a: number) =>
-      rt.stamp('valley:hole', undefined, rx(x), ry(y), { scaleX: (2 * rw * k) / 128, scaleY: (2 * rh * k) / 128, alpha: a, erase: true });
-    hole(pockets.stone.x, pockets.stone.y - 90, 150, 150, 0.7);
-    hole(pockets.player.x, pockets.player.y - 24, st.pocket * 1.3, st.pocket * 0.8, 0.75);
-    if (st.patch > 1) hole(pockets.quiet.x, pockets.quiet.y - 10, st.patch * 1.6, st.patch * 0.75, 0.92);
-    // the low bank over the fourth path (not cleared by the pockets)
-    for (const p of this.puffs) {
-      let a = p.a;
-      if (st.wave !== Infinity) {
-        const f = Phaser.Math.Clamp((st.wave - p.s) / 260, 0, 1);
-        a *= 1 - f;
-      } else a = 0;
-      if (a < 0.01) continue;
-      const px = p.x + Math.sin(time * 0.07 + p.ph) * 10 * drift;
-      if (px + p.w / 2 < view.x || px - p.w / 2 > view.x + view.w) continue;
-      rt.stamp('valley:puff', undefined, rx(px), ry(p.y), { scaleX: (p.w * k) / 128, scaleY: (p.h * k) / 128, alpha: a, tint: FOG_TINT });
+
+    // 3. clear pockets
+    const pl = pk.player;
+    const pr = st.pocket * (1 - 0.55 * st.press);
+    hole(pl.x, pl.y - 26, pr * 1.3, pr * 0.9, 0.95 * open);
+    hole(pk.stone.x, pk.stone.y - 150, 118, 175, (0.56 - 0.3 * st.press) * open);
+    if (st.patch > 1) hole(pk.quiet.x - 8, pk.quiet.y - 30, st.patch * 1.45, st.patch * 1.15, 0.95 * open);
+    for (const f of pk.figures) hole(f.x, f.y - 22 * f.k, 38 * f.k, 50 * f.k, f.a * open);
+
+    // 4. the low bank over the fourth path (not cleared by the pockets; the wave clears it)
+    const wave = st.wave;
+    if (wave !== Infinity && lift < 0.995) {
+      for (const p of this.puffs) {
+        let a = p.a * (1 - thin);
+        if (wave > 0) {
+          const d = Math.hypot(p.x - st.waveAt.x, (p.y - st.waveAt.y) * 1.8);
+          a *= 1 - Phaser.Math.Clamp((wave - d) / 200, 0, 1);
+        }
+        if (a < 0.01) continue;
+        const px = p.x + Math.sin(time * 0.07 + p.ph) * 10 * drift;
+        if (px + p.w / 2 < view.x || px - p.w / 2 > view.x + view.w) continue;
+        batch(1);
+        stamp('valley:puff', rx(px), ry(p.y), { scaleX: (p.w * k) / 128, scaleY: (p.h * k) / 128, alpha: a, tint: FOG_TINT });
+      }
     }
+
+    // 5. the lifting wave from the traveller outward
+    if (wave > 0 && wave !== Infinity) hole(st.waveAt.x, st.waveAt.y - 30, wave, wave * 0.56, 1, 'valley:wave');
+
+    // 6. the cleared valley's light haze (it settles in as the fog lifts); the traveller keeps a
+    //    wide clear pocket in it
+    if (lift > 0.005) {
+      batch(1);
+      stamp('valley:hazev', 0, y0, { originX: 0, originY: 0, scaleX: RW / 4, scaleY: yh / 64, alpha: lift * (1 - cover) });
+      hole(pl.x, pl.y - 30, 260, 170, 0.8 * lift * open);
+    }
+    if (mode) rt.endDraw(mode === 2);
   }
 
   destroy(): void {
