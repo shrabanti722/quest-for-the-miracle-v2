@@ -49,6 +49,9 @@ export interface WorldSceneData {
   warm?: boolean;
 }
 
+/** NPC lines sit this far above the speaker's feet: above the Talk prompt (promptY = y − 62). */
+const NPC_LINE_DY = 92;
+
 export interface Npc {
   img: Phaser.GameObjects.Image;
   x: number;
@@ -318,7 +321,7 @@ export abstract class WorldScene extends Phaser.Scene {
       n.img.setScale(n.img.scaleX, Math.abs(n.img.scaleX) * (1 + Math.sin(this.sceneTime * 1.4 + n.x) * 0.01));
       if (n.talking > 0) {
         n.talking -= dt;
-        const p = this.rig.worldToScreen(n.x, n.y - 58, canvas);
+        const p = this.rig.worldToScreen(n.x, n.y - NPC_LINE_DY, canvas);
         services.overlay.placeLine(p.x, p.y);
       }
     }
@@ -412,7 +415,7 @@ export abstract class WorldScene extends Phaser.Scene {
     const line = npc.lines[npc.idx % npc.lines.length];
     npc.idx++;
     npc.talking = 5;
-    const p = this.rig.worldToScreen(npc.x, npc.y - 58, this.game.canvas);
+    const p = this.rig.worldToScreen(npc.x, npc.y - NPC_LINE_DY, this.game.canvas);
     services.overlay.placeLine(p.x, p.y);
     services.overlay.npcLine(line, 4800);
     this.events.emit('npc:talk', npc);
