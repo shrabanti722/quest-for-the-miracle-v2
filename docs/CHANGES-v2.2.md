@@ -55,3 +55,80 @@ He appears early in each world (met within a few seconds of walking), standing o
 - **Clearing**: he is not here. The traveller is alone at the end.
 
 (All of this is original copy, not a quotation; content owners should review it.)
+
+## D. How to use Revelation (v2.2 foundation, 3 October 2026)
+
+The forest (`src/scenes/ForestScene.ts`: `ringChime` / `unfoldChime` / `releaseChime`) and the lake (`src/scenes/LakeScene.ts`: `settleReveal` / `unfoldSettle` / `releaseSettle`) are the two reference implementations. Copy their shape. Shared code: `src/core/Revelation.ts` (read its header), `src/ui/Overlay.ts` (`reveal`), `src/audio/synths/motif.ts` (the tune). Do not edit the shared files; ask in your report.
+
+### 1. The script
+
+```ts
+// in setup(): the world's main Discovery returns the revelation from onStart
+this.found = new Discovery(this, {
+  id: 'mountain-summit', zone: { x0, x1 }, verb: LINES.verbs.sit, name: MOUNTAIN_TEXT.seatName, hint: MOUNTAIN_TEXT.hintSummit,
+  onProgress: (t) => this.anticipate(t),     // optional: your own early response (the shared anticipation is automatic)
+  onStart: () => this.summitRevelation(),     // resolves when the revelation has released → onComplete
+  restore: () => this.showSolved(),           // the completed state, instantly (reload never replays)
+});
+
+private summitRevelation(): Promise<unknown> {
+  return this.revelation.run({
+    id: 'mountain-summit',                    // debug log + revelation.log
+    hush: 2,                                  // s (1.5–2.5)
+    sit: true,                                // the traveller sits (default: stays standing)
+    frame: { x: 2050, zoom: 1.0 },            // camera eases to centre on world x (traveller kept in view; none with reduced motion)
+    sr: MOUNTAIN_TEXT.srReveal,               // what changes, for screen readers (nothing is shown)
+    tune: { x: 2100 },                        // pan of the tune; { level: 'full', variant: 'clearing' } in the clearing
+    unfold: async (r) => {                    // 4–8 s: one focal thing at a time, slowly
+      this.tweens.add({ targets: this.fog, v: 0, duration: 3500, ease: 'Sine.easeInOut' });
+      r.at(1200, () => this.light.grow());   // r.at(ms, fn): scene clock, skipped when cut short
+      if (!(await r.wait(4800))) return;      // r.wait(ms) → false if skipped / aborted: stop
+      r.peak();                               // THE TUNE (+ low swell): the "wow", once
+      await r.wait(500);
+    },
+    wonder: 3,                                // s, nothing new: the image breathes
+    words: MOUNTAIN_TEXT.words,               // ['You came a long way.', 'Were you ever far from it?']
+    hold: 6.5,                                // s after the last beat (≥ 6)
+    holdUntilMove: false,                     // true: control returns after `hold`, words stay until the traveller moves
+    release: (r) => {                         // ~2 s: control is back; open the route
+      this.exitOpen = true;
+      this.light.startLeading();
+      r.say(MOUNTAIN_TEXT.srRelease);
+    },
+  });
+}
+```
+
+`run()` resolves `'done'`, `'skipped'` or `'aborted'` (scene shutdown). The handle `r` has `reduced`, `alive`, `peak(opts?)`, `wait(ms)`, `at(ms, fn)`, `tween(cfg)` (a promise), `say(text)` (screen readers) and `swell(level, s)` (the low pad).
+
+### 2. What the base does for you
+- **Anticipation** (automatic): while the traveller stands still in an idle Discovery's zone, the beds soften (to 0.5), particles slow, the vignette deepens a little and the HUD text recedes, in step with the 3 s build-up; moving away undoes it. Add your world's own early response in `onProgress(t)` (the forest's chime stirs, the lake's star line shows faintly).
+- **Hush**: prompts / hints / Show the way / captions / the NPC line / the clue / the chapter title fade; ambience and music go to near-silence (`audio.hush`, its own gain stage: your `audio.duck` levels are kept underneath); particles almost stop; shooting stars are deferred; input is held; the pause button dims (still works).
+- **Unfold**: the low revelation pad rises underneath; if you never call `r.peak()` the tune plays when `unfold` resolves.
+- **Words**: `overlay.reveal(words)` (below), alone on screen, announced to screen readers beat by beat.
+- **Release**: beds, particles, HUD and input come back; Show the way is re-offered if a discovery still wants it.
+- **Robustness**: the pause menu and the background tab stop every wait (scene clock) and freeze the words; a reload restores the completed state through Discovery (the save is written when the reveal starts); Restart chapter / Exit abort cleanly. Reduced motion: no camera move, the words fade by opacity only, same pacing; make your own unfold dissolve instead of move, at the same pacing (see the forest's `gather`, the lake's stones).
+
+### 3. Rules
+- **The tune plays only through `r.peak()`**, once per world: forest chime, lake settle, mountain summit, valley realization, sky constellation, clearing awakening (`tune: { level: 'full', variant: 'clearing' }`: it closes on a held G4). `WorldScene.motif()`, `audio.tone()` and `audio.signature()` are gone; never call `audio.motif` directly. Every other tune call was removed from the valley, mountain, sky and clearing (first glimpses, the valley's loop pulses, the merge, the sky's warm star, the clearing's Settle tone and Skip): wire `r.peak()` at your revelation's peak.
+- **Words**: each world's lines are in `src/data/text/<world>.ts` as `words` (one entry per beat; the valley one beat, the clearing one beat then the invitation). Use `revelation.run({ words })`, not `overlay.clue()` or `finalLineShow()`, for the realization. The valley's words come 2–3 s after the light (`wonder: 2.5`); it may use `holdUntilMove: true` in place of the held line.
+- **Captions**: none during a revelation (`overlay.caption()` goes to screen readers only while hushed). Decorative captions are gone from every text file; what they described is now an `sr…` line passed to `services.overlay.announce()` / `sr` / `r.say()`. Keep a caption only if it carries gameplay meaning (the forest's "a faint chime, somewhere ahead"; the mountain agent may add one for a gust if it changes what the player should do).
+- **Skip** (the clearing): `skip: { label: CLEARING_TEXT.skipReveal, onSkip: () => this.settledNow() }`: `onSkip` puts the world in its completed state at once; the words are dropped and a short release follows. No tune on Skip.
+- Pacing: unhurried. Unfold 4–8 s, one change at a time, nothing popping; let the image hold through Wonder; the words always arrive alone.
+
+### 4. The older traveller (§C)
+`this.addNpc(x, y, TEXT.npc, { pose?: 'stand' | 'sit', near?, far?, faceLeft?, name? })` (WorldScene). He faces the traveller, speaks his lines in order as they come within `near` (190 px; each line fades in above him for 4.5 s, 1.5 s apart), falls silent if they go beyond `far` (340 px) and resumes later from the interrupted line; after all his lines (or once a revelation has begun in the scene) he speaks only when asked: Talk says the next line, or all of them again. The accessible route gets "Talk to the older traveller" automatically. A Discovery's stillness never starts while he is speaking nearby (it counts from the end of his line). Lines are in each text file as `npc: [...]`.
+- **Forest**: at the trailhead (done).
+- **Lake**: under the blossom tree just after the entry, before the shore, x 248 (done; `LakePoints.npc` can move him).
+- **Mountain**: at the foot of the climb (a few seconds of walking from the spawn, beside the trail, before the first rise): `this.addNpc(x, y, MOUNTAIN_TEXT.npc)`.
+- **Valley**: at the entrance, before the fog (where the traveller first stops, before the first copy peels out): `this.addNpc(x, y, VALLEY_TEXT.npc)`. His `#line` shares the element used by "This stone again.", so keep him clear of the loop area.
+- **Silent Sky**: sitting a little way back from the cliff edge, gazing up: `this.addNpc(x, y, SKY_TEXT.npc, { pose: 'sit', faceLeft: false })` (sprite `common:npc-sit`).
+- **Clearing**: no NPC. The traveller is alone at the end.
+
+### 5. Forest and lake timings (as built; 60 fps, from the revelation's start)
+| | Hush | Unfold → peak | Wonder | Words (beat 1 in, gap, beat 2 in, hold, fade) | Release | total |
+|---|---|---|---|---|---|---|
+| Forest chime | 0–2.0 s | 2.0–9.8 s: sway 1.5 s, slow chime from 2.5 s, light ring 2.9 s, fireflies gather one by one 3.4–9.7 s (0.75 s apart, 1.7 s glides, each link drawn in on arrival), peak 9.8 s | 10.3–13.3 s | 13.3–28.8 s (2.5 · 1.5 · 2.5 · 6.5 · 2.2) | 28.8–30.8 s | ~31 s |
+| Lake settle | 0–2.0 s (sits) | 2.0–9.3 s: ripples calm 3.6 s, stars sharpen 2.6–6.8 s (0.28 s apart), stones rise 4.6–9.3 s (0.62 s apart, 1.6 s each), peak 9.3 s | 9.8–12.8 s | 12.8–28.4 s | 28.4–30.4 s | ~30 s |
+
+A fresh forest → lake run plays the tune exactly twice (`__quest.audio.motifLog`). With `?debug=1` every phase is logged (`[revelation] …`); `__quest.scene().revelation.log` keeps them.

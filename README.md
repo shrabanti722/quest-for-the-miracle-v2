@@ -2,6 +2,8 @@
 
 A peaceful story-exploration game (PWA) for *Miracle of Mind*. At a forest trailhead an older traveller says the Miracle is beyond the mountain. On the way a faint warm light keeps appearing (in a stream, beyond the mist, in the lake, beside the traveller's shadow), and at the end they recognise the same light within themselves. Every world sits under the same deep-blue cosmic sky (Milky Way, an occasional shooting star) over a lit, colourful land: cosmic day, not night (`docs/CHANGES-v2.1.md`).
 
+**v2.2** (`docs/CHANGES-v2.2.md`, in progress): every world's main moment is a **Revelation** (Hush → a slow Unfold → the tune once at its peak → Wonder → the words fading in alone → Release; `src/core/Revelation.ts`, how to use it: §D); the tune is a soft low flute heard only at those six peaks; the older traveller meets the traveller in every world but the clearing; no decorative captions. The table below still describes v2.1 for the worlds not yet converted (forest and lake are).
+
 No timers, no combat, no fail state. Every discovery starts by stillness (3 s in the place) **or** a labelled verb (Listen, Examine, Sit, Look up, Touch the water, Continue); hints, **Show the way**, Help and the accessible action route open the same route and the same ending. Progress is saved at every chapter entrance and discovery.
 
 v1 lives in `../quest-for-the-miracle` (https://quest-for-the-miracle.netlify.app) and is not touched by this project.
@@ -28,7 +30,7 @@ There is no village and nothing built anywhere (v2.1): the only made thing is th
 GDD target 15–25 minutes with exploring. v2.1 compresses every world (`docs/CHANGES-v2.1.md` §B): a straight scripted run that solves every world and walks on now reaches the invitation in **194 s** (forest 32 s with both of the older traveller's lines, lake 25, mountain 45, valley 42 with one loop, Silent Sky 24, clearing 25; about 37 s of it are screenshot pauses; v2 with the village took 306 s). Real play with reading, hints and exploring takes longer.
 
 ## Stack
-Phaser 3 + TypeScript + Vite + vite-plugin-pwa. All art is procedural SVG (`tools/gen-art.py` + one builder per world in `tools/art/<world>.py`, writing `public/assets/<world>/*.svg` and `layout.json`; every sky comes from the shared `cosmic_sky()`, `docs/CHANGES-v2.1.md` §C); all audio is procedural Web Audio (`src/audio/`), in G major / E minor around the recurring tune (G5 → D6 → B5, ported from v3: `src/audio/synths/motif.ts`). The tune plays once per sighting of something that recalls the star or the Miracle (`WorldScene.motif(level, atX, { trigger, wait, caption })`): never two within 6 s, the beds dip to 0.5 under it, captioned "the familiar tune", silent with Cues at 0; `?debug=1` logs every request and `__quest.audio.motifLog` keeps them.
+Phaser 3 + TypeScript + Vite + vite-plugin-pwa. All art is procedural SVG (`tools/gen-art.py` + one builder per world in `tools/art/<world>.py`, writing `public/assets/<world>/*.svg` and `layout.json`; every sky comes from the shared `cosmic_sky()`, `docs/CHANGES-v2.1.md` §C); all audio is procedural Web Audio (`src/audio/`), in G major / E minor around the recurring tune (v2.2: G4 → D5 → B4 on a soft bansuri-like flute, `src/audio/synths/motif.ts`). The tune plays only at the peak of each world's Revelation (`r.peak()`, six times in the journey): never two within 6 s, the beds dip under it with a low swell, never captioned, silent with Cues at 0; `?debug=1` logs every revelation phase and `__quest.audio.motifLog` keeps every tune request.
 
 ## Develop
 ```bash
@@ -58,11 +60,11 @@ No meditation URL configured (`window.MIRACLE_CONFIG.meditationUrl` or `?meditat
 `window.__quest` exposes the game, current scene (`scene()`), save, audio, overlay, the meditation service and `test.choice()` (an ending-style choice wired to the meditation service).
 
 ## Code map
-- `src/core/` engine + shared v2 systems: `WorldScene` (chapter entry, checkpoint, pause, auto-walk, accessible route, `warmLight`, `motif`, `cosmic`), `CosmicSky` (v2.1: star twinkle + occasional shooting stars over every sky), `Discovery` (stillness / verb / Show the way / restore), `Save`, `CameraRig`, `Player`, `Input`, `Particles`, `WarmLight`.
+- `src/core/` engine + shared v2 systems: `WorldScene` (chapter entry, checkpoint, pause, auto-walk, accessible route, `warmLight`, `revelation`, `addNpc` (the older traveller), `cosmic`), `Revelation` (v2.2: the five-phase main moment, anticipation while still), `CosmicSky` (v2.1: star twinkle + occasional shooting stars over every sky), `Discovery` (stillness / verb / Show the way / restore), `Save`, `CameraRig`, `Player`, `Input`, `Particles`, `WarmLight`.
 - `src/scenes/<World>Scene.ts` + `src/scenes/<world>/` one scene per chapter.
 - `src/data/chapters.ts` journey order, names, screen-reader descriptions; `lines.ts` shared UI copy; `text/<world>.ts` world copy; `worlds.ts` layout loader, point types and fallback layouts.
-- `src/ui/Overlay.ts` + `overlay.css` HUD (title card, clue / held clue, hint + Show the way, captions, Skip, pause menu, Resume screen, ending choice, accessible route); `TouchControls.ts`.
-- `src/audio/AudioDirector.ts` buses (Music / Ambience / Cues), soundscapes, the recurring tune (rate limit, bed ducking, log); `src/audio/synths/` beds and one-shots (one file per world).
+- `src/ui/Overlay.ts` + `overlay.css` HUD (title card, revelation words `reveal()`, hush, clue / held clue, NPC line, hint + Show the way, captions, Skip, pause menu, Resume screen, ending choice, accessible route); `TouchControls.ts`.
+- `src/audio/AudioDirector.ts` buses (Music / Ambience / Cues), soundscapes, the revelation hush stage and pad, the recurring tune (rate limit, bed ducking, log); `src/audio/synths/` beds and one-shots (one file per world).
 - `src/services/meditation.ts` the meditation handoff.
 
 ## Screenshots and scripted runs: `tools/shot.mjs`

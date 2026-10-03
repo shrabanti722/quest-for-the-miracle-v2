@@ -311,6 +311,9 @@ export class Revelation {
       sc.rig.targetZ = z;
     }
 
+    // the traveller stays seated for a `sit` revelation (a last step's momentum would stand them up)
+    if (this.quiet && this.script?.sit && !this.watchMove) sc.player.sitting = true;
+
     // holdUntilMove: the first step after control returned
     if (this.watchMove && !this.moved && (sc.inputState.active || sc.player.speed > 8)) this.moved = true;
   }
