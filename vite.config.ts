@@ -34,7 +34,8 @@ export default defineConfig({
       workbox: {
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Core shell + the Forest (first chapter) precached; later worlds are cached on first use.
-        globPatterns: ['**/*.{js,css,html,woff2}', 'icons/*', 'assets/forest/*', 'assets/traveller/*', 'assets/common/*'],
+        // (the icons come from includeAssets above; listing them here too precached each one twice)
+        globPatterns: ['**/*.{js,css,html,woff2}', 'assets/forest/*', 'assets/traveller/*', 'assets/common/*'],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.includes('/assets/'),
