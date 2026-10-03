@@ -258,6 +258,9 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   background: radial-gradient(closest-side, rgba(12, 10, 26, 0.32), rgba(12, 10, 26, 0.12) 60%, transparent);
   pointer-events: none;
 }
+/* the hint's backdrop only while a hint or Show the way is up (fades with them) */
+#hint-wrap::before { opacity: 0; transition: opacity 2.2s ease; }
+#hint-wrap.on::before { opacity: 1; }
 
 /* ---------- NPC line ---------- */
 #line {
@@ -476,6 +479,8 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   isolation: isolate;
 }
 #held.show { opacity: 1; visibility: visible; }
+/* in the upper sky (like a clue), keeping the lower half of the picture free */
+#held.high { bottom: auto; top: max(17%, calc(env(safe-area-inset-top) + 64px)); }
 #held.instant { transition: none; }
 #held::before {
   content: '';
@@ -594,12 +599,12 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
-  #clue, #hint, #veil, #choice, #chapter, #held { transition-duration: 0.8s !important; }
+  #clue, #hint, #hint-wrap::before, #veil, #choice, #chapter, #held { transition-duration: 0.8s !important; }
   #chapter { transform: none; }
   #start .tw { animation: none; }
 }
 
 /* the in-game Reduce motion setting (html.reduce-motion) mirrors the media query */
-.reduce-motion #clue, .reduce-motion #hint, .reduce-motion #veil, .reduce-motion #choice, .reduce-motion #chapter, .reduce-motion #held { transition-duration: 0.8s !important; }
+.reduce-motion #clue, .reduce-motion #hint, .reduce-motion #hint-wrap::before, .reduce-motion #veil, .reduce-motion #choice, .reduce-motion #chapter, .reduce-motion #held { transition-duration: 0.8s !important; }
 .reduce-motion #chapter { transform: none; }
 .reduce-motion #start .tw { animation: none; }

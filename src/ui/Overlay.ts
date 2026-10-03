@@ -7,7 +7,7 @@
  *
  * Shared API for world scenes (via `services.overlay`):
  *   clue(text, holdMs?)            centred line with the ornament (queued)
- *   clue(text, { hold: true })     a held line low in the frame: stays until clueHide() or the
+ *   clue(text, { hold: true })     a held line low in the frame (`high: true`: in the upper sky): stays until clueHide() or the
  *                                  player dismisses it (tap / its × button); clueHeld tells
  *   skip(label, onClick) / hideSkip()  a quiet "Skip …" pill bottom right (e.g. Skip reveal);
  *                                  it hides itself when clicked and whenever a choice() opens
@@ -460,10 +460,11 @@ export class Overlay {
   /**
    * Clue line with the ornament: fades in, holds, fades out. Queued.
    * With `{ hold: true }`: the held line low in the frame instead, which stays until
-   * clueHide() or the player dismisses it (resolves then).
+   * clueHide() or the player dismisses it (resolves then); `high: true` places it in the
+   * upper sky instead (where it keeps the lower half of the picture free).
    */
-  clue(text: string, hold: number | { hold: true } = 6500): Promise<void> {
-    if (typeof hold === 'object') return this.clueHold(text);
+  clue(text: string, hold: number | { hold: true; high?: boolean } = 6500): Promise<void> {
+    if (typeof hold === 'object') return this.clueHold(text, !!hold.high);
     const holdMs = hold;
     this.clueQueue = this.clueQueue.then(async () => {
       this.clueText.textContent = text;
@@ -476,9 +477,10 @@ export class Overlay {
     return this.clueQueue;
   }
 
-  private clueHold(text: string): Promise<void> {
+  private clueHold(text: string, high = false): Promise<void> {
     this.clueHide(true);
     window.clearTimeout(this.heldTimer);
+    this.heldEl.classList.toggle('high', high);
     this.heldText.textContent = text;
     this.announce(text);
     this.heldEl.classList.add('interactive');
@@ -548,6 +550,12 @@ export class Overlay {
       this.hintEl.textContent = text;
       this.hintEl.classList.add('show');
     } else this.hintEl.classList.remove('show');
+    this.syncHintWrap();
+  }
+
+  /** The hint's soft backdrop shows only while the hint line or Show the way is up. */
+  private syncHintWrap(): void {
+    this.hintWrap.classList.toggle('on', this.hintEl.classList.contains('show') || this.wayBtn.classList.contains('show'));
   }
 
   get hintText(): string | null {
@@ -559,6 +567,7 @@ export class Overlay {
     this.wayCb = onClick;
     const on = !!onClick && this.hudVisible;
     this.wayBtn.classList.toggle('show', on);
+    this.syncHintWrap();
   }
 
   get wayVisible(): boolean {
