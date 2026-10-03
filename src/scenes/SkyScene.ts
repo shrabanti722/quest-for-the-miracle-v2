@@ -1,12 +1,16 @@
 /**
- * The Silent Sky (v2, GDD §6, board 03 top) — space after the valley's discovery.
+ * The Silent Sky (v2.1, GDD §6, board 03 top; docs/CHANGES-v2.1.md) — space after the
+ * valley's discovery.
  *
- * A grassy plateau under a midnight-blue sky: white flowers, boulders, tall
- * standing stones and cliff ruins with an aqueduct to the west, a misty valley and,
- * on the eastern horizon, a castle with warm lights. No new puzzle: the ground is
- * readable and safe and the trail simply goes on east (the exit is always open).
+ * A high grassy plateau with white flowers, boulders and tall rounded rock pillars under the
+ * richest sky of the journey (the deepest blue, almost no band, a broad Milky Way, many
+ * stars). Cosmic day, not night: the land is lit by the starlight-blue sky and a faint warm
+ * horizon in the east. Nothing built (rule 4): the overlooks are natural flat rocks. No new
+ * puzzle: the ground is readable and safe and the trail simply goes on east (the exit is
+ * always open). 2000 px: spawn 150 → small overlook 520 → overlook 960 → small overlook
+ * 1420 → exit 1900 (each ≤ ~3 s of walking).
  *
- * Discovery `sky-constellation` at the central overlook (a broad flat stone):
+ * Discovery `sky-constellation` at the central overlook (a broad flat rock):
  * pausing 3 s there, or **Look up**, draws a constellation star by star with fine
  * lines — a branching forest form, the lake's curve, a peak, the valley's loop —
  * ending in the warm ivory star (the missing star, finally in the sky). Then the
@@ -16,7 +20,8 @@
  * Walking past without stopping: a smaller version of the same sky event plays near
  * the exit, so the narrative connection is not lost. While either event plays, the
  * way on waits at the edge of the plateau (a few seconds at most), so it is never cut.
- * Small overlooks (a flat stone + cairn): pausing there brings a shooting star.
+ * Small overlooks (a low flat rock): pausing there brings a shooting star (the shared
+ * random ones from core/CosmicSky wait a while after it).
  * Restore: the constellation, the warm star and the tree are simply there.
  * Reduced motion: the constellation fades in shape by shape; no shooting stars.
  */
@@ -36,12 +41,17 @@ import { assetBase, SKY_POINTS, type SkyPoints } from '../data/worlds';
 import { loadSprite } from '../core/SvgLayerLoader';
 import { Constellation, ensureStarTextures, JOURNEY_STARS, transform, WARM_INDEX } from './sky/constellation';
 
-/** The traveller passed the overlook without stopping: the small sky event starts here. */
-const PASSING_X = 2330;
+/** The traveller passed the overlook without stopping: the small sky event starts this far before the exit. */
+const PASSING_BEFORE_EXIT = 340;
+/** ...but never closer than this to the overlook (its zone + a margin). */
+const PASSING_AFTER_OVERLOOK = 420;
 /** The horizon tree is drawn small: it is far away (sprite is 160 × 110 design px). */
 const TREE_SCALE = 0.5;
 /** Twinkling extra stars (sky-layer coords) so the sky is alive between events. */
-const TWINKLE_N = 26;
+const TWINKLE_N = 22;
+/** The journey constellation reads clearly against the rich Milky Way: fine cyan-white lines, bright stars. */
+const LINE_COLOR = 0xd2f2ff;
+const STAR_TINT = 0xeefcff;
 
 interface Twinkle {
   img: Phaser.GameObjects.Image;
@@ -92,6 +102,7 @@ export class SkyScene extends WorldScene {
   private drone: Bed | null = null;
   private padOn = false;
   private lureT = 0;
+  private passX = 0;
 
   constructor() {
     super('Sky');
@@ -122,13 +133,12 @@ export class SkyScene extends WorldScene {
     const P = this.P;
     ensureStarTextures(this, this.Q);
 
-    // night light: almost no top wash, a deeper vignette
-    this.wash.setAlpha(0.06);
-    this.vignette.setAlpha(0.3);
+    // cosmic day: the default airglow and light violet vignette (core/WorldScene)
     this.particles.wind = 6;
-    // the last of the valley's fog, thinning around the arrival point
+    this.passX = Math.max(P.overlook.x + PASSING_AFTER_OVERLOOK, this.layout.exit.x - PASSING_BEFORE_EXIT);
+    // the last of the valley's fog (luminous), thinning around the arrival point
     for (const m of this.particles.mist(this.layout.spawn.x + 160, 572, 4, 460, 1.2, 0.2, 56)) {
-      m.img.setTint(0x9aa2d2);
+      m.img.setTint(0xf4e8f4);
       m.converges = false;
       m.life = 14;
     }
@@ -136,7 +146,16 @@ export class SkyScene extends WorldScene {
     this.buildTwinkles();
 
     // the journey constellation (sky-layer coords; the warm star is a WarmLight)
-    this.full = new Constellation(this, this.Q, { points: JOURNEY_STARS, depth: 3, skip: [WARM_INDEX] });
+    this.full = new Constellation(this, this.Q, {
+      points: JOURNEY_STARS,
+      depth: 3,
+      skip: [WARM_INDEX],
+      starScale: 1.12,
+      lineWidth: 1.15,
+      lineColor: LINE_COLOR,
+      lineAlpha: 0.62,
+      starTint: STAR_TINT,
+    });
     this.warmStar = this.warmLight(P.warmStar.x, P.warmStar.y, { size: 64, depth: 3.5, intensity: 0, pulse: 0.18 });
 
     // the final tree on the horizon (its own sprite; hidden until the sky event completes)
@@ -195,7 +214,7 @@ export class SkyScene extends WorldScene {
       let y = 0;
       for (let k = 0; k < 20; k++) {
         x = 30 + rnd() * 1220;
-        y = 20 + rnd() * 320;
+        y = 20 + rnd() * 230; // above the (thin) horizon band: no stars low in the haze
         if (!avoid(x, y)) break;
       }
       const img = this.add
@@ -231,8 +250,11 @@ export class SkyScene extends WorldScene {
       this.small = new Constellation(this, this.Q, {
         points: transform(JOURNEY_STARS, JOURNEY_STARS[WARM_INDEX], W, 0.5),
         depth: 3,
-        starScale: 0.7,
-        lineAlpha: 0.45,
+        starScale: 0.78,
+        lineWidth: 1.05,
+        lineColor: LINE_COLOR,
+        lineAlpha: 0.55,
+        starTint: STAR_TINT,
         skip: [WARM_INDEX],
       });
       this.full.lure(0, 0);
@@ -367,7 +389,7 @@ export class SkyScene extends WorldScene {
     }
 
     // walked past without stopping: the smaller version near the exit
-    if (!this.found.resolved && this.player.x > PASSING_X && !this.transitioning) {
+    if (!this.found.resolved && this.player.x > this.passX && !this.transitioning) {
       this.passing = true;
       this.found.start('still');
     }
@@ -383,6 +405,6 @@ export class SkyScene extends WorldScene {
   }
 
   protected override debugText(): string {
-    return `${super.debugText()}\nconstellation ${this.found?.state}  passing ${this.passing}  tree ${this.treeLevel.v.toFixed(2)}`;
+    return `${super.debugText()}\nconstellation ${this.found?.state}  passing ${this.passing} (x>${this.passX})  tree ${this.treeLevel.v.toFixed(2)}`;
   }
 }

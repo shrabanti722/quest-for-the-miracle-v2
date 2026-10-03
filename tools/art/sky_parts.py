@@ -4,9 +4,9 @@
 # namespace copy:  exec(open(os.path.join(ROOT, 'tools', 'art', 'sky_parts.py')).read(), globals())
 # so every gen-art.py helper (Svg, mix, smooth_closed, glow_grad, ...) is available here.
 #
-# Board 03: castle on a far hill with warm windows, ruined aqueduct arches,
-# dark cypresses, white daisies, lavender and small orange flowers, a lone great
-# tree, and the journey constellation.
+# Board 03, without anything built (docs/CHANGES-v2.1.md rule 4): white daisies,
+# lavender and small orange flowers, cypresses, a lone great tree, and the journey
+# constellation. The rock pillars, boulders and pines come from gen-art.py (the forest's).
 
 # The journey constellation (Silent Sky, sky-layer coords). The scenes keep their own
 # copy in src/scenes/sky/constellation.ts; this one is only used for art previews.
@@ -55,85 +55,6 @@ def cypress(svg, x, base, h, col, col_l=None, sun=1, rng=None, w=None):
                (x + e * w * 0.46, base - h * 0.3), (x + e * w * 0.4, base - h * 0.08),
                (x + e * w * 0.2, base - h * 0.2), (x + e * w * 0.2, base - h * 0.6)]
         svg.path(smooth_closed(lit, 0.8), col_l, 0.55)
-
-
-def arcade(svg, x0, x1, top, base, n, col, col_l=None, deck=None, ruined=None, rng=None, pier=0.3, hole=None, open_k=0.66):
-    """A row of round arches (aqueduct / bridge). evenodd so the arches are see-through.
-    `ruined`: list of arch indices whose span (and the deck above) has fallen."""
-    span = (x1 - x0) / n
-    pw = span * pier
-    rr = (span - pw) / 2
-    ah = max(rr * 1.4, (base - top) * open_k)   # opening height (springline + half disc)
-    ruined = set(ruined or [])
-    # one solid with see-through openings (evenodd)
-    d = [poly([(x0 - pw / 2, top), (x1 + pw / 2, top), (x1 + pw / 2, base), (x0 - pw / 2, base)])]
-    for i in range(n):
-        a = x0 + i * span + pw / 2
-        b = a + span - pw
-        if i in ruined:
-            # the span has fallen: a ragged gap from the deck down
-            jag = [(a, base + 1), (a, top + (base - top) * 0.3)]
-            if rng:
-                jag += [(a + rng.uniform(3, 8), top - 1), (b - rng.uniform(3, 8), top - 1)]
-            jag += [(b, top + (base - top) * 0.22), (b, base + 1)]
-            d.append(poly(jag))
-            continue
-        spring = base - ah + rr
-        d.append('M%s %sL%s %sA%s %s 0 0 1 %s %sL%s %sZ' % (
-            f(a), f(base + 1), f(a), f(spring), f(rr), f(rr), f(b), f(spring), f(b), f(base + 1)))
-    svg.path(''.join(d), col, 1.0, ' fill-rule="evenodd"')
-    if col_l:
-        # lit capping line and the sun-side faces of the piers
-        sp_stroke(svg, 'M%s %sL%s %s' % (f(x0 - pw / 2), f(top + 0.5), f(x1 + pw / 2), f(top + 0.5)), col_l, 1.2, 0.55)
-        d = []
-        for i in range(n + 1):
-            px = x0 + i * span + pw / 2
-            d.append('M%s %sL%s %s' % (f(px - 0.6), f(top + 2), f(px - 0.6), f(base)))
-        sp_stroke(svg, ''.join(d), col_l, 1.0, 0.35, 'butt')
-
-
-def castle(svg, x, base, s, rng, body, body_l, win, glow=None, sun=1):
-    """A far hill-top castle: a cluster of towers with conical roofs and warm windows.
-    (x, base) = centre of the castle's foot; s = scale (1 ~ 150 px wide)."""
-    if glow:
-        svg.ellipse(x, base - 60 * s, 160 * s, 110 * s, glow_grad(svg, glow, 0.35))
-    parts = []
-    lit = []
-    wins = []
-    # (dx, width, height, roof) - roof: 0 flat crenels, 1 cone, 2 dome
-    towers = [(-62, 16, 60, 1), (-44, 26, 44, 0), (-20, 18, 92, 1), (0, 34, 70, 2), (18, 14, 118, 1),
-              (34, 24, 58, 0), (54, 16, 80, 1), (70, 22, 40, 0)]
-    for dx, w, h, roof in towers:
-        tx = x + dx * s
-        w *= s
-        h *= s
-        top = base - h
-        parts.append(poly([(tx - w / 2, base), (tx - w / 2, top), (tx + w / 2, top), (tx + w / 2, base)]))
-        if roof == 1:
-            parts.append(poly([(tx - w * 0.62, top + 1), (tx, top - w * 1.5), (tx + w * 0.62, top + 1)]))
-        elif roof == 2:
-            parts.append('M%s %s Q%s %s %s %s Z' % (f(tx - w / 2), f(top + 1), f(tx), f(top - w * 0.9), f(tx + w / 2), f(top + 1)))
-            parts.append(poly([(tx - 0.8 * s, top - w * 0.4), (tx, top - w * 1.1), (tx + 0.8 * s, top - w * 0.4)]))
-        else:
-            for k in range(3):
-                cx = tx - w / 2 + (k + 0.5) * w / 3
-                parts.append(poly([(cx - w / 9, top + 1), (cx - w / 9, top - 4 * s), (cx + w / 9, top - 4 * s), (cx + w / 9, top + 1)]))
-        e = tx + sun * w / 2
-        lit.append(poly([(e - sun * w * 0.3, base), (e - sun * w * 0.3, top), (e, top), (e, base)]))
-        for k in range(rng.randint(1, 3)):
-            wy = top + h * rng.uniform(0.18, 0.75)
-            wx = tx + rng.uniform(-0.25, 0.25) * w
-            wins.append((wx, wy, max(1.0, 1.6 * s), max(1.6, 3.0 * s)))
-    # curtain wall
-    parts.append(poly([(x - 80 * s, base), (x - 80 * s, base - 24 * s), (x + 84 * s, base - 22 * s), (x + 84 * s, base)]))
-    svg.path(''.join(parts), body)
-    svg.path(''.join(lit), body_l, 0.5)
-    gw = glow_grad(svg, win, 0.9)
-    for wx, wy, ww, wh in wins:
-        svg.circle(wx, wy, wh * 2.6, gw)
-    svg.add('<g fill="%s">%s</g>' % (mix(win, '#ffffff', 0.4), ''.join(
-        '<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="%.1f"/>' % (wx - ww / 2, wy - wh / 2, ww, wh, ww / 2)
-        for wx, wy, ww, wh in wins)))
 
 
 def daisies(svg, items, petal='#f6f2e6', centre='#f2c14e', op=1.0):

@@ -2,7 +2,11 @@
  * The Clearing (v2, GDD §6 + §11, board 03 bottom) — the ending.
  *
  * A great old tree with fine veins in its bark, a flower meadow, a flat sitting stone
- * at the roots and a small pool in front. Nothing suggests a prize or an objective.
+ * at the roots and a small pool in front that mirrors the sky; far away a lake among soft
+ * hills, hazy rock pillars and groves. Nothing built (docs/CHANGES-v2.1.md rule 4), and
+ * nothing suggests a prize or an objective. Under the shared cosmic sky (violet-peach band,
+ * the Milky Way, a low sun on the right), the meadow is lit: cosmic day, not night.
+ * 1800 px: spawn 160 → the sitting stone at the tree 822 (~4.4 s of walking).
  *
  * Discovery `clearing-light`: **Sit** at the stone (or 3 s of stillness there, Show the
  * way, or the accessible Continue) starts the ending. Beats (design targets):
@@ -50,10 +54,10 @@ const END_ZOOM = 1.12;
 const POOL_STARS: [number, number][] = [
   [-0.62, -0.1], [-0.3, 0.32], [-0.05, -0.38], [0.22, 0.12], [0.48, -0.22], [0.7, 0.3], [0.05, 0.55],
 ];
-/** A few stars high on the right that share the light (sky-layer coords). */
+/** A few stars high on the right, in the open sky beyond the crown, that share the light (sky-layer coords). */
 const SKY_STARS: Pt[] = [
-  { x: 1060, y: 232 }, { x: 1150, y: 270 }, { x: 980, y: 286 }, { x: 1214, y: 214 }, { x: 870, y: 250 },
-  { x: 1120, y: 310 }, { x: 1250, y: 292 },
+  { x: 1060, y: 168 }, { x: 1150, y: 206 }, { x: 990, y: 222 }, { x: 1214, y: 150 }, { x: 900, y: 190 },
+  { x: 1120, y: 244 }, { x: 1236, y: 232 },
 ];
 
 interface Leaf {
@@ -137,8 +141,7 @@ export class ClearingScene extends WorldScene {
 
     this.particles.wind = 10;
     this.particles.setPetals(0);
-    this.wash.setAlpha(0.22);
-    this.vignette.setAlpha(0.26);
+    // cosmic day: the default airglow and light violet vignette (core/WorldScene)
 
     // a warm wash the tree, the sky and the traveller share for a moment
     this.warmWash = this.add
@@ -280,6 +283,9 @@ export class ClearingScene extends WorldScene {
     }
     if (token !== this.token) return done;
     this.lockInput(true);
+    // come to rest on the stone (any leftover step would stand the traveller up again)
+    this.player.vx = 0;
+    this.player.vy = 0;
     this.player.facing = 1;
     this.player.sitting = true;
     this.frameEnding();
@@ -584,6 +590,9 @@ export class ClearingScene extends WorldScene {
       const target = near ? 0.16 + 0.06 * Math.sin(t * 1.2) : 0.06;
       if (this.stillness.stillFor < 0.2) this.seatGlow.setAlpha(this.seatGlow.alpha + (target - this.seatGlow.alpha) * Math.min(1, dt * 2));
     }
+
+    // the seated traveller stays seated through the reveal
+    if (this.revealing && !this.player.sitting && Math.hypot(this.player.vx, this.player.vy) <= 6) this.player.sitting = true;
 
     // after the ending: Sit only when standing
     const sit = this.zones[1];
