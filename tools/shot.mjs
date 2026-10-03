@@ -9,7 +9,7 @@
  *
  * Options
  *   --port <n>         dev server port (default 5190)
- *   --scene <world>    village|forest|lake|mountain|valley|sky|clearing (adds ?scene=)
+ *   --scene <world>    forest|lake|mountain|valley|sky|clearing (adds ?scene=)
  *   --params "<qs>"    extra query string, e.g. "solved=forest-chime&debug=1" (fresh=1 is always added
  *                      unless --keep-save is given)
  *   --keep-save        do not add fresh=1 (test Continue / checkpoints)

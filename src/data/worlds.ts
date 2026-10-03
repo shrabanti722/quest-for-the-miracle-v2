@@ -44,40 +44,6 @@ export interface Span {
   x1: number;
 }
 
-export interface VillagePoints {
-  well: Pt;
-  wellWater: Pt;
-  npc: Pt;
-  stream: Span & { y: number };
-  streamLight: Pt;
-  /** the empty place in the sky (sky-layer coords) */
-  gap: Pt;
-  clouds: { key: string; x: number; y: number; w: number; h: number }[];
-  stars: { x: number; y: number; s: number }[];
-  /** window panes in layer coords of layer `l` */
-  windows: { l: string; x: number; y: number; w: number; h: number }[];
-}
-export const VILLAGE_POINTS: VillagePoints = {
-  well: { x: 470, y: 552 },
-  wellWater: { x: 470, y: 516 },
-  npc: { x: 790, y: 566 },
-  stream: { x0: 1640, x1: 2600, y: 640 },
-  streamLight: { x: 1980, y: 660 },
-  gap: { x: 560, y: 150 },
-  clouds: [
-    { key: 'cloud-l', x: 420, y: 140, w: 600, h: 280 },
-    { key: 'cloud-r', x: 710, y: 126, w: 600, h: 280 },
-  ],
-  stars: [
-    { x: 290, y: 80, s: 0.7 },
-    { x: 800, y: 54, s: 0.55 },
-    { x: 890, y: 180, s: 0.6 },
-    { x: 390, y: 220, s: 0.45 },
-    { x: 680, y: 0, s: 0.4 },
-  ],
-  windows: [],
-};
-
 export interface ForestPoints {
   /** where the chime hangs (from the low branch of the giant mossy tree) */
   chime: Pt;
@@ -185,15 +151,6 @@ const world = (key: WorldKey, b: Base, extra: LayerDef[] = []): Omit<WorldLayout
 
 /** Mirrors public/assets/<world>/layout.json (width, band, spawn, exit, tint, points). */
 const DEFAULTS: Record<WorldKey, Omit<WorldLayout, 'fromFile'>> = {
-  village: world('village', {
-    width: 2600,
-    height: 720,
-    band: [540, 630],
-    spawn: { x: 300, y: 594 },
-    exit: { x: 2500 },
-    tint: { ambient: '#f3d2bc', shadow: '#1a2040' },
-    points: { ...VILLAGE_POINTS },
-  }),
   forest: world('forest', {
     width: 4400,
     height: 720,

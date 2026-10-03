@@ -8,7 +8,7 @@ seeded random.Random), so re-running produces byte-identical output.
     python3 tools/gen-art.py            # writes everything into public/assets/
     python3 tools/gen-art.py lake common  # only the named worlds / groups
 
-Every world's builder lives in tools/art/<world>.py (village, forest, lake,
+Every world's builder lives in tools/art/<world>.py (forest, lake,
 mountain, valley, sky, clearing); this file keeps the shared helpers, the
 traveller and the common sprites.
 
@@ -1191,8 +1191,8 @@ def write_world(name, layers, layout):
 
 # Every world lives in tools/art/<name>.py. Each file is executed in a copy of this
 # module's namespace (so it can use every helper above directly) and must define
-# build_<name>() -> (layers, layout). Journey order (v2):
-WORLDS = ['village', 'forest', 'lake', 'mountain', 'valley', 'sky', 'clearing']
+# build_<name>() -> (layers, layout). Journey order (v2.1, no village):
+WORLDS = ['forest', 'lake', 'mountain', 'valley', 'sky', 'clearing']
 
 
 def extra_builder(name):

@@ -18,14 +18,13 @@ import { pad, rustle, water, wind, type Bed } from './synths/beds';
 export type { Bed, NoiseBank };
 import { birdPhrase, distantBell, footstep, softTick, stoneRise, windChime, type Material } from './synths/oneshots';
 import { motif, type MotifLevel } from './synths/motif';
-import { villageBed } from './synths/village';
 import { valleyPad, valleyWind } from './synths/valley';
 export type { MotifLevel };
 
 /** 'sfx' is labelled "Cues" in the UI. */
 export type Bus = 'music' | 'ambience' | 'sfx';
 export const BUS_LABEL: Record<Bus, string> = { music: 'Music', ambience: 'Ambience', sfx: 'Cues' };
-export type Soundscape = 'village' | 'forest' | 'lake' | 'mountain' | 'valley' | 'sky' | 'clearing' | 'clearing-warm' | 'silence';
+export type Soundscape = 'forest' | 'lake' | 'mountain' | 'valley' | 'sky' | 'clearing' | 'clearing-warm' | 'silence';
 /** Builds an extra bed / one-shot on a bus (world scenes keep their own synths in src/audio/synths/<world>.ts). */
 export type BedFactory = (ctx: AudioContext, dest: AudioNode, noise: NoiseBank) => Bed;
 export type OneShot = (ctx: AudioContext, dest: AudioNode, noise: NoiseBank) => void;
@@ -177,9 +176,6 @@ class AudioDirectorImpl {
     const now = ctx.currentTime;
     this.birdDensity = 0;
     switch (s) {
-      case 'village':
-        this.beds.push(villageBed(ctx, amb, this.noise));
-        break;
       case 'forest':
         this.beds.push(wind(ctx, amb, this.noise, 0.07, 480));
         this.rustleBed = rustle(ctx, amb, this.noise);

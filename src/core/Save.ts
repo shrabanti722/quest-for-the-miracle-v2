@@ -13,8 +13,12 @@
  * Storage failures never throw: they set `save.failed` and the session continues
  * in memory. Dev params: `?fresh=1` ignores the stored save (and starts over),
  * `?solved=a,b` pretends those discoveries are done.
+ *
+ * v2.1 migration: the Village chapter was removed. A stored chapter 'village' (or any
+ * unknown chapter) continues at the first chapter (the forest); 'village-*' discoveries
+ * are dropped.
  */
-import { isWorldKey } from '../data/chapters';
+import { isWorldKey, JOURNEY } from '../data/chapters';
 import type { WorldKey } from './GameState';
 
 export interface SaveData {
@@ -31,7 +35,10 @@ export interface SaveData {
 
 const KEY = 'quest-for-the-miracle-v2:save';
 
-const blank = (): SaveData => ({ v: 2, chapter: 'village', discoveries: [], finaleSeen: false, after: false });
+const blank = (): SaveData => ({ v: 2, chapter: JOURNEY[0], discoveries: [], finaleSeen: false, after: false });
+
+/** Discovery ids of removed chapters (v2.1: the Village). */
+const REMOVED = (id: string): boolean => id.startsWith('village-');
 
 class SaveStore {
   data: SaveData = blank();
@@ -57,8 +64,9 @@ class SaveStore {
       if (j.v !== 2) return;
       this.data = {
         v: 2,
-        chapter: isWorldKey(j.chapter) ? j.chapter : 'village',
-        discoveries: Array.isArray(j.discoveries) ? j.discoveries.filter((d) => typeof d === 'string') : [],
+        // 'village' (removed in v2.1) and anything unknown → the first chapter (the forest)
+        chapter: isWorldKey(j.chapter) ? j.chapter : JOURNEY[0],
+        discoveries: Array.isArray(j.discoveries) ? j.discoveries.filter((d) => typeof d === 'string' && !REMOVED(d)) : [],
         finaleSeen: !!j.finaleSeen,
         after: !!j.after,
       };

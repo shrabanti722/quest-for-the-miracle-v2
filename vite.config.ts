@@ -33,8 +33,8 @@ export default defineConfig({
       },
       workbox: {
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-        // Core shell + the Village (first chapter) precached; later worlds are cached on first use.
-        globPatterns: ['**/*.{js,css,html,woff2}', 'icons/*', 'assets/village/*', 'assets/traveller/*', 'assets/common/*'],
+        // Core shell + the Forest (first chapter) precached; later worlds are cached on first use.
+        globPatterns: ['**/*.{js,css,html,woff2}', 'icons/*', 'assets/forest/*', 'assets/traveller/*', 'assets/common/*'],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.includes('/assets/'),

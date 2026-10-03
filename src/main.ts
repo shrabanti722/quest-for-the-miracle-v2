@@ -3,7 +3,8 @@ import './ui/overlay.css';
 import { audio } from './audio/AudioDirector';
 import { assetReport } from './core/Assets';
 import { detectTier } from './core/DeviceTier';
-import { gameState } from './core/GameState';
+import { gameState, SCENE_FOR_WORLD } from './core/GameState';
+import { JOURNEY } from './data/chapters';
 import { LINES } from './data/lines';
 import { save } from './core/Save';
 import { services } from './core/services';
@@ -17,7 +18,6 @@ import { LakeScene } from './scenes/LakeScene';
 import { MountainScene } from './scenes/MountainScene';
 import { SkyScene } from './scenes/SkyScene';
 import { ValleyScene } from './scenes/ValleyScene';
-import { VillageScene } from './scenes/VillageScene';
 import { meditationUrl, openMeditation } from './services/meditation';
 import { Overlay } from './ui/Overlay';
 import { TouchControls } from './ui/TouchControls';
@@ -48,7 +48,7 @@ const game = new Phaser.Game({
   input: { keyboard: true, mouse: false, touch: false, gamepad: false },
   audio: { noAudio: true },
   banner: false,
-  scene: [BootScene, VillageScene, ForestScene, LakeScene, MountainScene, ValleyScene, SkyScene, ClearingScene],
+  scene: [BootScene, ForestScene, LakeScene, MountainScene, ValleyScene, SkyScene, ClearingScene],
 });
 
 // ---------------------------------------------------------------- start screen
@@ -59,12 +59,12 @@ overlay.setStartOptions(opts.hasSave, opts.chapterName, (mode) => {
   if (tier.isTouch) document.documentElement.requestFullscreen?.().catch(() => {});
   const scene = currentScene();
   if (mode === 'new' && opts.hasSave) {
-    // Begin anew: forget the save and walk out of the village again
+    // Begin anew: forget the save and start again at the forest trailhead
     save.reset();
     gameState.warm = false;
     overlay.veilNow();
     overlay.hideStart();
-    if (scene) scene.scene.start('Village', {});
+    if (scene) scene.scene.start(SCENE_FOR_WORLD[JOURNEY[0]], {});
     return;
   }
   overlay.hideStart();

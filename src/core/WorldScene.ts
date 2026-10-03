@@ -18,7 +18,7 @@
  */
 import Phaser from 'phaser';
 import { audio, type Material, type MotifLevel, type Soundscape } from '../audio/AudioDirector';
-import { CHAPTERS, nextWorld } from '../data/chapters';
+import { CHAPTERS, JOURNEY, nextWorld } from '../data/chapters';
 import { LINES } from '../data/lines';
 import type { WorldLayout } from '../data/worlds';
 import type { A11yAction } from '../ui/Overlay';
@@ -302,7 +302,7 @@ export abstract class WorldScene extends Phaser.Scene {
       if (!this.movedOnce && this.moveHintShown) services.overlay.hint(null);
       this.movedOnce = true;
     }
-    if (this.world === 'village' && !this.movedOnce && !this.moveHintShown && this.inputState.enabled && this.sceneTime > 7) {
+    if (this.world === JOURNEY[0] && !this.movedOnce && !this.moveHintShown && this.inputState.enabled && this.sceneTime > 7) {
       this.moveHintShown = true;
       services.overlay.hint(tier().isTouch ? LINES.hintMoveTouch : LINES.hintMoveKeys);
     }

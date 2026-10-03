@@ -1,7 +1,7 @@
 /**
  * Loads shared textures (traveller, props, particles) and starts the first world:
  * `?scene=<world>` (dev), `?return=clearing` (back from meditation), the saved
- * chapter (Continue) or the village.
+ * chapter (Continue) or the first chapter (the forest).
  */
 import Phaser from 'phaser';
 import { loadShared } from '../core/Assets';

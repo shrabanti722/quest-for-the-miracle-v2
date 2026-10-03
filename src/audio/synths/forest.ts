@@ -1,5 +1,5 @@
 /**
- * Forest of Whispers sounds (owned by the forest world; the village brook uses `brook` too).
+ * Forest of Whispers sounds (owned by the forest world).
  *
  *   brook()        a small babbling stream; setLevel(0..1) = how close the traveller is
  *   glimmerRise    a soft rising shimmer (fireflies lifting from the flowers)

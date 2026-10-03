@@ -15,15 +15,9 @@ export interface Chapter {
   describe: string;
 }
 
-export const JOURNEY: readonly WorldKey[] = ['village', 'forest', 'lake', 'mountain', 'valley', 'sky', 'clearing'];
+export const JOURNEY: readonly WorldKey[] = ['forest', 'lake', 'mountain', 'valley', 'sky', 'clearing'];
 
 export const CHAPTERS: Record<WorldKey, Chapter> = {
-  village: {
-    world: 'village',
-    name: 'The Village',
-    to: 'the village',
-    describe: 'Dusk in a quiet village. A stone well stands near you, an older traveller rests by the path, and the road leads east toward the forest.',
-  },
   forest: {
     world: 'forest',
     name: 'Forest of Whispers',

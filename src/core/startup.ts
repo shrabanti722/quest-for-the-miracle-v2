@@ -1,10 +1,10 @@
 /** Which world the game opens on, and whether the start screen offers Continue. */
-import { CHAPTERS, isWorldKey } from '../data/chapters';
+import { CHAPTERS, isWorldKey, JOURNEY } from '../data/chapters';
 import { isReturnFromMeditation } from '../services/meditation';
 import { gameState, type WorldKey } from './GameState';
 import { save } from './Save';
 
-/** `?scene=` (dev jump) wins, then `?return=clearing`, then the saved chapter, then the village. */
+/** `?scene=` (dev jump) wins, then `?return=clearing`, then the saved chapter, then the first chapter (the forest). */
 export function firstWorld(): WorldKey {
   const want = gameState.params.get('scene');
   if (isWorldKey(want)) {
@@ -20,7 +20,7 @@ export function firstWorld(): WorldKey {
     if (save.data.chapter === 'clearing' && save.data.after) gameState.warm = true;
     return save.data.chapter;
   }
-  return 'village';
+  return JOURNEY[0];
 }
 
 /** Start-screen options: Continue (with the chapter name) only for a real save and no dev jump. */
