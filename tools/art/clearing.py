@@ -335,7 +335,7 @@ def clearing_ground():
         s.ellipse(x, rng.uniform(650, 710), rng.uniform(220, 340), rng.uniform(24, 40), shd)
     # the path from the west, fading before the tree
     ptop, pbot = path_edges(nz, W, 586, 612, 5)
-    xs = list(range(-20, TX - 100, 40))
+    xs = list(range(-20, TX - 100, 40)) + [TX - 100]   # ends where the fade reaches 0 (no visible end edge)
     up = [(x, ptop(x)) for x in xs]
     dn = [(x, pbot(x)) for x in reversed(xs)]
     gp = s.lin([(0, P['path_m'], 0.9), (0.6, P['path_m'], 0.7), (1, P['path_m'], 0)], -20, 0, TX - 100, 0, user=True)
