@@ -175,3 +175,5 @@ Continuous run (stillness in forest / valley / clearing, verbs in village / moun
 ## 8. v2.1 (3 October 2026)
 
 `docs/CHANGES-v2.1.md` overrides this plan where they conflict (no village, v1's beginning and forest, cosmic-day sky in every world, compressed worlds, no civilization). Foundation done: the Village removed (save migration), v1's start screen in the cosmic palette, the shared cosmic sky (`cosmic_sky()` in `tools/gen-art.py`, `src/core/CosmicSky.ts`, airglow light defaults) and the forest rebuilt from v1 at 2600 px as the reference world. How to apply it to the other worlds: `docs/CHANGES-v2.1.md` §C.
+
+Integration (3 October 2026): all six worlds integrated and checked end to end; fixes, timings, checks and open issues in `docs/CHANGES-v2.1.md` ("v2.1 integration notes").

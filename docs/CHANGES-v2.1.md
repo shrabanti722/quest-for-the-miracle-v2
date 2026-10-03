@@ -96,6 +96,8 @@ protected override cosmic: CosmicOpts = {
 this.cosmicSky?.shootingStar({ x?, y?, dir?: 1 | -1, len?, dur? }): boolean  // now (false: reduced motion / one crossing / no open sky)
 this.cosmicSky?.defer(seconds)          // postpone the next random one
 this.cosmicSky?.skyOpen(x, y): boolean  // is the sky open at this sky-layer point?
+this.cosmicSky?.landTop(x): number      // the land's top at a sky-layer x right now (down to y 480; the lake's sun glitter uses it)
+this.cosmicSky?.shown / .recent         // shooting stars shown so far / their last paths (checks)
 ```
 A scene with its own shooting stars calls `this.cosmicSky?.defer(20)` when it shows one (SkyScene does). If a scene twinkles the same painted stars itself, set `twinkle: 0`.
 
@@ -116,3 +118,33 @@ A scene with its own shooting stars calls `this.cosmicSky?.defer(20)` when it sh
 - Start screen = v1's (title, "A quiet walk. Headphones welcome.", Begin; Continue / Begin anew with a save) as a translucent cosmic sky with a soft Milky Way over the live trailhead.
 - The forest begins with v1's older traveller (`FOREST_TEXT.npc`), who greets the traveller as they come near and says the second line if they stay; Talk repeats.
 - Known gaps for the world agents: the lake and valley art still contain villages / castles / an aqueduct (rule 4), and their skies, widths and light overrides are the old ones.
+
+## v2.1 integration notes (3 October 2026)
+
+All six worlds are integrated; the journey plays forest → clearing in one continuous run (fresh save, no `?scene=` jumps) with no console errors.
+
+### Fixes
+- **Fallback layouts** (`src/data/worlds.ts`) mirror every `layout.json` (width, band, spawn, exit, tint, points): lake 2200 / exit 2060 (shore 360–690, six stones 800–1500, standing rock 480, landing 1690, `sunX` 860), mountain 2600 / 2520, valley 2500 / 2410, Silent Sky 2000 / 1900 (overlook 960, small overlooks 520 / 1420, horizon 448), clearing 1800 (tree 700, seat 822, pool 1210); every tint is the world's warm ivory over `#2e2a62`. `LakePoints.farLantern` is gone: `farMarker?: Pt | null` (the far bank's glowing flowers, {1745, 556}) is typed and read directly by the lake (also dropped from `tools/art/lake.py` / `layout.json`). `?art=0` plays the whole journey.
+- **Chapter copy** (`src/data/chapters.ts`): every screen-reader description describes the v2.1 look and nothing built (no ribbons, lookout, cloudy dusk, golden light or night sky). No civilization words are left in the player-facing strings of `src/data/` and `src/scenes/` (the only hit, "footsteps", is not built steps).
+- **Overlay**: the hint's soft dark backdrop (`#hint-wrap::before`) was always painted, a smudge at bottom centre in every world; it now shows only while the hint line or Show the way is up and fades with them. NPC lines sit above the Talk prompt (they overlapped at the trailhead). `clue(text, { hold: true, high: true })` places a held line in the upper sky. A chapter's clue line no longer carries over into the next chapter (`overlay.clueClear()` when a world ends: the forest's line was still showing over the lake's title after walking straight on).
+- **Lake**: the hint timer starts at the shore (`nearPad` 40: from x 320; the spawn at 140 was inside the old 260 px radius). The sun glitter on the water fades with the sun as it sinks behind the far-bank rise at the end of the walk (`CosmicSky.landTop(x)`, the land's top at a sky point, now read down to y 480).
+- **Valley**: the doubles read on the daylight meadow (a deeper blue halo under the dotted outline, a stronger glow and aura, body alpha 0.68–1.0 instead of 0.62–0.98, distance fading from 0.78 instead of 0.62) and stay translucent; the quiet figure's light on the rock is a normal-blend pale-blue pool under the additive core (it vanished on the bright stone); "Not every thought is a path." is held in the upper sky so the opened path (ledges, lower path, stepping stones) stays in view, also on 844×390 touch (the Phase 3 issue of the first tap only dismissing the line is gone).
+- **Shooting stars**: counted in a 3-minute idle run per world (`cosmicSky.shown`, `cosmicSky.recent`): forest 5, lake 4, mountain 5, valley 5, Silent Sky 4, all inside x 470–1160, y 26–170 (clear of the title and the pause button). The clearing had **none**: the great tree's canopy covers the whole default area, so no path was ever open. The clearing now uses the open sky beside the canopy (`area` x 60–1200, y 110–222, below the title and the pause button even at the ending's 1.12 zoom): 1 in 3 minutes at the trailhead (left of the canopy), 3 in 3 minutes at the tree (right of it), and one crossed the sky during the invitation in the final run. Reduced motion: none (`shootingStar()` refuses; 0 in a 75 s reduced-motion idle run on the mountain).
+- **Clearing art**: two haze bands started at full strength and drew hard straight lines across the shore and through the near cypresses and groves; they ramp in now. The trail ended in a visible straight edge before the tree; it now ends where its fade reaches zero.
+- **PWA**: the icons were precached twice (`includeAssets` and the glob): 41 → 36 entries, 2084 → 1983 KiB.
+
+### Checks
+- **One continuous run** (fresh save, 1280×720; `tools/shot.mjs` driving the game: walk, the verb, walk on): start screen → forest trailhead (both of the older traveller's lines) → Listen at the chime → lake Sit, settle, crossing → mountain, Sit on the flat rock → valley, one loop ("This stone again."), Sit → Silent Sky, Look up → clearing, Sit, the ending → Stay in the clearing. Time from Begin to each chapter: lake 33 s, mountain 58 s, valley 104 s, sky 145 s, clearing 169 s, invitation **194 s**, Stay 201 s (per world: forest 32, lake 25, mountain 45, valley 42, sky 24, clearing 25; ~37 s are screenshot pauses, ~4.4 s per veil). All six discoveries saved, `finaleSeen`, `after`. No console errors.
+- Reload mid-journey (lake, after the settle) → the start screen offers "Continue / Lake of Reflections" → the lake with the stones up and the exit open. An old save with `chapter: 'village'` and `village-well` → "Continue / Forest of Whispers" → the forest (`village-well` dropped, `forest-chime` kept, exit open).
+- Reduced-motion journey: the same route, 189 s to the invitation, no shooting stars, no errors. `?art=0` journey (placeholder art, fallback layouts) with the same coordinates: 196 s to the invitation, no errors.
+- 844×390 touch (tap-to-walk, the labelled action button): forest trailhead → Listen → the lake; valley entry → hub → east turn → back (loop) → Sit → the opened path, stepping stones → the plateau; clearing → Sit → the invitation → Stay. The held valley line sits in the sky above the opened path.
+- `?meditation=fail`: "The meditation couldn’t open." with Try again (fails again, same choice) and Stay in the clearing (warm clearing, saved `after`). `?return=clearing`: the warm clearing, traveller at the stone, no replay, no choice.
+- `npm run build` passes; `vite preview`: the service worker activates and controls the page after a reload, precache **36 entries / 1983 KiB** (forest, traveller, common, shell), later worlds land in the `quest-worlds` runtime cache; `dist/` 6.0 MB, JS 1.43 MB (399 kB gzip). No errors.
+
+### Remaining issues
+- **Mountain climb** (art): the trail's regular rock ledges, each with a rounded riser and a rock under its front edge, still read a little like a terraced stone stair from a distance (`tools/art/mountain.py`, ledges). A looser, less regular rhythm (fewer, uneven rises, more grass over the risers) would read more clearly as a natural rocky trail.
+- **Forest chime ribbon**: after the chime rings, a pale cloth ribbon tied under it streams toward the exit (the visual direction cue). It is part of the chime (allowed by rule 4), but the owner asked for "no ribbons" on the mountain; worth a quick yes / no.
+- The clearing's shooting stars are rarer than elsewhere (1–3 in 3 minutes, beside the canopy) because the great tree fills most of the upper sky.
+- Valley and forest pillars have narrow vertical crevices; at small size a few could be read as slit windows (same style as the forest reference).
+- Timing: the straight run is ~2.6 min of play without the screenshot pauses; real play will be longer but probably below the GDD's 15–25 minutes (time it with first-time players).
+- From Phase 3, still open: after a chapter transition keyboard focus lands on the Pause button, not on the new chapter's first action.
