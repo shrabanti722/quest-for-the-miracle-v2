@@ -28,31 +28,31 @@ export const CHAPTERS: Record<WorldKey, Chapter> = {
     world: 'lake',
     name: 'Lake of Reflections',
     to: 'the lake',
-    describe: 'The trail ends at the shore of a wide, still lake under a cloudy dusk sky. The far bank is out of reach across the water.',
+    describe: 'The trail ends at the shore of a wide, still lake under a deep blue sky with a rose-lilac horizon. The far bank is out of reach across the water.',
   },
   mountain: {
     world: 'mountain',
     name: 'Mountain of Echoes',
     to: 'the mountain',
-    describe: 'A broad trail climbs a mountainside in golden light, past wind ribbons, toward a lookout at the summit.',
+    describe: 'A rocky trail climbs a mountainside in warm low light under a deep blue sky, past windswept pines and drifting petals, to a quiet summit above a sea of clouds.',
   },
   valley: {
     world: 'valley',
     name: 'Valley of Thoughts',
     to: 'the valley',
-    describe: 'A soft blue valley in mist. A split standing stone with one white flower stands at the centre, and paths curve away into the fog.',
+    describe: 'A green valley meadow in soft daylight under a deep blue sky with a pale periwinkle horizon. A split stone with one white flower stands at the centre, and paths curve away through drifting mist.',
   },
   sky: {
     world: 'sky',
     name: 'The Silent Sky',
     to: 'the plateau',
-    describe: 'An open grassy plateau under a deep night sky. The ground is safe and simple; there is room to stop and look up.',
+    describe: 'An open grassy plateau in soft light under the deepest blue sky of the journey, the Milky Way bright overhead. The ground is safe and simple; there is room to stop and look up.',
   },
   clearing: {
     world: 'clearing',
     name: 'The Clearing',
     to: 'the clearing',
-    describe: 'A meadow with a lone great tree and a small pool at its roots. There is a place to sit beneath the tree.',
+    describe: 'A sunlit meadow under a deep blue sky with a violet-peach horizon, a lone great tree and a small pool near its roots. There is a flat stone to sit on beneath the tree.',
   },
 };
 
