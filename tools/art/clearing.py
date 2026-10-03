@@ -140,6 +140,8 @@ def clear_far():
         else:
             for k in range(rng.randint(1, 3)):
                 cypress(s, x + k * 8, shore(x) + 2, rng.uniform(14, 24), PS['leaf_d'], mix(PS['leaf_l'], C_RIM, 0.4), 1, rng)
+    # (ramped in: a band starting at full strength drew a hard straight line across the shore)
+    vband(s, lw, H + 16, H + 40, C_HAZE, 0, 0.35)
     vband(s, lw, H + 40, H + 100, C_HAZE, 0.35, 0.0)
     return s
 
@@ -194,6 +196,8 @@ def clear_near():
     lavender(s, lv, '#a68ad8', '#dccaf6', P['gr_d'])
     fl = [(x, hill(x) + rng.uniform(6, 24), rng.uniform(1.1, 1.9)) for x in place_along(rng, 0, lw, lambda x: rng.uniform(6, 18))]
     daisies(s, fl, '#fbf6ee', '#efc050', 0.9)
+    # (ramped in: a band starting at 0.2 cut a hard line through the cypresses and groves)
+    vband(s, lw, 440, 480, C_HAZE, 0, 0.2)
     vband(s, lw, 480, 560, C_HAZE, 0.2, 0)
     return s
 
