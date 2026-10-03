@@ -159,7 +159,10 @@ export abstract class WorldScene extends Phaser.Scene {
     this.loadMs = performance.now() - t0;
     this.layout = assets.layout;
     this.parallax = new Parallax(this, assets.layers, t.Q);
-    if (this.cosmic !== false) this.cosmicSky = new CosmicSky(this, this.layout.cosmic ?? null, t.Q, this.cosmic);
+    if (this.cosmic !== false) {
+      this.cosmicSky = new CosmicSky(this, this.layout.cosmic ?? null, t.Q, this.cosmic);
+      this.cosmicSky.land = this.parallax.layers.filter((l) => l.def.scrollFactor > 0);
+    }
 
     const reduced = settings.data.reducedMotion;
     this.particles = new Particles(this, t.Q, t.particleDensity, reduced);
