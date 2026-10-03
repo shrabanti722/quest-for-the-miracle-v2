@@ -7,7 +7,9 @@
  *   next                         from data/chapters.ts (never set it in a scene)
  *   new Discovery(this, {...})   reveals with stillness / verb / Show the way (core/Discovery.ts)
  *   warmLight(x, y, opts)        the recurring ivory light (core/WarmLight.ts)
- *   motif(level, atX?)           the recurring chime motif, panned toward atX
+ *   motif(level, atX?, opts?)    the recurring tune (G5 → D6 → B5), panned toward atX, captioned
+ *                                "the familiar tune"; one per sighting (dropped within 6 s of the last,
+ *                                or waits up to `opts.wait` s for a reveal); returns false if dropped
  *   autoWalkTo(x, y?)            walk the traveller under control; resolves true on arrival
  *   registerA11y([{label, run, when?}])  the accessible action route (default: discoveries + Continue)
  *   help()                       Help: assist the nearest unresolved discovery
@@ -44,6 +46,15 @@ import { services } from './services';
 import { settings } from './Settings';
 import { Stillness } from './Stillness';
 import { WarmLight, type WarmLightOpts } from './WarmLight';
+
+export interface MotifOpts {
+  /** what the traveller sees (the ?debug=1 log and audio.motifLog) */
+  trigger?: string;
+  /** show the caption "the familiar tune" (default true; respects the Captions setting) */
+  caption?: boolean;
+  /** a reveal: if the last tune is still within its gap, wait up to this many seconds instead of dropping */
+  wait?: number;
+}
 
 export interface WorldSceneData {
   warm?: boolean;
@@ -438,10 +449,38 @@ export abstract class WorldScene extends Phaser.Scene {
     return new WarmLight(this, x, y, this.Q, opts);
   }
 
-  /** The recurring chime motif, panned toward world x (default: centred). */
-  motif(level: MotifLevel, atX?: number): void {
-    const pan = atX === undefined ? 0 : Phaser.Math.Clamp((atX - this.player.x) / 700, -0.8, 0.8);
-    audio.motif(level, pan);
+  /**
+   * The recurring tune (audio/synths/motif.ts), panned toward world x (default: centred): play it
+   * once per sighting of something that recalls the star / the Miracle. A request within 6 s of
+   * the last tune is dropped (returns false) unless `opts.wait` covers the rest of the gap, in
+   * which case it plays as soon as the gap ends. Captioned "the familiar tune" unless
+   * `opts.caption === false`. With ?debug=1 every request is logged to the console.
+   */
+  motif(level: MotifLevel, atX?: number, opts: MotifOpts = {}): boolean {
+    const trigger = opts.trigger ?? level;
+    const gap = audio.motifWait();
+    if (gap > 0 && opts.wait && gap <= opts.wait) {
+      if (gameState.debug) console.info(`[motif] ${this.world} · ${trigger} · ${level} · waits ${gap.toFixed(1)} s for the gap`);
+      this.time.delayedCall(gap * 1000 + 80, () => {
+        if (this.sys.isActive() || this.sys.isPaused()) this.motif(level, atX, { ...opts, wait: 0 });
+      });
+      return true;
+    }
+    const pan = atX === undefined || !this.player ? 0 : Phaser.Math.Clamp((atX - this.player.x) / 700, -0.8, 0.8);
+    const played = audio.motif(level, pan, { world: this.world, trigger });
+    if (gameState.debug) {
+      const t = (performance.now() / 1000).toFixed(1);
+      console.info(`[motif] ${this.world} · ${trigger} · ${level} · ${played ? 'played' : 'dropped (gap)'} · t ${t} s`);
+    }
+    if (played && opts.caption !== false) services.overlay.caption(LINES.familiarTune, 3800);
+    return played;
+  }
+
+  /** Is the world point on screen right now (inside the view by `margin` of its width / height)? */
+  inView(x: number, y: number, margin = 0.03): boolean {
+    if (!this.rig) return false;
+    const v = this.rig.view();
+    return x > v.x + v.w * margin && x < v.x + v.w * (1 - margin) && y > v.y + v.h * margin && y < v.y + v.h * (1 - margin);
   }
 
   /** Nearest point the traveller can actually stand on (gates and band included). */

@@ -76,10 +76,10 @@ export function gustBed(ctx: AudioContext, dest: AudioNode, noise: NoiseBank): B
   };
 }
 
-/** The light appearing right beside the traveller: one small, high, clear tone. */
+/** The light appearing right beside the traveller: one small, high, clear tone (E6, then B6: in the tune's key). */
 export function lightAppears(ctx: AudioContext, dest: AudioNode): void {
-  bell(ctx, dest, 1318.5, 0.03, 0.1, 6, 3200);
-  bell(ctx, dest, 1975.5, 0.012, 0.15, 5, 3200, 0.9);
+  bell(ctx, dest, 1318.51, 0.03, 0.1, 6, 3200);
+  bell(ctx, dest, 1975.53, 0.012, 0.15, 5, 3200, 0.9);
 }
 
 /** The petals turning toward the valley: a soft swirl of air that eases downward, and one low, warm partial. */
@@ -105,5 +105,5 @@ export function petalsTurn(ctx: AudioContext, dest: AudioNode, noise: NoiseBank)
   src.connect(bp).connect(g).connect(pan).connect(dest);
   src.start(t, Math.random() * 2);
   src.stop(t + 3.4);
-  bell(ctx, dest, 659.3, 0.014, 0.25, 4, 2200, 0.4); // E5: in the motif's key
+  bell(ctx, dest, 659.26, 0.014, 0.25, 4, 2200, 0.4); // E5: in the tune's key (G major / E minor)
 }

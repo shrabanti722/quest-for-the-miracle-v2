@@ -268,7 +268,10 @@ export class SkyScene extends WorldScene {
     }
     if (!this.sys.isActive()) return;
     // the warm star, where the lines end
-    this.motif(small ? 'faint' : 'soft');
+    this.motif(small ? 'faint' : 'soft', undefined, {
+      trigger: small ? 'the warm star (walk-past constellation)' : 'the warm star at the end of the constellation',
+      wait: 3,
+    });
     services.overlay.caption(SKY_TEXT.capWarmStar, 4000);
     this.tweens.add({ targets: this.warmStar, intensity: 1, duration: reduced ? 600 : 1800, ease: 'Sine.easeOut' });
     if (!reduced && !small) this.lightRing(this.D + this.P.warmStar.x, this.P.warmStar.y, 1.6, 2600, 3.6, 0xfff1cf);

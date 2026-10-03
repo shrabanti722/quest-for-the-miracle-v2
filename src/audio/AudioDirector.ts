@@ -1,7 +1,8 @@
 /**
  * Procedural Web Audio graph.
  *
- *   beds/one-shots → bus (volume) → busDuck → master → soft low-pass → compressor → out
+ *   beds/one-shots → bus (volume) → busDuck → tuneDuck (music, ambience) → master → soft low-pass → compressor → out
+ *   the tune's swell → tuneMusic (music volume, never ducked) → master
  *
  * Buses: music, ambience, sfx (shown in the UI as Music / Ambience / Cues; the
  * settings keys stay music / ambience / sfx). Ambience also has a stillness gain,
@@ -9,15 +10,23 @@
  * Audio starts only after `unlock()` is called from a user gesture.
  *
  * Shared v2 API:
- *   audio.motif('faint' | 'soft' | 'full', pan?)  the recurring chime motif (synths/motif.ts)
+ *   audio.motif('faint' | 'soft' | 'full', pan?, info?)  the recurring tune G5 → D6 → B5 (synths/motif.ts):
+ *                                 ducks the music + ambience beds to 0.5 for ~3 s, 'full' adds the swell;
+ *                                 never stacks (a request within MOTIF_GAP s of the last is dropped: false);
+ *                                 silent with the Cues volume at 0. Scenes call WorldScene.motif().
+ *   audio.motifWait()             seconds until the tune may play again (0 = now)
+ *   audio.motifLog                every request {t, world, trigger, level, played, audible} (checks)
+ *   audio.tone(level?, pan?)      one soft G5 (the light's single tone; not the tune, not rate-limited)
  *   audio.pause() / audio.resume()                pause menu + background (the game decides when to resume)
+ *
+ * Key: G major / E minor everywhere (no G♯), so nothing clashes with the tune's G–D–B.
  */
 import { settings } from '../core/Settings';
 import { makeNoise, rand, type NoiseBank } from './synths/noise';
 import { pad, rustle, water, wind, type Bed } from './synths/beds';
 export type { Bed, NoiseBank };
 import { birdPhrase, distantBell, footstep, softTick, stoneRise, windChime, type Material } from './synths/oneshots';
-import { motif, type MotifLevel } from './synths/motif';
+import { motif, swell, tone, type MotifLevel } from './synths/motif';
 import { valleyPad, valleyWind } from './synths/valley';
 export type { MotifLevel };
 
@@ -26,6 +35,24 @@ export type Bus = 'music' | 'ambience' | 'sfx';
 export const BUS_LABEL: Record<Bus, string> = { music: 'Music', ambience: 'Ambience', sfx: 'Cues' };
 export type Soundscape = 'forest' | 'lake' | 'mountain' | 'valley' | 'sky' | 'clearing' | 'clearing-warm' | 'silence';
 /** Builds an extra bed / one-shot on a bus (world scenes keep their own synths in src/audio/synths/<world>.ts). */
+/** Minimum seconds between two tunes: a request inside the gap is dropped (one tune per sighting). */
+export const MOTIF_GAP = 6;
+/** The beds dip to this level under the tune, and hold it this long (seconds). */
+const TUNE_DUCK = 0.5;
+const TUNE_DUCK_HOLD = 3;
+
+export interface MotifEvent {
+  /** seconds since the page loaded */
+  t: number;
+  world: string;
+  trigger: string;
+  level: MotifLevel;
+  /** false: dropped (cooldown) */
+  played: boolean;
+  /** played and actually sounded (audio unlocked, not paused, Cues volume above 0) */
+  audible: boolean;
+}
+
 export type BedFactory = (ctx: AudioContext, dest: AudioNode, noise: NoiseBank) => Bed;
 export type OneShot = (ctx: AudioContext, dest: AudioNode, noise: NoiseBank) => void;
 
@@ -35,6 +62,14 @@ class AudioDirectorImpl {
   private master!: GainNode;
   private busGain = {} as Record<Bus, GainNode>;
   private busDuck = {} as Record<Bus, GainNode>;
+  /** the tune's own dip on the music and ambience beds (separate from the scenes' duck()) */
+  private tuneDuck = {} as Record<'music' | 'ambience', GainNode>;
+  /** the full tune's swell: music volume, after the ducks */
+  private tuneMusic!: GainNode;
+  /** performance.now() (ms) before which a new tune is dropped */
+  private motifUntil = 0;
+  /** every tune request (played or dropped), for checks and ?debug=1 */
+  motifLog: MotifEvent[] = [];
   private stillGain!: GainNode;
   private beds: Bed[] = [];
   private rustleBed: Bed | null = null;
@@ -83,7 +118,13 @@ class AudioDirectorImpl {
       this.master.connect(lp).connect(comp).connect(ctx.destination);
       for (const b of ['music', 'ambience', 'sfx'] as Bus[]) {
         const duck = ctx.createGain();
-        duck.connect(this.master);
+        if (b === 'sfx') duck.connect(this.master);
+        else {
+          const td = ctx.createGain();
+          td.connect(this.master);
+          duck.connect(td);
+          this.tuneDuck[b] = td;
+        }
         const g = ctx.createGain();
         g.connect(duck);
         this.busGain[b] = g;
@@ -92,6 +133,8 @@ class AudioDirectorImpl {
       // ambience gets an extra stillness stage in front of its bus
       this.stillGain = ctx.createGain();
       this.stillGain.connect(this.busGain.ambience);
+      this.tuneMusic = ctx.createGain();
+      this.tuneMusic.connect(this.master);
       this.applyVolumes();
       settings.onChange(() => this.applyVolumes());
       // hidden tab: always suspend; coming back is the game's decision (Resume screen)
@@ -111,6 +154,7 @@ class AudioDirectorImpl {
     this.busGain.music.gain.setTargetAtTime(curve(settings.data.music), t, 0.1);
     this.busGain.ambience.gain.setTargetAtTime(curve(settings.data.ambience), t, 0.1);
     this.busGain.sfx.gain.setTargetAtTime(curve(settings.data.sfx), t, 0.1);
+    this.tuneMusic.gain.setTargetAtTime(curve(settings.data.music), t, 0.1);
   }
 
   private dest(bus: Bus): AudioNode {
@@ -190,11 +234,12 @@ class AudioDirectorImpl {
           pad(
             ctx,
             mus,
+            // G major / E minor (under the tune's G–D–B): G · Em · C · D
             [
-              [52, 59, 64, 68],
-              [49, 56, 61, 64],
-              [45, 52, 59, 64],
-              [47, 54, 59, 63],
+              [55, 62, 67, 71],
+              [52, 59, 64, 67],
+              [48, 55, 60, 64],
+              [50, 57, 62, 66],
             ],
             20,
             0.035,
@@ -203,10 +248,10 @@ class AudioDirectorImpl {
         );
         break;
       case 'mountain':
-        // high, open air: a broad wind bed the scene can swell for gusts; one thin drone
+        // high, open air: a broad wind bed the scene can swell for gusts; one thin drone (open fifths on G / E)
         this.windBed = wind(ctx, amb, this.noise, 0.06, 560);
         this.beds.push(this.windBed);
-        this.beds.push(pad(ctx, mus, [[45, 52, 57], [40, 47, 52]], 28, 0.022, 700));
+        this.beds.push(pad(ctx, mus, [[43, 50, 55], [40, 47, 52]], 28, 0.022, 700));
         break;
       case 'valley':
         // fog: muffled low wind and a slow, open pad in E / A (under the motif); the
@@ -220,6 +265,7 @@ class AudioDirectorImpl {
         break;
       case 'clearing':
         this.beds.push(wind(ctx, amb, this.noise, 0.018, 260));
+        // a low open E (E minor: the tune's G–D–B sits on it as Em7)
         this.beds.push(pad(ctx, mus, [[40, 52]], 26, 0.03, 600));
         break;
       case 'clearing-warm':
@@ -228,9 +274,10 @@ class AudioDirectorImpl {
           pad(
             ctx,
             mus,
+            // G major / E minor: G (G D G B D) · Em (E B G B E)
             [
-              [52, 59, 64, 68, 71],
-              [45, 52, 57, 61, 64],
+              [43, 50, 55, 59, 62],
+              [40, 47, 55, 59, 64],
             ],
             22,
             0.035,
@@ -267,11 +314,55 @@ class AudioDirectorImpl {
   chime(pan = 0): void {
     if (this.ready) windChime(this.ctx!, this.dest('sfx'), 0.07, pan, 9);
   }
-  /** The recurring chime motif (forest, lake, summit, finale). Routed to the Cues bus. */
-  motif(level: MotifLevel, pan = 0): void {
-    if (this.ready) motif(this.ctx!, this.dest('sfx'), level, pan);
+  /**
+   * The recurring tune (synths/motif.ts) on the Cues bus. One at a time: a request within
+   * MOTIF_GAP seconds of the last tune is dropped (returns false). While it plays the music and
+   * ambience beds dip to 0.5 for ~3 s; 'full' adds the swell underneath. Silent (but still
+   * counted) with the Cues volume at 0, before unlock, or while paused.
+   */
+  motif(level: MotifLevel, pan = 0, info: { world?: string; trigger?: string } = {}): boolean {
+    const now = performance.now();
+    const played = now >= this.motifUntil;
+    let audible = false;
+    if (played) {
+      this.motifUntil = now + MOTIF_GAP * 1000;
+      audible = this.ready && !this.paused && settings.data.sfx > 0;
+      if (audible) {
+        const ctx = this.ctx!;
+        motif(ctx, this.dest('sfx'), level, Math.max(-0.6, Math.min(0.6, pan)));
+        if (level === 'full') swell(ctx, this.tuneMusic, 1);
+        this.duckForTune();
+      }
+    }
+    this.motifLog.push({ t: +(now / 1000).toFixed(2), world: info.world ?? '', trigger: info.trigger ?? level, level, played, audible });
+    if (this.motifLog.length > 200) this.motifLog.shift();
+    return played;
   }
-  /** v1 name, kept for old call sites: now the shared motif. */
+
+  /** Seconds until the tune may play again (0 = now). */
+  motifWait(): number {
+    return Math.max(0, (this.motifUntil - performance.now()) / 1000);
+  }
+
+  /** The beds dip under the tune (their own stage, so the scenes' duck() levels are kept). */
+  private duckForTune(): void {
+    const ctx = this.ctx!;
+    const t = ctx.currentTime;
+    for (const b of ['music', 'ambience'] as const) {
+      const g = this.tuneDuck[b].gain;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(g.value, t);
+      g.linearRampToValueAtTime(TUNE_DUCK, t + 0.35);
+      g.setValueAtTime(TUNE_DUCK, t + 0.35 + TUNE_DUCK_HOLD);
+      g.linearRampToValueAtTime(1, t + 0.35 + TUNE_DUCK_HOLD + 1.6);
+    }
+  }
+
+  /** One soft G5 with its octave (v3's tone): the light's single tone, not the tune. */
+  tone(level = 1, pan = 0): void {
+    if (this.ready && settings.data.sfx > 0) tone(this.ctx!, this.dest('sfx'), level, pan);
+  }
+  /** v1 name, kept for old call sites: now the shared tune. */
   signature(mode: 'faint' | 'full'): void {
     this.motif(mode);
   }

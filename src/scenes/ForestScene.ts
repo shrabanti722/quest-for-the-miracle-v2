@@ -9,7 +9,8 @@
  *   - whispering glimmers: warm gold fireflies off the trail; a small group drifts ahead to
  *     the brook beside the path
  *   - the brook: Examine (or a short pause beside it) → the warm light flickers in the
- *     water and is gone (with the faint motif). On the path itself: no detour.
+ *     water and is gone (the first glimpse with the faint tune; later glints with its single
+ *     soft tone). On the path itself: no detour.
  *   - anywhere on the trail, stopping lets the forest quiet: the ambience softens and a
  *     faint chime is heard toward the clearing; gold glimmers trace the way (visual cue)
  *   - Discovery 'forest-chime' (3 s still in the chime clearing, Listen, or Show the way):
@@ -20,6 +21,8 @@
  *     Clue: "Some things are heard only when everything else becomes quiet."
  * Quiet surprise: while the traveller stands in the clearing, the chime stirs before it
  * is touched, and the paper slip turns toward them.
+ * The recurring tune (WorldScene.motif): the older traveller's first words about the Miracle
+ * (soft), the first glimpse of the light in the brook (faint), the chime's reveal (soft).
  *
  * Walk (150 px/s): spawn 150 → traveller 470 (~2 s) → brook light 1150 (~4.5 s) → chime 2140
  * (~6.5 s) → exit 2510 (~2.5 s). Cyan appears only in the seven fireflies around the chime.
@@ -108,6 +111,9 @@ export class ForestScene extends WorldScene {
   private stirTimer = 0;
   private brookBed: Bed | null = null;
   private stirStep = 0;
+  /** the tune has played for the older traveller's words / the light in the brook */
+  private tunedNpc = false;
+  private tunedBrook = false;
 
   constructor() {
     super('Forest');
@@ -129,6 +135,8 @@ export class ForestScene extends WorldScene {
     this.stirTimer = 0;
     this.brookBed = null;
     this.stirStep = 0;
+    this.tunedNpc = false;
+    this.tunedBrook = false;
   }
 
   protected setup(): void {
@@ -138,6 +146,13 @@ export class ForestScene extends WorldScene {
 
     // the older traveller at the trailhead (v1): greets on approach, Talk repeats
     this.npc = this.addNpc(P.npc.x, P.npc.y, FOREST_TEXT.npc, true, FOREST_TEXT.travellerName);
+    // the first time the traveller hears of the Miracle: the familiar tune, softly
+    this.events.on('npc:talk', (n: Npc) => {
+      if (this.tunedNpc || n !== this.npc || !/Miracle/.test(n.lines[(n.idx - 1) % n.lines.length])) return;
+      this.time.delayedCall(700, () => {
+        if (!this.tunedNpc && this.motif('soft', n.x, { trigger: 'older traveller: the Miracle' })) this.tunedNpc = true;
+      });
+    });
 
     this.particles.wind = 30;
     this.particles.setPetals(30);
@@ -277,7 +292,11 @@ export class ForestScene extends WorldScene {
     });
     this.ring(l.x, l.y + 2, 70, 0xfff1cf, 0.24);
     audio.play('sfx', waterGlint(this.panTo(l.x)));
-    this.time.delayedCall(300, () => this.motif('faint', l.x));
+    // the first glimpse of the light: the familiar tune (faint); later glints: its single soft tone
+    this.time.delayedCall(300, () => {
+      if (this.tunedBrook) audio.tone(0.45, this.panTo(l.x));
+      else if (this.motif('faint', l.x, { trigger: 'the light in the brook (first glimpse)', wait: 2.5 })) this.tunedBrook = true;
+    });
     services.overlay.caption(FOREST_TEXT.capStream);
     this.lead.forEach((m) => (m.baseAlpha = 0.4));
   }
@@ -375,7 +394,7 @@ export class ForestScene extends WorldScene {
     this.ring(c.x, c.y, 320, 0xfff4dc, 0.9, reduced ? 2600 : 4200);
     if (!reduced) this.rig.targetZ = VISTA_ZOOM;
     this.flies.forEach((f) => (f.a = 0.95));
-    this.time.delayedCall(900, () => this.motif('soft', c.x));
+    this.time.delayedCall(900, () => this.motif('soft', c.x, { trigger: 'the chime rings (reveal)', wait: 4 }));
     // seven fireflies outline a partial constellation, its bowl toward the exit
     this.time.delayedCall(1200, () => {
       ov.caption(FOREST_TEXT.capFireflies);

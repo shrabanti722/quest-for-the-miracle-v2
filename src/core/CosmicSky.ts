@@ -15,6 +15,7 @@
  *     with its own shooting stars calls it so the two never crowd each other).
  *
  * Silent: no sound and no caption (an ambient sight, like the twinkle).
+ * `boost` (0..1) lets a scene make the stars twinkle up for a moment (the clearing's awakening).
  */
 import Phaser from 'phaser';
 import type { BuiltLayer } from './Parallax';
@@ -70,6 +71,8 @@ interface Twinkler {
   base: number;
   phase: number;
   speed: number;
+  /** resting scale */
+  scale: number;
 }
 
 interface Streak {
@@ -194,6 +197,8 @@ export class CosmicSky {
   land: BuiltLayer[] = [];
   private skylines: { sf: number; line: Float32Array }[] | null = null;
   private D = 0;
+  /** 0..1: the stars twinkle up (brighter and a little larger), e.g. the clearing's awakening */
+  boost = 0;
   /** how many shooting stars this sky has shown, and the last few paths (sky-layer px; dev checks) */
   shown = 0;
   readonly recent: [number, number, number, number][] = [];
@@ -225,7 +230,7 @@ export class CosmicSky {
           .setScale((r * 3.2) / 24 / Q)
           .setAlpha(0);
         this.root.add(img);
-        this.twinklers.push({ img, base: 0.35 + 0.35 * Math.min(1, r / 1.8), phase: Math.random() * 10, speed: rnd(0.5, 1.3) });
+        this.twinklers.push({ img, base: 0.35 + 0.35 * Math.min(1, r / 1.8), phase: Math.random() * 10, speed: rnd(0.5, 1.3), scale: img.scaleX });
       }
     }
   }
@@ -329,7 +334,8 @@ export class CosmicSky {
       const breath = 0.5 + 0.5 * Math.sin(s.phase * 1.3);
       const glint = Math.pow(Math.max(0, Math.sin(s.phase * 0.37 + 1.7)), 12);
       const a = reduced ? 0.7 : 0.45 + 0.4 * breath + 0.5 * glint;
-      s.img.setAlpha(Math.min(1, s.base * a * k));
+      s.img.setAlpha(Math.min(1, s.base * a * k * (1 + 1.3 * this.boost)));
+      s.img.setScale(s.scale * (1 + 0.45 * this.boost * (reduced ? 1 : 0.75 + 0.25 * breath)));
     }
     if (this.opts.shootingStars) {
       this.next -= dt;

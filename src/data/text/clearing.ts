@@ -6,8 +6,9 @@ export const CLEARING_TEXT = {
   skipReveal: 'Skip reveal',
   /** accessible route: starts the ending, like Sit */
   continue: 'Continue',
-  capChime: 'the familiar chime, softly',
+  capChime: 'one soft, familiar tone',
   capRemember: 'a few stars in the pool; the tree’s veins glow faintly',
   capEcho: 'the reflected stars trace the way you came',
-  capLight: 'a warm light, within you',
+  capLight: 'a warm light within you; small lights gather to it',
+  capBloom: 'the light within opens and fills the clearing',
 };

@@ -17,8 +17,8 @@ function panner(ctx: AudioContext, pan: number, dest: AudioNode): StereoPannerNo
   return p;
 }
 
-// E major pentatonic, high (the key of the shared motif: E · B · G♯ · E)
-const GLINT = [1318.5, 1480.0, 1661.2, 1975.5, 2217.5, 2637.0, 2960.0];
+// G major pentatonic, high (the key of the shared tune: G · D · B): D6 E6 G6 A6 B6 D7 E7
+const GLINT = [1174.66, 1318.51, 1567.98, 1760.0, 1975.53, 2349.32, 2637.02];
 
 export function droplet(pan: number, gain = 0.05): OneShot {
   return (ctx, dest) => {
@@ -77,8 +77,8 @@ export function settleSwell(gain = 0.03): OneShot {
     s.connect(bp).connect(g).connect(dest);
     s.start(t);
     s.stop(t + 3.6);
-    // a low consonant fifth underneath
-    for (const fr of [164.8, 246.9]) {
+    // a low consonant fifth underneath (G3 · D4, the tune's root)
+    for (const fr of [196.0, 293.66]) {
       const o = ctx.createOscillator();
       o.type = 'sine';
       o.frequency.value = fr;
@@ -93,16 +93,16 @@ export function settleSwell(gain = 0.03): OneShot {
   };
 }
 
-/** Very quiet lake pad (open fifths on E / A, under the motif), slow. */
+/** Very quiet lake pad (open voicings on E minor / C / D, under the tune), slow. */
 export const lakePad: BedFactory = (ctx, dest) =>
   pad(
     ctx,
     dest,
     [
       [52, 59, 64, 71],
-      [45, 52, 61, 68],
+      [48, 55, 64, 71],
       [52, 59, 66, 71],
-      [47, 54, 61, 66],
+      [50, 57, 62, 66],
     ],
     18,
     0.016,

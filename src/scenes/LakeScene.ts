@@ -125,6 +125,8 @@ export class LakeScene extends WorldScene {
   private uvFlip = true;
   /** 0..1 how much of the low sun shows above the land (the glitter fades with it) */
   private sunVis = 1;
+  /** the tune has played for the first glimpse of the light in the water */
+  private tunedGlimpse = false;
 
   constructor() {
     super('Lake');
@@ -142,6 +144,7 @@ export class LakeScene extends WorldScene {
     this.stonesUp = false;
     this.lightLeading = false;
     this.lightGone = false;
+    this.tunedGlimpse = false;
     this.water = null;
     this.markerGlow = null;
     this.sunVis = 1;
@@ -359,7 +362,7 @@ export class LakeScene extends WorldScene {
     const reduced = settings.data.reducedMotion;
     services.overlay.caption(LAKE_TEXT.capWaterStill);
     audio.play('sfx', settleSwell());
-    this.time.delayedCall(350, () => this.motif('soft', this.P.stones[0].x));
+    this.time.delayedCall(350, () => this.motif('soft', this.P.stones[0].x, { trigger: 'the water settles; the light comes to meet you (reveal)', wait: 5 }));
     if (!reduced) this.rig.targetZ = VISTA_ZOOM;
     const pan = (x: number) => Phaser.Math.Clamp((x - this.player.x) / 800, -1, 1);
     let total: number;
@@ -540,6 +543,7 @@ export class LakeScene extends WorldScene {
     if (this.markerGlow && this.stonesUp && !reduced) this.markerGlow.setAlpha(0.45 + 0.07 * Math.sin(t * 1.3) + 0.03 * Math.sin(t * 2.9));
 
     this.updateLight(dt, vis);
+    this.glimpse();
     this.updateHop(dt);
     this.updateSun(dt);
     this.drawReflection(vis, calm);
@@ -596,6 +600,20 @@ export class LakeScene extends WorldScene {
       .setPosition(this.lightPos.x + jx * 0.6, this.lightPos.y + 12 + 10 * vis)
       .setScale((0.32 + 0.15 * vis) / this.Q, (0.75 + 1.3 * vis) / this.Q)
       .setAlpha((0.18 + 0.2 * vis) * L.intensity);
+  }
+
+  /** The first glimpse of the warm light in the water (on entry, as the veil lifts): the familiar tune, faintly. */
+  private glimpse(): void {
+    if (this.tunedGlimpse || !this.entered || this.transitioning || this.sceneTime < 1.6) return;
+    // the settle has its own tune (and a restored lake none)
+    if (this.revealStarted || this.lightGone) {
+      this.tunedGlimpse = true;
+      return;
+    }
+    const L = this.light;
+    if (L.intensity > 0.3 && this.inView(L.x, L.y) && audio.motifWait() === 0) {
+      this.tunedGlimpse = this.motif('faint', L.x, { trigger: 'the light in the lake (first glimpse)' });
+    }
   }
 
   /** Small steps between the stones; the traveller never comes to rest over open water. */

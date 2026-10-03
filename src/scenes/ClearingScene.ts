@@ -10,16 +10,25 @@
  *
  * Discovery `clearing-light`: **Sit** at the stone (or 3 s of stillness there, Show the
  * way, or the accessible Continue) starts the ending. Beats (design targets):
- *   Settle     0–3 s   the seated traveller stays visible; leaves settle; the chime, softly
- *   Remember   3–7 s   the pool reflects a few stars; some veins glow faint cyan; for a
- *                      moment the reflected stars trace the Silent Sky's journey (the quiet surprise)
- *   Recognize  7–11 s  a warm point becomes visible within the traveller; tree and sky
- *                      share a restrained light
- *   Meaning    11–16 s "The Miracle was never somewhere else." while the glow settles
- *   Invitation         "You have travelled far. Rest here a while." Begin meditation /
- *                      Stay in the clearing (player paced; the line stays until a choice)
- * Skip reveal goes straight to the invitation. Reduced motion: settled images through
- * short fades (no zoom, no drifting leaves).
+ *   Settle     0–3 s     the seated traveller stays visible; leaves settle; one soft, familiar tone
+ *   Remember   3–7 s     the pool reflects a few stars; some veins glow faint cyan; for a
+ *                        moment the reflected stars trace the Silent Sky's journey (the quiet surprise)
+ *   Recognize  7–9.9 s   a warm point becomes visible within the traveller; small ivory lights from
+ *                        all around the clearing (and a few cyan ones from the veins) gather to it
+ *   Awakening  9.9 s     the light of awakening (clearing/Awakening.ts): the warm point blooms into a
+ *                        radiant glow, a large soft halo, slow god-rays, three rings of light, the
+ *                        veins flare cyan → gold and the light flows up into the crown, the pool's and
+ *                        the sky's stars brighten, a brief warm wash over everything (peak 0.3); the
+ *                        recurring tune plays in full (with its swell)
+ *              11.6 s   the glow settles (~3 s) into a lasting gentle light around the traveller and the tree
+ *   Meaning    13.3 s   "The Miracle was never somewhere else." while the glow settles
+ *   Invitation 18.8 s   "You have travelled far. Rest here a while." Begin meditation /
+ *                        Stay in the clearing (player paced; the line stays until a choice)
+ * Skip reveal goes straight to the invitation (the settled glow; the tune if it has not played).
+ * Reduced motion: settled images through short fades (no zoom, no drifting leaves, no gathering
+ * lights, rings or turning rays): a short dissolve to the bright moment, then to the settled glow.
+ * The traveller never disappears and the world stays intact (every glow is behind the traveller
+ * except the small warm core).
  *
  * Begin meditation: services/meditation.ts saves the clearing checkpoint and stops game
  * audio; failure → "The meditation couldn't open." (Try again / Stay in the clearing);
@@ -46,6 +55,7 @@ import { LINES } from '../data/lines';
 import { CLEARING_TEXT } from '../data/text/clearing';
 import { assetBase, CLEARING_POINTS, type ClearingPoints } from '../data/worlds';
 import { openMeditation } from '../services/meditation';
+import { AFTER, Awakening, SETTLED } from './clearing/Awakening';
 import { Constellation, ensureStarTextures, JOURNEY_STARS, transform, type Pt } from './sky/constellation';
 
 const ID = 'clearing-light';
@@ -104,6 +114,10 @@ export class ClearingScene extends WorldScene {
   private seatGlow!: Phaser.GameObjects.Image;
   private leaves: Leaf[] = [];
   private zones: Zone[] = [];
+  /** the light of awakening (halo, rays, rings, gathering lights, crown, wash) */
+  private awake!: Awakening;
+  /** the tune has played in this ending */
+  private tuned = false;
 
   constructor() {
     super('Clearing');
@@ -128,6 +142,7 @@ export class ClearingScene extends WorldScene {
     this.skyStars = [];
     this.leaves = [];
     this.zones = [];
+    this.tuned = false;
   }
 
   private get reduced(): boolean {
@@ -201,6 +216,13 @@ export class ClearingScene extends WorldScene {
 
     // the warm point within the traveller
     this.inner = this.warmLight(this.player.x, this.player.y - 15, { size: 34, depth: 50.4, intensity: 0, pulse: 0.2, period: 5.2 });
+    // the light of awakening around it (and in the tree, the pool, the sky)
+    this.awake = new Awakening(this, {
+      tree: P.tree,
+      veins: P.veins,
+      pool: P.pool,
+      crown: { x: P.tree.x + 160, y: P.veins.y - 130, rx: 330, ry: 70 },
+    });
 
     if (this.after && !save.has(ID)) save.discover(ID);
     this.found = new Discovery(this, {
@@ -300,9 +322,9 @@ export class ClearingScene extends WorldScene {
     services.overlay.skip(CLEARING_TEXT.skipReveal, () => this.toInvitation());
     this.tw(this.seatGlow, { alpha: 0 }, 2000);
 
-    // Settle (0–3 s): the chime, softly; leaves settle
+    // Settle (0–3 s): one soft, familiar tone (the tune itself waits for the awakening); leaves settle
     audio.duck('ambience', 0.55, 4);
-    this.motif('soft', P.tree.x);
+    audio.tone(0.8, -0.15);
     services.overlay.caption(CLEARING_TEXT.capChime, 4500);
     this.dropLeaves();
     audio.play('sfx', leafSettle(-0.2, 0.008));
@@ -323,18 +345,39 @@ export class ClearingScene extends WorldScene {
     void this.poolEcho(token);
     if (!(await this.wait(2000, token))) return done;
 
-    // Recognize (7–11 s): a warm point within the traveller; tree and sky share the light
+    // Recognize (7 s): a warm point within the traveller; small lights gather to it
+    const reduced = this.reduced;
     audio.play('music', warmBloom);
-    services.overlay.caption(CLEARING_TEXT.capLight, 5000);
-    this.tw(this.inner, { intensity: 1 }, 2600, 'Sine.easeOut');
-    this.tw(this.share, { v: 1 }, 3200);
-    this.time.delayedCall(1800, () => token === this.token && this.motif('full', P.tree.x));
-    if (!(await this.wait(4000, token))) return done;
+    services.overlay.caption(CLEARING_TEXT.capLight, 3000);
+    this.tw(this.inner, { intensity: 0.8 }, reduced ? 700 : 2600, 'Sine.easeOut');
+    this.tw(this.share, { v: 0.6 }, 2600);
+    let bloomAt = 1200;
+    if (!reduced) {
+      const ms = this.awake.converge(this.rig.view());
+      bloomAt = Math.max(2600, Math.min(3200, ms - 250));
+    }
+    if (!(await this.wait(bloomAt, token))) return done;
 
-    // Meaning (11–16 s): the line, while the glow settles
+    // the light of awakening: the warm point blooms; the tune, in full
+    this.tuned = true;
+    this.motif('full', this.player.x, { trigger: 'the light within: the awakening', wait: 3, caption: false });
+    services.overlay.caption(CLEARING_TEXT.capBloom, 5200);
+    this.time.delayedCall(1400, () => token === this.token && services.overlay.caption(LINES.familiarTune, 3800));
+    this.awake.bloom(reduced);
+    this.tw(this.inner, { intensity: 1.25 }, 1200, 'Sine.easeOut');
+    this.tw(this.share, { v: 1 }, 1600);
+    this.tw(this.vein, { v: 1 }, 1400);
+    if (!(await this.wait(reduced ? 2200 : 1700, token))) return done;
+
+    // the glow settles (~3 s) into a lasting gentle light around the traveller and the tree
+    this.awake.to(SETTLED, reduced ? 1200 : 3000);
+    this.tw(this.share, { v: 0.55 }, 3000);
+    this.tw(this.vein, { v: 0.6 }, 3000);
+    this.tw(this.inner, { intensity: 1 }, 3000);
+    if (!(await this.wait(reduced ? 1100 : 1700, token))) return done;
+
+    // Meaning: the line, while the glow settles
     void services.overlay.finalLineShow(CLEARING_TEXT.reveal);
-    this.tw(this.share, { v: 0.55 }, 4500);
-    this.tw(this.vein, { v: 0.4 }, 4500);
     if (!(await this.wait(5500, token))) return done;
 
     // Invitation (player paced)
@@ -370,6 +413,11 @@ export class ClearingScene extends WorldScene {
     this.token++;
     services.overlay.hideSkip();
     this.settled(false);
+    // skipped before the awakening: the settled glow, with the tune once
+    if (!this.tuned) {
+      this.tuned = true;
+      this.motif('full', this.player.x, { trigger: 'the light within (skip reveal)' });
+    }
     if (!services.overlay.choiceOpen) void services.overlay.finalLineShow(CLEARING_TEXT.reveal);
     save.setFinaleSeen();
     this.invite();
@@ -381,10 +429,11 @@ export class ClearingScene extends WorldScene {
   /** The settled key image of the ending (also the after-state's look). */
   private settled(after: boolean): void {
     for (const t of [this.vein, this.share, this.pool, this.inner]) this.tweens.killTweensOf(t);
-    this.vein.v = after ? 0.3 : 0.4;
+    this.vein.v = after ? 0.45 : 0.6;
     this.share.v = after ? 0.35 : 0.55;
     this.pool.v = 0;
     this.inner.intensity = after ? 0.75 : 1;
+    this.awake.set(after ? AFTER : SETTLED);
     if (this.echo) this.echo.level = 0;
     for (const s of this.poolStars) {
       this.tweens.killTweensOf(s);
@@ -433,9 +482,11 @@ export class ClearingScene extends WorldScene {
     this.crig.targetZ = BASE_ZOOM;
     this.crig.targetOffsetX = 0;
     this.vistaAllowed = true;
-    this.tw(this.vein, { v: 0.3 }, 3000);
+    this.tw(this.vein, { v: 0.45 }, 3000);
     this.tw(this.share, { v: 0.35 }, 3000);
     this.tw(this.inner, { intensity: 0.75 }, 3000);
+    // the lasting soft glow stays (and follows the traveller)
+    this.awake.to(AFTER, 3000);
     this.addAfterZones();
   }
 
@@ -559,35 +610,38 @@ export class ClearingScene extends WorldScene {
     const breath = reduced ? 0.5 : 0.5 + 0.5 * Math.sin((t / 5.2) * Math.PI * 2);
     const share = this.share.v;
 
-    // the light within follows the traveller
+    // the light within follows the traveller; the awakening's glow is centred on it
     this.inner.setPosition(this.player.x + 3 * this.player.facing, this.player.y - (this.player.sitting ? 15 : 22));
-    this.player.setGlow(0.22 * this.inner.intensity * (0.85 + 0.15 * breath));
+    const A = this.awake.L;
+    this.player.setGlow(Math.min(0.5, 0.22 * this.inner.intensity * (0.85 + 0.15 * breath) + 0.12 * A.halo));
+    this.awake.update(dt, { x: this.inner.x, y: this.inner.y }, this.rig.view(), reduced, breath);
+    if (this.cosmicSky) this.cosmicSky.boost = A.stars * (A.flash > 0.01 ? 1 : 0.6);
 
-    // veins: faint cyan, warming toward ivory as the light is shared
+    // veins: faint cyan, warming toward ivory as the light is shared, flaring gold in the awakening
     if (this.veins) {
       const v = this.vein.v * (0.8 + 0.2 * breath * Math.min(1, share * 2));
       this.veins.setAlpha(Math.min(1, v));
-      const c = Phaser.Display.Color.Interpolate.ColorWithColor(
-        Phaser.Display.Color.ValueToColor(0x7fe6ff),
-        Phaser.Display.Color.ValueToColor(0xd8f2e8),
-        100,
-        Math.round(share * 45),
-      );
-      this.veins.setTint(Phaser.Display.Color.GetColor(c.r, c.g, c.b));
+      const lerp = (a: number, b: number, k: number) => Phaser.Display.Color.Interpolate.ColorWithColor(Phaser.Display.Color.ValueToColor(a), Phaser.Display.Color.ValueToColor(b), 1000, Math.round(k * 1000));
+      const c = lerp(0x7fe6ff, 0xd8f2e8, share * 0.45);
+      const g = lerp(Phaser.Display.Color.GetColor(c.r, c.g, c.b), 0xffc865, A.gold);
+      this.veins.setTint(Phaser.Display.Color.GetColor(g.r, g.g, g.b));
     }
     this.warmWash.setAlpha(0.1 * share * (0.85 + 0.15 * breath));
     this.pin(this.warmWash, this.rig.view());
     this.skyStars.forEach((s, i) => {
       const p = SKY_STARS[i];
-      const tw = reduced ? 1 : 0.8 + 0.2 * Math.sin(t * (0.9 + i * 0.13) + i);
-      s.setPosition(D + p.x, p.y).setAlpha(Math.min(1, 0.85 * share * (0.7 + 0.3 * breath) * tw));
+      const tw = reduced ? 1 : 0.8 + 0.2 * Math.sin(t * (0.9 + i * 0.13 * (1 + A.stars)) + i);
+      const lit = Math.max(share, A.stars);
+      s.setPosition(D + p.x, p.y)
+        .setScale((0.7 * (1 + 0.5 * A.stars)) / this.Q)
+        .setAlpha(Math.min(1, (0.85 * lit + 0.3 * A.stars) * (0.7 + 0.3 * breath) * tw));
     });
-    // the pool's stars: they shimmer, and step aside while the echo shows
+    // the pool's stars: they shimmer, step aside while the echo shows, and brighten in the awakening
     this.poolStars.forEach((s, i) => {
       const sh = reduced ? 0 : Math.sin(t * 1.3 + i * 1.7) * 1.5;
       const [u, v] = POOL_STARS[i];
-      s.setPosition(P.pool.x + u * P.pool.rx + sh, P.pool.y + v * P.pool.ry);
-      if (!this.tweens.isTweening(s)) s.setAlpha(s.alpha > 0 ? Math.max(0.05, 0.85 * (1 - 0.8 * this.pool.v)) : 0);
+      s.setPosition(P.pool.x + u * P.pool.rx + sh, P.pool.y + v * P.pool.ry).setScale((0.55 * (1 + 0.7 * A.stars)) / this.Q, (0.42 * (1 + 0.7 * A.stars)) / this.Q);
+      if (!this.tweens.isTweening(s)) s.setAlpha(s.alpha > 0 ? Math.max(0.05, Math.min(1, 0.85 + 0.15 * A.stars) * (1 - 0.8 * this.pool.v)) : 0);
     });
     this.echo?.update(dt);
     this.updateLeaves(dt);
@@ -608,6 +662,8 @@ export class ClearingScene extends WorldScene {
   }
 
   protected override debugText(): string {
-    return `${super.debugText()}\nending ${this.found?.state} revealing ${this.revealing} after ${this.after} vein ${this.vein.v.toFixed(2)} share ${this.share.v.toFixed(2)}`;
+    const A = this.awake?.L;
+    const a = A ? ` halo ${A.halo.toFixed(2)} rays ${A.rays.toFixed(2)} flash ${A.flash.toFixed(2)}` : '';
+    return `${super.debugText()}\nending ${this.found?.state} revealing ${this.revealing} after ${this.after} vein ${this.vein.v.toFixed(2)} share ${this.share.v.toFixed(2)}${a}`;
   }
 }

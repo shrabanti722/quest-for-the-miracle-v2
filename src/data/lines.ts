@@ -41,6 +41,9 @@ export const LINES = {
   hintMoveTouch: 'Tap where you want to go, or drag to walk',
   pressKey: 'E',
 
+  /** caption for the recurring tune (WorldScene.motif) */
+  familiarTune: 'the familiar tune',
+
   // interaction verbs (zone labels: capitalised verbs)
   verbs: {
     listen: 'Listen',

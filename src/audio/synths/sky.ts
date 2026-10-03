@@ -5,16 +5,16 @@
  * appears on the horizon. Used via audio.play(bus, shot) / audio.addBed(bus, make).
  */
 
-/** The plateau's night pad (music bus): open fifths, very slow, very quiet. */
+/** The plateau's pad (music bus): open voicings in E minor / G major (Em add9 · C add9 · G · D), very slow, very quiet. */
 export const skyPad: BedFactory = (ctx, dest) =>
   pad(
     ctx,
     dest,
     [
       [52, 59, 66, 71],
-      [47, 54, 61, 66],
-      [49, 56, 64, 68],
-      [45, 52, 59, 66],
+      [48, 55, 62, 67],
+      [43, 50, 59, 62],
+      [50, 57, 62, 66],
     ],
     30,
     0.02,
@@ -24,8 +24,8 @@ import type { BedFactory, OneShot } from '../AudioDirector';
 import { pad, type Bed } from './beds';
 import { loopSource, rand } from './noise';
 
-/** E major pentatonic (the motif's key), high and glassy. */
-const GLINT = [1318.5, 1480.0, 1661.2, 1975.5, 2217.5, 2637.0];
+/** G major pentatonic (the tune's key), high and glassy: D6 E6 G6 A6 B6 D7. */
+const GLINT = [1174.66, 1318.51, 1567.98, 1760.0, 1975.53, 2349.32];
 
 function panTo(ctx: AudioContext, pan: number, dest: AudioNode): StereoPannerNode {
   const p = ctx.createStereoPanner();
@@ -90,7 +90,7 @@ export function shootingHush(panFrom: number, panTo_: number, gain = 0.012): One
 }
 
 /**
- * A thin high drone (E-B-E-F♯) that breathes very slowly. Silent until setLevel();
+ * A thin high drone (E-B-E-F♯-B: E minor add9, under the tune's G–D–B) that breathes very slowly. Silent until setLevel();
  * it is created when the stars begin to gather and stopped with the soundscape.
  */
 export const skyDrone: BedFactory = (ctx, dest): Bed => {
@@ -151,7 +151,7 @@ export const skyDrone: BedFactory = (ctx, dest): Bed => {
   };
 };
 
-/** A warm, slow chord that opens like light (E, G♯, B, E, F♯): the tree on the horizon. */
+/** A warm, slow chord that opens like light (G, B, D, G, A, D: G major add9): the tree on the horizon. */
 export const dawnSwell: OneShot = (ctx, dest) => {
   const t = ctx.currentTime + 0.05;
   const attack = 7;
@@ -169,12 +169,12 @@ export const dawnSwell: OneShot = (ctx, dest) => {
   lp.connect(m).connect(dest);
   const end = t + attack + hold + rel + 0.2;
   for (const [f, a, type] of [
-    [164.81, 0.5, 'sine'],
-    [207.65, 0.3, 'sine'],
-    [246.94, 0.32, 'triangle'],
-    [329.63, 0.28, 'sine'],
-    [369.99, 0.14, 'sine'],
-    [493.88, 0.1, 'sine'],
+    [196.0, 0.5, 'sine'],
+    [246.94, 0.3, 'sine'],
+    [293.66, 0.32, 'triangle'],
+    [392.0, 0.28, 'sine'],
+    [440.0, 0.14, 'sine'],
+    [587.33, 0.1, 'sine'],
   ] as const) {
     for (const det of [-0.002, 0.002]) {
       const o = ctx.createOscillator();

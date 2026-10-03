@@ -6,7 +6,8 @@
  *   waterGlint     one tiny high glint (the warm light flickering in the stream)
  *   chimeStir      a few very soft rods (the chime stirring before it rings)
  *
- * The chime motif itself is shared (AudioDirector.motif / WorldScene.motif).
+ * The recurring tune itself is shared (AudioDirector.motif / WorldScene.motif); everything here is in
+ * G major / E minor with it.
  */
 import type { BedFactory, OneShot } from '../AudioDirector';
 import type { Bed } from './beds';
@@ -96,23 +97,23 @@ export function brook(maxLevel = 0.05): BedFactory {
 /** Fireflies lifting from the flowers: a soft rising five-note shimmer. */
 export function glimmerRise(pan = 0): OneShot {
   return (ctx, dest) => {
-    const notes = [1318.5, 1480, 1661.2, 1975.5, 2217.5]; // E major pentatonic (the motif's key)
+    const notes = [1318.51, 1567.98, 1760.0, 1975.53, 2349.32]; // E6 G6 A6 B6 D7: G major pentatonic (the tune's key)
     notes.forEach((f, i) => bell(ctx, dest, f, 0.008 * (1 - i * 0.12), pan + rand(-0.2, 0.2), 2.2, 5200, i * 0.14 + rand(0, 0.04)));
   };
 }
 
-/** The warm light flickering in the stream: one tiny glint and its echo. */
+/** The warm light flickering in the stream: one tiny glint and its echo (B6: the tune's B). */
 export function waterGlint(pan = 0): OneShot {
   return (ctx, dest) => {
-    bell(ctx, dest, 1975.5, 0.012, pan, 2.6, 4200, 0);
-    bell(ctx, dest, 1975.5, 0.005, pan, 2.2, 3000, 0.42);
+    bell(ctx, dest, 1975.53, 0.012, pan, 2.6, 4200, 0);
+    bell(ctx, dest, 1975.53, 0.005, pan, 2.2, 3000, 0.42);
   };
 }
 
 /** The chime stirring before it rings (stillness building in the clearing). */
 export function chimeStir(pan = 0, gain = 0.01): OneShot {
   return (ctx, dest) => {
-    const f = [1318.5, 1480, 1661.2][Math.floor(Math.random() * 3)];
+    const f = [1174.66, 1318.51, 1567.98][Math.floor(Math.random() * 3)]; // D6 E6 G6
     bell(ctx, dest, f, gain, pan, 2.4, 3200, 0);
   };
 }

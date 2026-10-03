@@ -80,7 +80,8 @@ export function bell(
   window.setTimeout(() => p.disconnect(), (decay + when + 0.6) * 1000);
 }
 
-const PENTA = [1046.5, 1174.7, 1396.9, 1568.0, 1760.0, 2093.0];
+/** The chime's rods: G major pentatonic, high (D6 E6 G6 A6 B6 D7), in key with the tune's G–D–B. */
+const PENTA = [1174.66, 1318.51, 1567.98, 1760.0, 1975.53, 2349.32];
 
 /** Wind chime: a cascade of rods. */
 export function windChime(ctx: AudioContext, dest: AudioNode, gain = 0.06, pan = 0, strikes = 7): void {
@@ -92,7 +93,7 @@ export function windChime(ctx: AudioContext, dest: AudioNode, gain = 0.06, pan =
   }
 }
 
-/** Distant single rod of the chime (the "faint bell" of the sound trail). */
+/** Distant single rod of the chime (the "faint bell" of the sound trail): G6. */
 export function distantBell(ctx: AudioContext, dest: AudioNode, gain: number, pan: number): void {
   bell(ctx, dest, PENTA[2], gain, pan, 4, 2600);
 }
@@ -238,7 +239,7 @@ export function stoneRise(ctx: AudioContext, dest: AudioNode, i: number, pan: nu
   bell(ctx, dest, PENTA[i % PENTA.length] / 2, 0.025, pan, 3, 3000, 0.05);
 }
 
-/** Tiny UI tick for the interact prompt. */
+/** Tiny UI tick for the interact prompt (A6). */
 export function softTick(ctx: AudioContext, dest: AudioNode): void {
   bell(ctx, dest, 1760, 0.012, 0, 0.8, 3000);
 }

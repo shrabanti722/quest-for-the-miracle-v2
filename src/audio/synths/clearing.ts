@@ -1,7 +1,7 @@
 /**
  * The Clearing's own sounds: leaves settling, a glint for each star in the pool,
  * and a warm, restrained swell when the light becomes visible within the traveller.
- * Used via audio.play(bus, shot). The chime itself is the shared motif.
+ * Used via audio.play(bus, shot). The tune itself is shared (WorldScene.motif); all in G major / E minor.
  */
 import type { OneShot } from '../AudioDirector';
 import { loopSource } from './noise';
@@ -34,7 +34,7 @@ export function leafSettle(pan = 0, gain = 0.01): OneShot {
   };
 }
 
-/** The light within: an E-major chord that opens slowly and stays restrained. */
+/** The light within: a G-major chord (G D G B D) that opens slowly under the awakening (the tune's key). */
 export const warmBloom: OneShot = (ctx, dest) => {
   const t = ctx.currentTime + 0.05;
   const attack = 3.5;
@@ -52,11 +52,11 @@ export const warmBloom: OneShot = (ctx, dest) => {
   lp.connect(m).connect(dest);
   const end = t + attack + hold + rel + 0.2;
   for (const [f, a] of [
-    [164.81, 0.5],
-    [246.94, 0.32],
-    [329.63, 0.3],
-    [415.3, 0.16],
-    [493.88, 0.12],
+    [196.0, 0.5],
+    [293.66, 0.32],
+    [392.0, 0.3],
+    [493.88, 0.16],
+    [587.33, 0.12],
   ] as const) {
     for (const det of [-0.0025, 0.0025]) {
       const o = ctx.createOscillator();
