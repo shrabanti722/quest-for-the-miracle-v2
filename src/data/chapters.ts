@@ -22,7 +22,7 @@ export const CHAPTERS: Record<WorldKey, Chapter> = {
     world: 'forest',
     name: 'Forest of Whispers',
     to: 'the forest',
-    describe: 'A green forest full of birdsong and drifting petals. Fireflies glimmer off the trail, and somewhere ahead a wind chime hangs from the low branch of a giant mossy tree.',
+    describe: 'A forest trailhead in bright light under a deep blue sky, with tall rounded rock pillars, blossom trees and drifting petals. An older traveller rests by the path, a small brook runs beside it, and somewhere ahead a wind chime hangs from the low branch of an old pine.',
   },
   lake: {
     world: 'lake',

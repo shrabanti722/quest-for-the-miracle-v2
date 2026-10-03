@@ -1,13 +1,15 @@
 /**
- * Forest of Whispers. GDD §3 "Forest of Whispers", board-01 (top half).
+ * Forest of Whispers (v2.1): v1's forest, compressed to 2600 px, under the cosmic-day sky.
+ * GDD §3 "Forest of Whispers"; docs/CHANGES-v2.1.md rules 2, 3, 7.
  *
- * A main trail with two short optional spurs, then the chime clearing:
- *   - whispering glimmers: warm gold fireflies scattered off the trail; two small groups
- *     drift ahead of the traveller to lead into the spurs (never away from them)
- *   - spur A (upper bank): a short climb to a mossy ledge of flowers. Examine (or a short
- *     pause there) → a few fireflies rise from the flowers, then drift back toward the trail
- *   - spur B (lower bank): a pebble bank at the stream. Examine (or a pause) → the warm
- *     light flickers in the water and is gone (with the faint motif)
+ * The journey begins here, at v1's trailhead (the start screen sits over it):
+ *   - the older traveller (v1's lines): greets the traveller as they come near
+ *     ("They say the Miracle is beyond the mountain." / "If you find it, you will know.");
+ *     Talk repeats them
+ *   - whispering glimmers: warm gold fireflies off the trail; a small group drifts ahead to
+ *     the brook beside the path
+ *   - the brook: Examine (or a short pause beside it) → the warm light flickers in the
+ *     water and is gone (with the faint motif). On the path itself: no detour.
  *   - anywhere on the trail, stopping lets the forest quiet: the ambience softens and a
  *     faint chime is heard toward the clearing; gold glimmers trace the way (visual cue)
  *   - Discovery 'forest-chime' (3 s still in the chime clearing, Listen, or Show the way):
@@ -19,21 +21,22 @@
  * Quiet surprise: while the traveller stands in the clearing, the chime stirs before it
  * is touched, and the paper slip turns toward them.
  *
- * Cyan appears only in the seven fireflies around the chime. The spurs are optional and
- * not saved (they are small, repeatable responses, not reveals).
+ * Walk (150 px/s): spawn 150 → traveller 470 (~2 s) → brook light 1150 (~4.5 s) → chime 2140
+ * (~6.5 s) → exit 2510 (~2.5 s). Cyan appears only in the seven fireflies around the chime.
  */
 import Phaser from 'phaser';
 import { audio, type Material } from '../audio/AudioDirector';
 import type { Bed } from '../audio/synths/beds';
-import { brook, chimeStir, glimmerRise, waterGlint } from '../audio/synths/forest';
+import { brook, chimeStir, waterGlint } from '../audio/synths/forest';
 import { VISTA_ZOOM } from '../core/CameraRig';
+import type { CosmicOpts } from '../core/CosmicSky';
 import { Discovery, type StartHow } from '../core/Discovery';
 import type { Zone } from '../core/Interactables';
 import type { Mote } from '../core/Particles';
 import { services } from '../core/services';
 import { settings } from '../core/Settings';
 import type { WarmLight } from '../core/WarmLight';
-import { WorldScene } from '../core/WorldScene';
+import { WorldScene, type Npc } from '../core/WorldScene';
 import { FOREST_POINTS, type ForestPoints, type Pt } from '../data/worlds';
 import { LINES } from '../data/lines';
 import { FOREST_TEXT } from '../data/text/forest';
@@ -76,18 +79,12 @@ interface Fly {
   fade: number;
 }
 
-const ramp = (x: number, x0: number, x1: number, w: number): number => {
-  const s = (a: number, b: number, v: number) => {
-    const t = Phaser.Math.Clamp((v - a) / (b - a), 0, 1);
-    return t * t * (3 - 2 * t);
-  };
-  return s(x0, x0 + w, x) * (1 - s(x1 - w, x1, x));
-};
-
 export class ForestScene extends WorldScene {
   readonly world = 'forest' as const;
   readonly soundscape = 'forest' as const;
   override readonly stillThreshold = 2;
+  /** the reference cosmic sky: default twinkle and shooting stars */
+  protected override cosmic: CosmicOpts = { twinkle: 1 };
 
   private P!: ForestPoints;
   private chime!: Chime;
@@ -98,14 +95,12 @@ export class ForestScene extends WorldScene {
   private exitMist: Mote[] = [];
   private exitLight!: WarmLight;
   private streamLight!: WarmLight;
-  private leadA: Mote[] = [];
-  private leadB: Mote[] = [];
-  private ledA = false;
-  private ledB = false;
-  private flowerZone!: Zone;
-  private bankZone!: Zone;
-  private flowerStill = false;
-  private bankStill = false;
+  private lead: Mote[] = [];
+  private led = false;
+  private glintZone!: Zone;
+  private glintStill = false;
+  private npc!: Npc;
+  private greeted = 0;
   private heardBell = false;
   private listening = false;
   private bellTimer = 0;
@@ -113,8 +108,6 @@ export class ForestScene extends WorldScene {
   private stirTimer = 0;
   private brookBed: Bed | null = null;
   private stirStep = 0;
-  /** cool canopy shade at the trailhead (continuity with the dusk village), lifting into golden light */
-  private shade!: Phaser.GameObjects.Rectangle;
 
   constructor() {
     super('Forest');
@@ -125,12 +118,10 @@ export class ForestScene extends WorldScene {
     this.flies = [];
     this.linesK = 0;
     this.exitMist = [];
-    this.leadA = [];
-    this.leadB = [];
-    this.ledA = false;
-    this.ledB = false;
-    this.flowerStill = false;
-    this.bankStill = false;
+    this.lead = [];
+    this.led = false;
+    this.glintStill = false;
+    this.greeted = 0;
     this.heardBell = false;
     this.listening = false;
     this.bellTimer = 0;
@@ -144,33 +135,18 @@ export class ForestScene extends WorldScene {
     const pts = this.layout.points as unknown as Partial<ForestPoints>;
     this.P = { ...FOREST_POINTS, ...pts } as ForestPoints;
     const P = this.P;
-    this.wash.setAlpha(0.12);
-    this.vignette.setAlpha(0.34);
-    this.shade = this.add.rectangle(0, 0, 100, 100, 0x8c92c6).setOrigin(0, 0).setDepth(109).setBlendMode(Phaser.BlendModes.MULTIPLY);
-    // the trailhead lantern (as in the village) keeps its warm glow above the shade
-    this.add
-      .image(P.lantern.x, P.lantern.y, 'common:orb')
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setTint(0xffc46a)
-      .setAlpha(0.55)
-      .setScale(90 / 64 / this.Q)
-      .setDepth(109.5);
+
+    // the older traveller at the trailhead (v1): greets on approach, Talk repeats
+    this.npc = this.addNpc(P.npc.x, P.npc.y, FOREST_TEXT.npc, true, FOREST_TEXT.travellerName);
 
     this.particles.wind = 30;
-    this.particles.setPetals(26);
+    this.particles.setPetals(30);
 
     // whispering glimmers: warm gold fireflies off the trail (they compete for attention)
-    for (const [x, y, n] of [
-      [700, 470, 3],
-      [1880, 480, 3],
-      [2980, 470, 3],
-      [3950, 500, 2],
-    ] as const)
-      this.particles.fireflies(x, y, n, 160, false, 38).forEach((m) => m.img.setTint(GOLD));
-    // two small groups that lead into the spurs
-    this.leadA = this.particles.fireflies(P.flowers.x0 - 140, 548, 4, 70, false, 52);
-    this.leadB = this.particles.fireflies(P.bank.x0 - 120, 600, 4, 70, false, 52);
-    [...this.leadA, ...this.leadB].forEach((m) => {
+    P.glimmers.forEach((g, i) => this.particles.fireflies(g.x, g.y, i % 2 ? 2 : 3, 150, false, 38).forEach((m) => m.img.setTint(GOLD)));
+    // a small group that drifts ahead to the brook beside the path
+    this.lead = this.particles.fireflies(P.glint.x - 420, 560, 4, 70, false, 52);
+    this.lead.forEach((m) => {
       m.img.setTint(GOLD);
       m.converges = false;
     });
@@ -192,41 +168,31 @@ export class ForestScene extends WorldScene {
       this.flies.push({ img, x: ax, y: ay, ax, ay, a: 0.35, phase: Math.random() * 10, hold: 0, fade: 1 });
     }
 
-    // the warm light: in the stream at spur B (hidden), and beyond the exit mist once open
-    this.streamLight = this.warmLight(P.bank.x + 40, P.bank.y + 8, { size: 48, depth: 41, intensity: 0, pulse: 0.35, period: 3.2 });
-    this.exitLight = this.warmLight(P.exitMist.x + 150, 500, { size: 70, depth: 55, intensity: 0, pulse: 0.3 });
+    // the warm light: in the brook beside the path (hidden), and beyond the exit mist once open
+    this.streamLight = this.warmLight(P.glint.x + 20, P.glint.y + 4, { size: 48, depth: 41, intensity: 0, pulse: 0.35, period: 3.2 });
+    this.exitLight = this.warmLight(P.exitMist.x + 90, 500, { size: 70, depth: 55, intensity: 0, pulse: 0.3 });
 
-    // the exit is veiled in mist until the chime is heard
+    // the exit is veiled in luminous mist until the chime is heard (see-through, not a wall)
     const mx = P.exitMist.x;
     this.exitMist = [
-      ...this.particles.mist(mx, P.exitMist.y - 30, 7, 240, 1.2, 0.9, 56),
-      ...this.particles.mist(mx + 60, P.exitMist.y - 130, 5, 300, 1.4, 0.8, 56),
-      ...this.particles.mist(mx - 40, P.exitMist.y + 40, 4, 200, 1.0, 0.85, 57),
+      ...this.particles.mist(mx, P.exitMist.y - 30, 7, 240, 1.2, 0.62, 56),
+      ...this.particles.mist(mx + 60, P.exitMist.y - 130, 5, 300, 1.4, 0.5, 56),
+      ...this.particles.mist(mx - 40, P.exitMist.y + 40, 4, 200, 1.0, 0.6, 57),
     ];
     this.exitMist.forEach((m) => {
       m.converges = false;
-      m.img.setTint(0xfff6ea);
+      m.img.setTint(0xfff0e2);
     });
     this.exitOpen = false;
 
-    // the optional spurs (small, repeatable responses; not reveals)
-    this.flowerZone = this.interact.add({
-      id: 'forest-flowers',
-      x: P.flowers.x,
-      y: P.flowers.y + 6,
-      r: 110,
-      label: LINES.verbs.examine,
-      promptY: P.flowers.y - 60,
-      enabled: true,
-      onInteract: () => this.flowersRise(),
-    });
-    this.bankZone = this.interact.add({
+    // the brook beside the path (a small, repeatable response; not a reveal)
+    this.glintZone = this.interact.add({
       id: 'forest-stream',
-      x: P.bank.x,
-      y: P.bank.y - 6,
-      r: 110,
+      x: P.glint.x,
+      y: 612,
+      r: 120,
       label: LINES.verbs.examine,
-      promptY: P.bank.y - 64,
+      promptY: P.glint.y + 10,
       enabled: true,
       onInteract: () => this.streamGlint(),
     });
@@ -244,27 +210,19 @@ export class ForestScene extends WorldScene {
       restore: () => this.showSolved(),
     });
 
+    // route: talk to the older traveller, examine the stream, the chime, continue
+    const def = this.defaultA11y();
+    const talk = def.filter((a) => a.label === LINES.talkTo(FOREST_TEXT.travellerName));
     this.registerA11y([
-      { label: FOREST_TEXT.examineFlowers, run: () => this.visit(this.flowerZone, P.flowers.x - 20, P.flowers.y + 4) },
-      { label: FOREST_TEXT.examineStream, run: () => this.visit(this.bankZone, P.bank.x - 10, P.bank.y) },
-      ...this.defaultA11y(),
+      ...talk,
+      { label: FOREST_TEXT.examineStream, run: () => this.visit(this.glintZone, P.glint.x - 10, 616) },
+      ...def.filter((a) => !talk.includes(a)),
     ]);
   }
 
-  /** Accessible route for a spur: walk there, then examine. */
+  /** Accessible route for the brook: walk there, then examine. */
   private async visit(z: Zone, x: number, y: number): Promise<void> {
     if (await this.autoWalkTo(x, y)) z.onInteract();
-  }
-
-  // ------------------------------------------------------------------ walkable band
-  /** The band widens at the two spurs: up onto the flower ledge, down onto the pebble bank. */
-  protected override bandAt(x: number): [number, number] {
-    const [a, b] = this.layout?.band ?? [540, 630];
-    const P = this.P;
-    if (!P) return [a, b];
-    const up = ramp(x, P.flowers.x0, P.flowers.x1, 80);
-    const dn = ramp(x, P.bank.x0, P.bank.x1, 80);
-    return [a - (a - P.flowers.y) * up, b + (P.bank.y - b) * dn];
   }
 
   protected override constrain(x: number, y: number, px: number, py: number): { x: number; y: number } {
@@ -276,57 +234,32 @@ export class ForestScene extends WorldScene {
     return c;
   }
 
-  protected material(x: number, y: number): Material {
-    const P = this.P;
-    if (y > 640 && x > P.bank.x0 && x < P.bank.x1) return 'stone';
+  protected material(_x: number, y: number): Material {
     return y > 566 && y < 614 ? 'dirt' : 'grass';
   }
 
-  // ------------------------------------------------------------------ spurs
-  private flowersRise(): void {
-    const P = this.P;
-    this.flowerZone.enabled = false;
-    this.time.delayedCall(6000, () => (this.flowerZone.enabled = true));
-    audio.play('sfx', glimmerRise(this.panTo(P.flowers.x)));
-    services.overlay.caption(FOREST_TEXT.capRise);
-    const reduced = settings.data.reducedMotion;
-    for (let i = 0; i < 7; i++) {
-      const sx = P.flowers.x + Phaser.Math.Between(-90, 100);
-      const sy = P.flowers.y - 4 + Phaser.Math.Between(-12, 10);
-      const img = this.add
-        .image(sx, sy, 'common:firefly')
-        .setBlendMode(Phaser.BlendModes.ADD)
-        .setTint(GOLD)
-        .setDepth(56)
-        .setScale((1.3 + Math.random() * 0.6) / this.Q)
-        .setAlpha(0);
-      const back = i < 3; // three of them drift back down toward the main trail
-      const tx = back ? P.flowers.x1 + 80 + i * 70 : sx + Phaser.Math.Between(-40, 40);
-      const ty = back ? 560 : sy - Phaser.Math.Between(110, 200);
-      this.tweens.add({ targets: img, alpha: 0.95, duration: 500, delay: i * 140 });
-      this.tweens.add({
-        targets: img,
-        x: tx,
-        y: back ? sy - 90 : ty,
-        duration: reduced ? 1200 : 2600 + i * 200,
-        delay: i * 140,
-        ease: 'Sine.easeOut',
-        onComplete: () => {
-          if (back) this.tweens.add({ targets: img, x: tx + 60, y: ty, duration: reduced ? 900 : 2200, ease: 'Sine.easeInOut' });
-          this.tweens.add({ targets: img, alpha: 0, delay: back ? 1800 : 400, duration: 1400, onComplete: () => img.destroy() });
-        },
+  // ------------------------------------------------------------------ the trailhead
+  /** The older traveller greets the traveller as they come near (once), then says the second line. */
+  private updateGreeting(): void {
+    if (!this.entered || this.transitioning) return;
+    const d = Math.abs(this.player.x - this.npc.x);
+    if (this.greeted === 0 && d < 200) {
+      this.greeted = 1;
+      this.talk(this.npc);
+      this.time.delayedCall(5600, () => {
+        // still nearby and has not asked again: the second line
+        if (this.npc.idx === 1 && Math.abs(this.player.x - this.npc.x) < 320) this.talk(this.npc);
       });
     }
-    // the leading glimmers settle and fade once they have been followed
-    this.leadA.forEach((m) => (m.baseAlpha = 0.4));
   }
 
+  // ------------------------------------------------------------------ the brook
   private streamGlint(): void {
     const P = this.P;
-    this.bankZone.enabled = false;
-    this.time.delayedCall(6000, () => (this.bankZone.enabled = true));
+    this.glintZone.enabled = false;
+    this.time.delayedCall(6000, () => (this.glintZone.enabled = true));
     const l = this.streamLight;
-    l.setPosition(P.bank.x + Phaser.Math.Between(10, 60), P.bank.y + 8);
+    l.setPosition(P.glint.x + Phaser.Math.Between(-10, 50), P.glint.y + 4);
     this.tweens.killTweensOf(l);
     l.intensity = 0;
     const reduced = settings.data.reducedMotion;
@@ -346,10 +279,10 @@ export class ForestScene extends WorldScene {
     audio.play('sfx', waterGlint(this.panTo(l.x)));
     this.time.delayedCall(300, () => this.motif('faint', l.x));
     services.overlay.caption(FOREST_TEXT.capStream);
-    this.leadB.forEach((m) => (m.baseAlpha = 0.4));
+    this.lead.forEach((m) => (m.baseAlpha = 0.4));
   }
 
-  /** The leading glimmers drift into the spurs as the traveller approaches. */
+  /** The leading glimmers drift to the brook as the traveller approaches. */
   private updateLeads(): void {
     const P = this.P;
     const lead = (group: Mote[], to: Pt, spread: number) =>
@@ -358,20 +291,19 @@ export class ForestScene extends WorldScene {
         const ty = to.y + Phaser.Math.Between(-16, 10);
         this.tweens.add({ targets: m, ax: tx, ay: ty, duration: 2600 + i * 500, delay: i * 350, ease: 'Sine.easeInOut' });
       });
-    if (!this.ledA && this.player.x > P.flowers.x0 - 330) {
-      this.ledA = true;
-      lead(this.leadA, { x: P.flowers.x, y: P.flowers.y - 34 }, 40);
-    }
-    if (!this.ledB && this.player.x > P.bank.x0 - 320) {
-      this.ledB = true;
-      lead(this.leadB, { x: P.bank.x + 30, y: P.bank.y - 16 }, 36);
+    if (!this.led && this.player.x > P.glint.x - 520) {
+      this.led = true;
+      lead(this.lead, { x: P.glint.x + 30, y: P.glint.y - 22 }, 36);
     }
   }
 
   // ------------------------------------------------------------------ listening anywhere
   protected override onStillReached(): void {
-    // in the clearing itself the Discovery's own stillness response takes over
-    if (this.chimeFound.resolved || this.player.x < 500 || this.chimeFound.inZone(this.player.x, this.player.y)) return;
+    // in the clearing itself the Discovery's own stillness response takes over; beside the
+    // brook its own small response does; at the trailhead the older traveller speaks
+    const P = this.P;
+    if (this.chimeFound.resolved || this.player.x < P.npc.x + 160 || this.chimeFound.inZone(this.player.x, this.player.y)) return;
+    if (Math.abs(this.player.x - P.glint.x) < 150) return;
     this.listening = true;
     audio.duck('ambience', 0.35, 1.6);
     this.bellTimer = 0.2;
@@ -540,26 +472,18 @@ export class ForestScene extends WorldScene {
   protected sceneUpdate(dt: number): void {
     const P = this.P;
     const reduced = settings.data.reducedMotion;
-    const v = this.rig.view();
-    const sh = 1 - Phaser.Math.Clamp((this.rig.cx - 700) / 900, 0, 1);
-    this.shade.setPosition(v.x - 2, v.y - 2).setScale((v.w + 4) / 100, (v.h + 4) / 100).setAlpha(0.42 * sh * sh * (3 - 2 * sh)).setVisible(sh > 0.001);
     this.chime.update(dt);
     this.updateLeads();
+    this.updateGreeting();
 
-    // a short pause in a spur also gets its response (once per visit)
+    // a short pause beside the brook also gets its response (once per visit)
     const still = this.stillness.stillFor > 1.6;
-    const onLedge = this.player.y < P.flowers.y + 22 && Math.abs(this.player.x - P.flowers.x) < 140;
-    if (onLedge && still && !this.flowerStill && this.flowerZone.enabled) {
-      this.flowerStill = true;
-      this.flowersRise();
-    }
-    if (!onLedge) this.flowerStill = false;
-    const onBank = this.player.y > P.bank.y - 48 && Math.abs(this.player.x - P.bank.x) < 140;
-    if (onBank && still && !this.bankStill && this.bankZone.enabled) {
-      this.bankStill = true;
+    const byBrook = Math.abs(this.player.x - P.glint.x) < 140;
+    if (byBrook && still && !this.glintStill && this.glintZone.enabled) {
+      this.glintStill = true;
       this.streamGlint();
     }
-    if (!onBank) this.bankStill = false;
+    if (!byBrook) this.glintStill = false;
 
     // cyan fireflies around the chime: wander, or hold their place in the constellation
     for (const f of this.flies) {
@@ -618,8 +542,8 @@ export class ForestScene extends WorldScene {
     if (this.brookBed) {
       const x = this.player.x;
       const d = x < P.stream.x0 ? P.stream.x0 - x : x > P.stream.x1 ? x - P.stream.x1 : 0;
-      const bank = Phaser.Math.Clamp((this.player.y - 600) / 80, 0, 1) * 0.3;
-      this.brookBed.setLevel?.(Phaser.Math.Clamp(1 - d / 700, 0, 1) * (0.7 + bank));
+      const bank = Phaser.Math.Clamp((this.player.y - 590) / 40, 0, 1) * 0.3;
+      this.brookBed.setLevel?.(Phaser.Math.Clamp(1 - d / 600, 0, 1) * (0.7 + bank));
     }
   }
 }

@@ -48,25 +48,33 @@ export interface Span {
 }
 
 export interface ForestPoints {
-  /** where the chime hangs (from the low branch of the giant mossy tree) */
+  /** the older traveller at the trailhead (v1's lines) */
+  npc: Pt;
+  /** where the chime's cord meets the old pine's low branch */
   chime: Pt;
+  /** the old pine (trunk base) */
   tree: Pt;
-  flowers: Pt & Span;
-  bank: Pt & Span;
+  /** the brook in the meadow below the path */
   stream: Span & { y: number };
-  cairns: { x: number }[];
+  /** the warm light in the brook, beside the path */
+  glint: Pt;
+  /** whispering gold fireflies off the trail */
+  glimmers: Pt[];
   exitMist: Pt;
-  lantern: Pt;
 }
 export const FOREST_POINTS: ForestPoints = {
-  chime: { x: 3668, y: 318 },
-  tree: { x: 3470, y: 548 },
-  flowers: { x: 1360, y: 486, x0: 1240, x1: 1500 },
-  bank: { x: 2510, y: 680, x0: 2370, x1: 2650 },
-  stream: { x0: 1860, x1: 3420, y: 662 },
-  cairns: [{ x: 2900 }, { x: 3150 }, { x: 3360 }, { x: 3590 }],
-  exitMist: { x: 4210, y: 560 },
-  lantern: { x: 300, y: 492 },
+  npc: { x: 470, y: 578 },
+  chime: { x: 2140, y: 318 },
+  tree: { x: 1975, y: 548 },
+  stream: { x0: 760, x1: 1600, y: 646 },
+  glint: { x: 1150, y: 664 },
+  glimmers: [
+    { x: 560, y: 470 },
+    { x: 1300, y: 486 },
+    { x: 1820, y: 470 },
+    { x: 2320, y: 500 },
+  ],
+  exitMist: { x: 2430, y: 560 },
 };
 
 export interface LakePoints {
@@ -155,12 +163,12 @@ const world = (key: WorldKey, b: Base, extra: LayerDef[] = []): Omit<WorldLayout
 /** Mirrors public/assets/<world>/layout.json (width, band, spawn, exit, tint, points). */
 const DEFAULTS: Record<WorldKey, Omit<WorldLayout, 'fromFile'>> = {
   forest: world('forest', {
-    width: 4400,
+    width: 2600,
     height: 720,
     band: [540, 630],
-    spawn: { x: 160, y: 590 },
-    exit: { x: 4290 },
-    tint: { ambient: '#fff2d4', shadow: '#2a3420' },
+    spawn: { x: 150, y: 590 },
+    exit: { x: 2510 },
+    tint: { ambient: '#ffe9d2', shadow: '#2e2a62' },
     points: { ...FOREST_POINTS },
   }),
   lake: world('lake', {
