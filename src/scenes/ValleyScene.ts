@@ -95,6 +95,8 @@ export class ValleyScene extends WorldScene {
   private flowerGlow!: Phaser.GameObjects.Image;
   private seatGlow!: Phaser.GameObjects.Image;
   private quietGround!: Phaser.GameObjects.Image;
+  /** a normal-blend pale-blue pool under the additive one (additive alone vanishes on the bright rock) */
+  private quietPool!: Phaser.GameObjects.Image;
   private beds: Bed[] = [];
   private stream: Bed | null = null;
   private bedsWanted = false;
@@ -206,7 +208,14 @@ export class ValleyScene extends WorldScene {
       .setDepth(46)
       .setAlpha(0);
 
-    // the quiet figure's steady light on the ground (grows a little with each loop)
+    // the quiet figure's steady light on the ground (grows a little with each loop): a pale-blue
+    // pool that reads on the daylight rock, with an additive bright core over it
+    this.quietPool = this.add
+      .image(P.quiet.x - 4, P.quiet.y - 3, 'common:orb')
+      .setTint(0x8fc2ff)
+      .setScale(2.2 / Q, 0.7 / Q)
+      .setDepth(46.05)
+      .setAlpha(0.1);
     this.quietGround = this.add
       .image(P.quiet.x - 4, P.quiet.y - 4, 'common:orb')
       .setBlendMode(Phaser.BlendModes.ADD)
@@ -367,7 +376,7 @@ export class ValleyScene extends WorldScene {
     this.quiet = new Double(this, 'quiet', P.quiet, [], Q);
     this.quiet.lift = QUIET_LIFT;
     this.quiet.alpha = 0.3;
-    this.quiet.glowLevel = 0.22;
+    this.quiet.glowLevel = 0.3;
   }
 
   private doubleEnv(vis: number): DoubleEnv {
@@ -552,8 +561,8 @@ export class ValleyScene extends WorldScene {
     services.overlay.hint(null);
     const P = this.P;
     // 1. within a second: the quiet figure's light answers, the familiar chime
-    this.tweens.add({ targets: this.quiet, glowLevel: 0.5, duration: reduced ? 300 : 900, ease: 'Sine.easeOut' });
-    this.tweens.add({ targets: this.quiet, glowLevel: 0.3, delay: 2600, duration: 2400, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: this.quiet, glowLevel: 0.62, duration: reduced ? 300 : 900, ease: 'Sine.easeOut' });
+    this.tweens.add({ targets: this.quiet, glowLevel: 0.42, delay: 2600, duration: 2400, ease: 'Sine.easeInOut' });
     this.lightRing(P.quiet.x - 20, P.quiet.y - 8, reduced ? 3 : 8, 3600, 46.2, 0xe6f2ff).setAlpha(0.3);
     this.time.delayedCall(350, () => this.motif('soft', P.quiet.x));
     // 2. the traveller sits beside the quiet figure (unless they choose to walk on)
@@ -577,10 +586,11 @@ export class ValleyScene extends WorldScene {
     });
     this.tweens.add({ targets: this.flowerGlow, alpha: 0.32, duration: dur, ease: 'Sine.easeInOut' });
     this.framing = 1;
-    // 4. the line, held until the traveller moves on or dismisses it
+    // 4. the line, held until the traveller moves on or dismisses it; high in the open sky, so
+    //    the opened path (the ledges and the lower path, low in the frame) stays in view
     this.time.delayedCall(reduced ? 900 : 2600, () => {
       if (this.lineShownAt >= 0) return;
-      void services.overlay.clue(VALLEY_TEXT.clue, { hold: true });
+      void services.overlay.clue(VALLEY_TEXT.clue, { hold: true, high: true });
       this.lineShownAt = this.sceneTime;
       services.overlay.describe(VALLEY_TEXT.srOpen);
     });
@@ -657,7 +667,10 @@ export class ValleyScene extends WorldScene {
     const target = this.opened ? 0.88 : [0.3, 0.5, 0.74][Math.min(2, this.loops)] + 0.22 * near + 0.12 * this.stillT;
     this.quietVis += (target - this.quietVis) * Math.min(1, dt * (reduced ? 4 : 0.9));
     this.quiet.alpha = this.quietVis;
-    this.quietGround.setAlpha(0.06 + 0.14 * this.quietVis).setScale((1.6 + 1.6 * this.quietVis) / this.Q, (0.5 + 0.45 * this.quietVis) / this.Q);
+    const gsx = (1.6 + 1.6 * this.quietVis) / this.Q;
+    const gsy = (0.5 + 0.45 * this.quietVis) / this.Q;
+    this.quietPool.setAlpha(0.1 + 0.32 * this.quietVis).setScale(gsx * 1.08, gsy * 1.1);
+    this.quietGround.setAlpha(0.12 + 0.4 * this.quietVis).setScale(gsx * 0.8, gsy * 0.8);
     if (!this.opened) {
       const patch = [44, 96, 140][Math.min(2, this.loops)] + 30 * near + 40 * this.stillT;
       this.fogState.patch += (patch - this.fogState.patch) * Math.min(1, dt * (reduced ? 4 : 0.7));
@@ -671,7 +684,7 @@ export class ValleyScene extends WorldScene {
         this.motifTimer = 12;
         this.motif(d < 400 ? 'soft' : 'faint', P.quiet.x);
         this.lightRing(P.quiet.x, P.quiet.y - 20, reduced ? 1.6 : 2.6, 2600, 50.2, 0xe8f3ff).setAlpha(0.3);
-        this.tweens.add({ targets: this.quiet, glowLevel: 0.48, duration: 500, yoyo: true, hold: 600, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: this.quiet, glowLevel: 0.58, duration: 500, yoyo: true, hold: 600, ease: 'Sine.easeInOut' });
         if (!this.capMotifShown) {
           this.capMotifShown = true;
           services.overlay.caption(VALLEY_TEXT.capMotif);
@@ -699,7 +712,7 @@ export class ValleyScene extends WorldScene {
     // the doubles
     const env = this.doubleEnv(1);
     for (const m of this.movers) {
-      env.vis = (this.opened ? 1 : 0.92) * (0.62 + 0.38 * Phaser.Math.Clamp((depthScale(m.y) - 0.72) / 0.28, 0, 1));
+      env.vis = (this.opened ? 1 : 0.94) * (0.78 + 0.22 * Phaser.Math.Clamp((depthScale(m.y) - 0.72) / 0.28, 0, 1));
       m.update(dt, env);
       const b = m.beckoning;
       if (b && !this.lastBeckon.get(m) && Math.abs(m.x - pl.x) < 650) audio.play('sfx', beckonAir(Phaser.Math.Clamp((m.x - pl.x) / 600, -1, 1)));

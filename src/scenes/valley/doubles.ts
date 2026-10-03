@@ -89,7 +89,7 @@ export function makeDoubleTextures(scene: Phaser.Scene, Q: number): void {
         o[i * 4] = 112 + 96 * L;
         o[i * 4 + 1] = 176 + 64 * L;
         o[i * 4 + 2] = 255;
-        o[i * 4 + 3] = 255 * a * (0.62 + 0.24 * L + 0.12 * (1 - v));
+        o[i * 4 + 3] = 255 * a * (0.68 + 0.22 * L + 0.1 * (1 - v));
       }
     }
     ctx.clearRect(0, 0, w, h);
@@ -124,10 +124,17 @@ export function makeDoubleTextures(scene: Phaser.Scene, Q: number): void {
         grid.set(key2, list);
       }
     }
+    // (a deeper blue halo under the ivory dots: the outline reads on the bright daylight meadow)
+    const r = Math.max(0.85, 0.95 * s);
+    ctx.fillStyle = 'rgba(64,128,250,0.55)';
+    for (let n = 0; n < dots.length; n += 2) {
+      ctx.beginPath();
+      ctx.arc(dots[n] + 0.5, dots[n + 1] + 0.5, r * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = 'rgba(242,251,255,1)';
-    ctx.shadowColor = 'rgba(84,150,255,0.95)';
-    ctx.shadowBlur = 2.6 * s;
-    const r = Math.max(0.75, 0.8 * s);
+    ctx.shadowColor = 'rgba(60,130,255,1)';
+    ctx.shadowBlur = 3.2 * s;
     for (let n = 0; n < dots.length; n += 2) {
       ctx.beginPath();
       ctx.arc(dots[n] + 0.5, dots[n + 1] + 0.5, r, 0, Math.PI * 2);
@@ -201,7 +208,7 @@ export class Double {
   /** visual lift (the quiet one sits on the rock) */
   lift = 0;
   /** brightness of the glow (0..1) */
-  glowLevel = 0.3;
+  glowLevel = 0.42;
   readonly root: Phaser.GameObjects.Container;
   readonly body: Phaser.GameObjects.Image;
   /** the same figure drawn additively: makes the body read as light, not paint */
@@ -420,9 +427,9 @@ export class Double {
       .setScale(this.body.scaleX, this.body.scaleY)
       .setY(this.body.y)
       .setRotation(this.tilt)
-      .setAlpha(0.3 * a);
+      .setAlpha(0.36 * a);
     const beck = step?.kind === 'pause' && step.act === 'beckon' ? 0.12 * Math.max(0, Math.sin(this.beckonT * 3)) : 0;
-    this.aura.setY(-24 - this.lift).setAlpha(0.3 * a);
+    this.aura.setY(-24 - this.lift).setAlpha(0.46 * a);
     this.glow
       .setY(-22 - this.lift)
       .setAlpha(Math.min(1, (this.glowLevel + beck) * a))
