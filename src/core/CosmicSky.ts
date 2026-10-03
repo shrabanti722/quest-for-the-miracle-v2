@@ -86,11 +86,11 @@ const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
 
 /** Skyline cell size and the band of the sky it covers (design px). */
 const SKY_CELL = 8;
-const SKY_ROWS = 40; // 0..320
+const SKY_ROWS = 60; // 0..480 (shooting stars use the top ~180 px; landTop() reaches a low sun)
 
 /**
  * A coarse skyline per land layer: for every 8 px column, the highest y (design px, within
- * the top 320 px) where the layer is opaque. Built once from the layer tiles (each tile is
+ * the top 480 px) where the layer is opaque. Built once from the layer tiles (each tile is
  * drawn small into a scratch canvas, then read back).
  */
 function buildSkyline(textures: Phaser.Textures.TextureManager, layer: BuiltLayer): Float32Array {
@@ -108,7 +108,7 @@ function buildSkyline(textures: Phaser.Textures.TextureManager, layer: BuiltLaye
     scratch.width = n;
     scratch.height = SKY_ROWS;
     ctx.clearRect(0, 0, n, SKY_ROWS);
-    // the tile's top 320 design px (of 720) scaled into n x 40 cells
+    // the tile's top 480 design px (of 720) scaled into n x 60 cells
     ctx.drawImage(src, 0, 0, src.width, (src.height * (SKY_ROWS * SKY_CELL)) / 720, 0, 0, n, SKY_ROWS);
     const px = ctx.getImageData(0, 0, n, SKY_ROWS).data;
     for (let c = 0; c < n && c0 + c < cols; c++) {
@@ -194,6 +194,9 @@ export class CosmicSky {
   land: BuiltLayer[] = [];
   private skylines: { sf: number; line: Float32Array }[] | null = null;
   private D = 0;
+  /** how many shooting stars this sky has shown, and the last few paths (sky-layer px; dev checks) */
+  shown = 0;
+  readonly recent: [number, number, number, number][] = [];
 
   constructor(
     private scene: Phaser.Scene,
@@ -227,10 +230,14 @@ export class CosmicSky {
     }
   }
 
+  private lines(): { sf: number; line: Float32Array }[] {
+    if (!this.skylines) this.skylines = this.land.map((l) => ({ sf: l.def.scrollFactor, line: buildSkyline(this.scene.textures, l) }));
+    return this.skylines;
+  }
+
   /** Is the sky open at sky-layer point (x, y) right now (no land layer covers it)? */
   skyOpen(x: number, y: number, margin = 10): boolean {
-    if (!this.skylines) this.skylines = this.land.map((l) => ({ sf: l.def.scrollFactor, line: buildSkyline(this.scene.textures, l) }));
-    for (const { sf, line } of this.skylines) {
+    for (const { sf, line } of this.lines()) {
       // a layer is offset by D·(1 − sf): its local x for sky point x is x + D·sf
       const c = Math.floor((x + this.D * sf) / SKY_CELL);
       for (const k of [c - 1, c, c + 1]) {
@@ -238,6 +245,19 @@ export class CosmicSky {
       }
     }
     return true;
+  }
+
+  /**
+   * The top of the land at sky-layer x right now (design px, 8 px steps; 9999 = open sky down
+   * to y 480), e.g. to tell when a low sun has sunk behind a near rise.
+   */
+  landTop(x: number): number {
+    let top = 9999;
+    for (const { sf, line } of this.lines()) {
+      const c = Math.floor((x + this.D * sf) / SKY_CELL);
+      if (c >= 0 && c < line.length) top = Math.min(top, line[c]);
+    }
+    return top;
   }
 
   /** Postpone the next random shooting star by at least `seconds`. */
@@ -290,6 +310,9 @@ export class CosmicSky {
     this.root.add(img);
     this.streaks.push({ img, x0, y0, x1, y1, t: 0, dur: o.dur ?? 1.1 });
     this.next = rnd(...this.opts.every);
+    this.shown++;
+    this.recent.push([Math.round(x0), Math.round(y0), Math.round(x1), Math.round(y1)]);
+    if (this.recent.length > 12) this.recent.shift();
     return true;
   }
 
