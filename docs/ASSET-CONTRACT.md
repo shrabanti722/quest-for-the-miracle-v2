@@ -28,12 +28,18 @@ Journey order (v2.1, the Village was removed): forest → lake → mountain → 
     { "key": "fore",  "file": "fore.svg",  "scrollFactor": 1.25, "depth": 100, ... }    // sparse foreground framing, mostly transparent
   ],
   "points": {                    // world-specific anchors in ground-layer (scrollFactor 1) coordinates
-    // forest: "npc" {x,y}, "chime" {x,y}, "falseGlimmers": [{x,y},...], "hiddenLights": [{x,y},...], "exitMist": {x,y}
+    // forest (v2.1): "npc", "chime", "tree", "stream" {x0,x1,y}, "glint", "glimmers": [{x,y},...], "exitMist" (see data/worlds.ts)
     // lake:   "shore": {"x0":..,"x1":..}, "waterTop": y, "stones": [{x,y},...], "reflectionAxisY": y
     // clearing: "tree": {x,y}, "center": {x,y}
+  },
+  "cosmic": {                    // v2.1, optional: written by gen-art cosmic_sky() (docs/CHANGES-v2.1.md §C)
+    "horizon": 452, "band": 310, // the land line and the luminous band above it (sky-layer px)
+    "stars": [[x, y, r], ...],   // the brightest painted stars (the runtime twinkles them)
+    "milky": [x0, y0, x1, y1]    // the Milky Way's axis
   }
 }
 ```
+- v2.1: every sky is the shared cosmic sky (`cosmic_sky()` in `tools/gen-art.py`), opaque, no filters.
 - `sky` is opaque; every other layer is transparent PNG-style SVG (no background rect).
 - Layers ≥ 30 may use `<filter>` blur sparingly; far/mid use flat haze tints instead of blur (mobile raster cost).
 - Lake additionally ships `water.svg` (scrollFactor 1, depth 35, band of water between `waterTop` and 720) and the engine builds the reflection by flipping sky/far/mid.

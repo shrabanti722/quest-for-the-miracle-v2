@@ -171,3 +171,7 @@ Continuous run (stillness in forest / valley / clearing, verbs in village / moun
 - After a chapter transition keyboard focus lands on the Pause button (not on the first action of the new route); acceptable, but screen-reader users may want the new chapter's first action.
 - The held valley line is dismissed by any tap on it; on small touch screens it sits over the lower path, so the first tap after the reveal may only dismiss it.
 - `.claude/launch.json` still points at port 5180 (v1's).
+
+## 8. v2.1 (3 October 2026)
+
+`docs/CHANGES-v2.1.md` overrides this plan where they conflict (no village, v1's beginning and forest, cosmic-day sky in every world, compressed worlds, no civilization). Foundation done: the Village removed (save migration), v1's start screen in the cosmic palette, the shared cosmic sky (`cosmic_sky()` in `tools/gen-art.py`, `src/core/CosmicSky.ts`, airglow light defaults) and the forest rebuilt from v1 at 2600 px as the reference world. How to apply it to the other worlds: `docs/CHANGES-v2.1.md` §C.

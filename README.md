@@ -10,17 +10,17 @@ v1 lives in `../quest-for-the-miracle` (https://quest-for-the-miracle.netlify.ap
 
 | # | Chapter | What happens (discovery id) | The warm light | The motif |
 |---|---|---|---|---|
-| 1 | **Forest of Whispers** | Fireflies, flowers and a stream off the trail; a bamboo chime on a giant mossy tree. *Listen* / stand still: seven fireflies trace a shape toward the exit, the mist parts (`forest-chime`). | in the stream, then beyond the mist | faint at the stream, soft at the chime |
+| 1 | **Forest of Whispers** | v1's forest (rock pillars, blossom trees, bonsai pines). At the trailhead the older traveller: "They say the Miracle is beyond the mountain." / "If you find it, you will know." Gold glimmers; a brook beside the path; a bamboo chime on an old pine's low branch. *Listen* / stand still: seven fireflies trace a shape toward the exit, the mist parts (`forest-chime`). | in the brook, then beyond the mist | faint at the brook, soft at the chime |
 | 2 | **Lake of Reflections** | A starfield in the water under a cloudy sky. *Sit* / stand still on the shore: the ripples settle, the stepping stones show (`lake-settle`); *Touch the water* afterwards. | in the water; it leads the crossing | soft, as the water settles |
 | 3 | **Mountain of Echoes** | A golden-hour climb past wind ribbons and two overlooks to an empty lookout. *Sit* on the bench / *Examine* the view / stay: the frame widens, a constellation, the ribbon turns toward the valley (`mountain-summit`). | beside the traveller's shadow | soft, at the bench |
 | 4 | **Valley of Thoughts** | Doubles walk two looping paths around a split stone with one white flower ("This stone again."). *Sit* beside the quiet figure: the fog thins over a fourth path while the doubles keep walking; "Not every thought is a path." (`valley-path`). | (none: the quiet figure keeps a steady pale light) | faint / soft near the quiet one |
 | 5 | **The Silent Sky** | An open plateau. *Look up* / stay at the overlook: a constellation traces the journey, ending at a warm star; the final tree appears on the horizon (`sky-constellation`). Walking past shows a smaller version near the exit. | the end star | faint / soft with the constellation |
 | 6 | **The Clearing** | A lone great tree and a pool. *Sit* / stay at the stone (or *Continue*): Settle → Remember → Recognize → Meaning → Invitation (`clearing-light`). **Begin meditation** / **Stay in the clearing**; *Skip reveal* goes straight to the invitation. | within the traveller | soft, then full |
 
-GDD target 15–25 minutes with exploring; a straight scripted run that solves each world and walks on takes about 5 minutes (306 s).
+GDD target 15–25 minutes with exploring. v2.1 compresses every world (`docs/CHANGES-v2.1.md` §B); the forest takes about 25 s on a straight scripted run (was 45 s); the other worlds are being compressed.
 
 ## Stack
-Phaser 3 + TypeScript + Vite + vite-plugin-pwa. All art is procedural SVG (`tools/gen-art.py` + one builder per world in `tools/art/<world>.py`, writing `public/assets/<world>/*.svg` and `layout.json`); all audio is procedural Web Audio (`src/audio/`), in E major around the shared chime motif.
+Phaser 3 + TypeScript + Vite + vite-plugin-pwa. All art is procedural SVG (`tools/gen-art.py` + one builder per world in `tools/art/<world>.py`, writing `public/assets/<world>/*.svg` and `layout.json`; every sky comes from the shared `cosmic_sky()`, `docs/CHANGES-v2.1.md` §C); all audio is procedural Web Audio (`src/audio/`), in E major around the shared chime motif.
 
 ## Develop
 ```bash
@@ -50,7 +50,7 @@ No meditation URL configured (`window.MIRACLE_CONFIG.meditationUrl` or `?meditat
 `window.__quest` exposes the game, current scene (`scene()`), save, audio, overlay, the meditation service and `test.choice()` (an ending-style choice wired to the meditation service).
 
 ## Code map
-- `src/core/` engine + shared v2 systems: `WorldScene` (chapter entry, checkpoint, pause, auto-walk, accessible route, `warmLight`, `motif`), `Discovery` (stillness / verb / Show the way / restore), `Save`, `CameraRig`, `Player`, `Input`, `Particles`, `WarmLight`.
+- `src/core/` engine + shared v2 systems: `WorldScene` (chapter entry, checkpoint, pause, auto-walk, accessible route, `warmLight`, `motif`, `cosmic`), `CosmicSky` (v2.1: star twinkle + occasional shooting stars over every sky), `Discovery` (stillness / verb / Show the way / restore), `Save`, `CameraRig`, `Player`, `Input`, `Particles`, `WarmLight`.
 - `src/scenes/<World>Scene.ts` + `src/scenes/<world>/` one scene per chapter.
 - `src/data/chapters.ts` journey order, names, screen-reader descriptions; `lines.ts` shared UI copy; `text/<world>.ts` world copy; `worlds.ts` layout loader, point types and fallback layouts.
 - `src/ui/Overlay.ts` + `overlay.css` HUD (title card, clue / held clue, hint + Show the way, captions, Skip, pause menu, Resume screen, ending choice, accessible route); `TouchControls.ts`.
@@ -67,6 +67,7 @@ node tools/shot.mjs --port 5196 --prefix run- --steps "walk:2000,wait:9000,walk:
 Steps: `right|left|up|down:<ms>`, `key:<k>`, `wait:<ms>`, `shot:<name>`, `walk:<x>[:<y>]`, `click:<x>:<y>`, `text:<button label>`, `bg:<ms>` (tab hidden), `reload[:<query>]`, `begin[:<label>]`, `choice`, `js:<code>`, `log:<expr>`, `until:<expr>` (wait until true), `time:<label>` (seconds since Begin); escape commas in code as `\,`. Options: `--params`, `--keep-save`, `--no-begin`, `--size`, `--scale`, `--reduced`, `--out`, `--prefix`. Full list at the top of the file.
 
 ## Docs
+- `docs/CHANGES-v2.1.md` (the product owner's v2.1 changes; they override the GDD and the plan; §C = how to apply the cosmic sky to a world)
 - `docs/GDD-v0.2.md` (design), `docs/DIRECTION-v2.md`, concept boards in `docs/reference/v2/`
 - `docs/IMPLEMENTATION-PLAN-v2.md` (plan, Phase 1 notes = the shared API, Phase 3 integration notes = status and open issues)
 - `docs/WORLD-AGENT-BRIEF.md` (how the worlds were built)
