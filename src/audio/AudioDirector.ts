@@ -10,7 +10,7 @@
  * Audio starts only after `unlock()` is called from a user gesture.
  *
  * Shared v2.2 API:
- *   audio.motif(level, pan?, info?, variant?)  the recurring tune G4 → D5 → B4 on a soft flute
+ *   audio.motif(level, pan?, info?, variant?)  the recurring tune G4 → D5 → B4, whistled
  *                                 (synths/motif.ts). Only `Revelation` calls it (r.peak()): six times
  *                                 in the journey. Ducks the music + ambience beds to 0.5 for ~3 s;
  *                                 'full' adds the low swell; never stacks (a request within MOTIF_GAP s
