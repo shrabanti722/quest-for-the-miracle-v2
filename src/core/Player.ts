@@ -21,6 +21,8 @@ export class Player extends Phaser.Events.EventEmitter {
   vx = 0;
   vy = 0;
   facing = 1;
+  /** how long the traveller has drifted against their facing without input (s) */
+  private driftT = 0;
   maxSpeed = 150;
   frozen = false;
   sitting = false;
@@ -94,7 +96,15 @@ export class Player extends Phaser.Events.EventEmitter {
     }
     this.x = c.x;
     this.y = c.y;
-    if (Math.abs(this.vx) > 4) this.facing = Math.sign(this.vx);
+    // Facing follows the walking intent, not the velocity: a gust pushing the traveller back while
+    // they walk into it must not flip them every frame. Without input, a sustained drift turns them.
+    if (Math.abs(ix) > 0.15) {
+      this.facing = Math.sign(ix);
+      this.driftT = 0;
+    } else if (Math.abs(this.vx) > 30 && Math.sign(this.vx) !== this.facing) {
+      this.driftT += dt;
+      if (this.driftT > 0.25) this.facing = Math.sign(this.vx);
+    } else this.driftT = 0;
     if (this.speed > 6) this.sitting = false;
 
     // walk cycle
