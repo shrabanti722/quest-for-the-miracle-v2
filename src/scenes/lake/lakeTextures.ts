@@ -1,13 +1,13 @@
 /**
  * Runtime-painted lake textures (canvas 2D, seeded so they look the same every time):
  *
- *   lake:stars    the deep blue starfield / soft galaxy that lives *in the water*
+ *   lake:stars    the deep blue starfield / bright galaxy that lives *in the water*
  *                 (screen-space strip under the horizon, slightly wider than the view
  *                 for a little parallax; alpha ramps in below the horizon so the upper
- *                 water keeps the sunset reflection)
+ *                 water keeps the reflection of the horizon band)
  *   lake:glitter  warm sun glitter on the upper water, under the low sun
  *   lake:pstar    one reflected star of the stepping-stone line (glint + halo)
- *   lake:stone0-2 broad, flat stepping stones (moss on top, dusk rim light from the left)
+ *   lake:stone0-2 broad, flat stepping stones (pale stone, moss on top, warm rim light from the right)
  *
  * All are painted at Q (stones at Q × oversample) and drawn at 1/Q scale.
  */
@@ -67,71 +67,81 @@ function glintStar(ctx: CanvasRenderingContext2D, x: number, y: number, r: numbe
   ctx.restore();
 }
 
-/** Starfield strip: `w` × `h` design px (h = water band height). */
+/**
+ * Starfield strip: `w` × `h` design px (h = water band height). The lake holds a deeper,
+ * brighter sky than the one above it: a luminous galaxy in the colours of the sky's Milky
+ * Way (lavender veil, cyan edge, pink-ivory core) but stronger, dense fine stars and many
+ * glinting ones, over a deep blue that is never black. The top stays clear so the upper
+ * water keeps the reflection of the rose-lilac horizon band and the far shore.
+ */
 function paintStars(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   const R = rng(7331);
-  // deep blue body of the water, ramping in under the sunset reflection
+  // deep blue body of the water, ramping in under the reflected horizon band
   const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, 'rgba(26,28,84,0)');
-  bg.addColorStop(0.1, 'rgba(30,30,96,0.3)');
-  bg.addColorStop(0.3, 'rgba(20,26,92,0.85)');
-  bg.addColorStop(0.6, 'rgba(12,18,70,0.97)');
-  bg.addColorStop(1, 'rgba(7,10,44,1)');
+  bg.addColorStop(0, 'rgba(70,60,150,0)');
+  bg.addColorStop(0.1, 'rgba(56,52,146,0.35)');
+  bg.addColorStop(0.3, 'rgba(32,38,124,0.88)');
+  bg.addColorStop(0.6, 'rgba(22,30,104,0.97)');
+  bg.addColorStop(1, 'rgba(16,24,88,1)');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // soft galaxy: a band of glowing dust rising from lower left toward the right
+  // the galaxy: a broad band of glowing dust rising from lower left toward the right
   ctx.globalCompositeOperation = 'lighter';
-  const band = (t: number) => ({ x: w * (0.08 + 0.9 * t), y: h * (1.02 - 0.62 * t + 0.12 * Math.sin(t * 5.5)) });
-  for (let i = 0; i < 260; i++) {
+  const band = (t: number) => ({ x: w * (0.04 + 0.94 * t), y: h * (1.06 - 0.52 * t + 0.09 * Math.sin(t * 5.5)) });
+  for (let i = 0; i < 150; i++) {
+    const p = band(R());
+    blob(ctx, p.x + (R() - 0.5) * 40, p.y + (R() - 0.5) * 60, 60 + R() * 60, '116,112,224', 0.04 + R() * 0.03);
+  }
+  for (let i = 0; i < 300; i++) {
     const t = R();
     const p = band(t);
     const off = (R() - 0.5) * 70;
     const r = 18 + R() * 46;
     const pick = R();
-    const col = pick < 0.45 ? '92,110,230' : pick < 0.72 ? '150,104,214' : pick < 0.88 ? '205,180,255' : '240,140,200';
-    blob(ctx, p.x + (R() - 0.5) * 30, p.y + off, r, col, 0.08 + R() * 0.1);
+    const col = pick < 0.4 ? '165,150,244' : pick < 0.66 ? '134,214,255' : pick < 0.86 ? '214,196,255' : '255,156,206';
+    blob(ctx, p.x + (R() - 0.5) * 30, p.y + off + (pick >= 0.4 && pick < 0.66 ? -16 : 0), r, col, 0.06 + R() * 0.07);
   }
-  // brighter cores along the band
-  for (let i = 0; i < 40; i++) {
-    const p = band(0.15 + R() * 0.75);
-    blob(ctx, p.x, p.y + (R() - 0.5) * 18, 10 + R() * 22, '225,215,255', 0.12 + R() * 0.12);
+  // bright pink-ivory cores along the band
+  for (let i = 0; i < 44; i++) {
+    const p = band(0.12 + R() * 0.8);
+    blob(ctx, p.x, p.y + (R() - 0.5) * 16, 8 + R() * 18, R() < 0.7 ? '255,243,238' : '236,220,255', 0.1 + R() * 0.1);
   }
-  // dark dust lanes
+  // dark dust lanes (deep blue, not black)
   ctx.globalCompositeOperation = 'source-over';
   for (let i = 0; i < 40; i++) {
     const p = band(R());
-    blob(ctx, p.x, p.y + (R() - 0.5) * 22, 8 + R() * 18, '8,10,36', 0.18 + R() * 0.15);
+    blob(ctx, p.x, p.y + (R() - 0.5) * 22, 8 + R() * 18, '18,22,86', 0.2 + R() * 0.15);
   }
   ctx.globalCompositeOperation = 'lighter';
   // stars: denser near the band
-  const tones = ['255,255,255', '214,226,255', '190,205,255', '255,226,240', '255,244,226'];
-  for (let i = 0; i < 2600; i++) {
+  const tones = ['255,255,255', '223,230,255', '200,214,255', '255,228,242', '255,246,230', '190,240,255'];
+  for (let i = 0; i < 3400; i++) {
     let x = R() * w;
     let y = R() * h;
-    if (R() < 0.45) {
+    if (R() < 0.5) {
       const p = band(R());
-      x = p.x + (R() - 0.5) * 60;
-      y = p.y + (R() - 0.5) * 70;
+      x = p.x + (R() - 0.5) * 64;
+      y = p.y + (R() - 0.5) * 74;
     }
     const depth = y / h; // fewer, fainter near the horizon
     if (R() > 0.25 + depth) continue;
-    const r = 0.4 + R() * R() * 1.0;
-    ctx.fillStyle = `rgba(${tones[Math.floor(R() * tones.length)]},${(0.35 + R() * 0.6) * Math.min(1, depth * 1.6)})`;
+    const r = 0.4 + R() * R() * 1.1;
+    ctx.fillStyle = `rgba(${tones[Math.floor(R() * tones.length)]},${(0.4 + R() * 0.6) * Math.min(1, depth * 1.6)})`;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
-  for (let i = 0; i < 170; i++) {
+  for (let i = 0; i < 200; i++) {
     const x = R() * w;
     const y = h * (0.25 + R() * 0.75);
-    blob(ctx, x, y, 3 + R() * 3, '170,190,255', 0.3);
+    blob(ctx, x, y, 3 + R() * 3, '176,196,255', 0.32);
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
     ctx.beginPath();
-    ctx.arc(x, y, 0.8 + R() * 0.7, 0, Math.PI * 2);
+    ctx.arc(x, y, 0.8 + R() * 0.8, 0, Math.PI * 2);
     ctx.fill();
   }
-  for (let i = 0; i < 26; i++) glintStar(ctx, R() * w, h * (0.3 + R() * 0.65), 1.3 + R() * 1.4, 0.85);
+  for (let i = 0; i < 40; i++) glintStar(ctx, R() * w, h * (0.3 + R() * 0.65), 1.3 + R() * 1.6, 0.9, R() < 0.25 ? '210,246,255' : '255,255,255');
   ctx.globalCompositeOperation = 'destination-in';
   const m = ctx.createLinearGradient(0, 0, 0, h);
   m.addColorStop(0, 'rgba(0,0,0,0)');
@@ -154,36 +164,37 @@ function paintGlitter(ctx: CanvasRenderingContext2D, w: number, h: number): void
     const L = 4 + t * 26 * R() + 3;
     const a = (1 - t) * (0.25 + R() * 0.5);
     const g = ctx.createLinearGradient(x - L, 0, x + L, 0);
-    g.addColorStop(0, 'rgba(255,214,160,0)');
-    g.addColorStop(0.5, `rgba(255,224,180,${a})`);
-    g.addColorStop(1, 'rgba(255,214,160,0)');
+    g.addColorStop(0, 'rgba(255,222,206,0)');
+    g.addColorStop(0.5, `rgba(255,236,220,${a})`);
+    g.addColorStop(1, 'rgba(255,222,206,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x - L, y, L * 2, 0.8 + t * 1.4);
   }
   ctx.globalCompositeOperation = 'source-over';
 }
 
+/** A broad, flat stepping stone of pale stone in daylight (lit from the right, the low sun). */
 function paintStone(ctx: CanvasRenderingContext2D, seed: number, w: number, h: number): void {
   const R = rng(seed);
   const cx = w / 2;
   const rx = w * 0.38 * (0.92 + R() * 0.1);
   const ry = h * 0.26;
   const top = h * 0.36;
-  // contact shadow on the water
-  blob(ctx, cx + 6, top + ry * 1.6, rx * 1.15, '6,8,28', 0.55);
-  // body: a broad, rounded slab
+  // soft contact shadow on the water (deep blue, not black)
+  blob(ctx, cx - 6, top + ry * 1.6, rx * 1.15, '20,24,84', 0.5);
+  // body: a broad, rounded slab, cool lavender in its own shade
   const side = ctx.createLinearGradient(0, top, 0, top + ry * 2.1);
-  side.addColorStop(0, '#4a4360');
-  side.addColorStop(1, '#1d1a2c');
+  side.addColorStop(0, '#8a7cc0');
+  side.addColorStop(1, '#4a4290');
   ctx.fillStyle = side;
   ctx.beginPath();
   ctx.ellipse(cx, top + ry * 0.75, rx * 1.02, ry * 1.25, 0, 0, Math.PI * 2);
   ctx.fill();
-  // flat top, lit from the left
-  const g = ctx.createLinearGradient(cx - rx, top - ry, cx + rx, top + ry);
-  g.addColorStop(0, '#8a7e96');
-  g.addColorStop(0.45, '#5e566f');
-  g.addColorStop(1, '#3a344c');
+  // flat top, lit from the right
+  const g = ctx.createLinearGradient(cx + rx, top - ry, cx - rx, top + ry);
+  g.addColorStop(0, '#f8dcd0');
+  g.addColorStop(0.45, '#d2bacb');
+  g.addColorStop(1, '#9c8cc4');
   ctx.fillStyle = g;
   ctx.beginPath();
   const n = 14;
@@ -197,11 +208,11 @@ function paintStone(ctx: CanvasRenderingContext2D, seed: number, w: number, h: n
   }
   ctx.closePath();
   ctx.fill();
-  // moss patches
+  // moss patches (fresh green)
   for (let i = 0; i < 5; i++) {
     const a = R() * Math.PI * 2;
     const d = Math.sqrt(R()) * 0.7;
-    ctx.fillStyle = `rgba(${R() < 0.5 ? '64,78,58' : '86,98,68'},${0.5 + R() * 0.35})`;
+    ctx.fillStyle = `rgba(${R() < 0.5 ? '96,168,104' : '142,207,116'},${0.55 + R() * 0.35})`;
     ctx.beginPath();
     ctx.ellipse(cx + Math.cos(a) * rx * d, top + Math.sin(a) * ry * d - 1, 5 + R() * 10, 2 + R() * 3, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -210,17 +221,17 @@ function paintStone(ctx: CanvasRenderingContext2D, seed: number, w: number, h: n
   for (let i = 0; i < 26; i++) {
     const a = R() * Math.PI * 2;
     const d = Math.sqrt(R()) * 0.9;
-    ctx.fillStyle = R() < 0.5 ? 'rgba(40,36,58,0.4)' : 'rgba(210,196,210,0.25)';
+    ctx.fillStyle = R() < 0.5 ? 'rgba(110,96,170,0.35)' : 'rgba(255,240,232,0.4)';
     ctx.fillRect(cx + Math.cos(a) * rx * d, top + Math.sin(a) * ry * d, 1.2, 1);
   }
-  // warm rim light on the upper-left edge
-  ctx.strokeStyle = 'rgba(244,206,190,0.55)';
+  // warm rim light on the upper-right edge
+  ctx.strokeStyle = 'rgba(255,236,214,0.75)';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.ellipse(cx, top, rx * 0.98, ry * 0.95, 0, Math.PI * 1.05, Math.PI * 1.6);
+  ctx.ellipse(cx, top, rx * 0.98, ry * 0.95, 0, Math.PI * 1.4, Math.PI * 1.95);
   ctx.stroke();
   // wet line where it meets the water
-  ctx.strokeStyle = 'rgba(200,190,255,0.25)';
+  ctx.strokeStyle = 'rgba(224,220,255,0.35)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.ellipse(cx, top + ry * 0.85, rx * 1.0, ry * 1.1, 0, Math.PI * 0.1, Math.PI * 0.9);

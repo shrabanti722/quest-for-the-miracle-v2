@@ -2,8 +2,8 @@
 export const LAKE_TEXT = {
   clue: 'What you seek becomes visible when you stop chasing it.',
   hint: 'Let the water settle.',
-  /** accessible route: "Move to the standing stone" */
-  shoreName: 'the standing stone',
+  /** accessible route: "Move to the standing rock" */
+  shoreName: 'the standing rock',
   /** accessible route, after the discovery */
   cross: 'Cross the stepping stones',
   // captions (meaningful cues; also the muted equivalents)

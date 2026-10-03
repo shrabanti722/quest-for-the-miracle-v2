@@ -3,7 +3,7 @@
  *   droplet(pan, gain)   Touch the water: a round drop and a short ring of the surface
  *   starGlint(i, pan)    one reflected star of the line sharpening (high glass bell, pentatonic)
  *   settleSwell()        the water going still: a slow airy swell that fades (muted cue: caption)
- *   duskPad              a very quiet open-fifth pad under the water bed (added on entry)
+ *   lakePad              a very quiet open-fifth pad under the water bed (added on entry)
  */
 import type { BedFactory, OneShot } from '../AudioDirector';
 import { pad } from './beds';
@@ -93,8 +93,8 @@ export function settleSwell(gain = 0.03): OneShot {
   };
 }
 
-/** Very quiet dusk pad (open fifths on E / A, under the motif), slow. */
-export const duskPad: BedFactory = (ctx, dest) =>
+/** Very quiet lake pad (open fifths on E / A, under the motif), slow. */
+export const lakePad: BedFactory = (ctx, dest) =>
   pad(
     ctx,
     dest,

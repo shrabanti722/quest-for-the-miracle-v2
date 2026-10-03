@@ -1,63 +1,69 @@
-# World 3 - Lake of Reflections (dusk). v2: concept board 01, bottom half.
+# World 2 - Lake of Reflections (v2.1: cosmic day, no civilization, compressed).
 #
 # Executed inside gen-art.py's namespace (every helper there is a global here).
 # Defines build_lake() -> (layers, layout).
 #
-# Look: dusk lilac / violet sky with heavy clouds and a low sun between layered purple
-# mountains; a distant castle village with warm windows, a tower and an aqueduct; cypress
-# trees; a pink blossom tree framing the shore; a carved standing stone with a crescent;
-# reeds, lily pads and pink flowers in a dark foreground. The water itself is mostly drawn
-# at runtime (LakeScene: flipped reflection + a deep blue starfield + ripple shader); the
-# water.svg here is only the base colour beneath it.
+# Look (docs/CHANGES-v2.1.md §A, §C): the shared cosmic sky (cosmic_sky(), accent 'lake':
+# a rose-lilac band, a low sun on the right, the Milky Way through the open upper sky) over
+# a lit, saturated daytime lake shore. The far shore is natural: hazy soft ranges with a
+# taller peak to the right (the mountain ahead), rounded rock pillars like the forest's,
+# wooded hills, cypress groves and blossom trees, a small islet. The observation spot is a
+# plain weathered standing rock (no carving). The far bank is reached over natural rocks;
+# a patch of softly glowing flowers there is the crossing marker. Nothing man-made.
 #
-# Light: the low sun sits at screen x ~470, so on the shore things are lit from the left
-# side of the frame and the far bank (right) is lit from the left as well.
-LAKE_W = 3200
+# The water is drawn at runtime (LakeScene: the flipped sky / land reflection, the lake's
+# own deeper, brighter starfield, the reflected star line, ripples); water.svg is only the
+# base colour beneath it.
+#
+# Light: the low sun is right of centre (sky x ~860), like the forest: lit planes face right
+# and take the band's warm rose-peach; shade sides take the sky's cool lavender-violet.
+#
+# Walk (world x, 150 px/s):
+#      140  spawn on the shore trail
+#      360-690  the shoreline observation zone; the standing rock at 480        ~2-3.5 s
+#      800-1500  six broad stepping stones (140 px apart)                       ~5 s
+#     1690  the landing on the far bank (the glowing flowers at 1745)           ~1.3 s
+#     2060  exit into luminous mist (the mountain beyond)                       ~2.5 s
+LAKE_W = 2200
 L_WATER_TOP = 455
-L_HAZE = '#b79bc4'
-L_SUN = (470, 430)
+L_SUN = (860, 410, 22)          # sky-layer x, y, r (just above the far water line)
+L_HAZE = '#fde4e8'              # luminous rose-ivory air near the horizon
+L_HAZE_FAR = '#f4d4e2'          # the far ranges sink into a rosier glow
+L_SHADOW = '#2e2a62'            # cool violet shade (vignette tint, shadows)
 L_PAL = {
-    'trunk': '#33243a', 'trunk_l': '#8a6478',
-    'leaf_dd': '#18202a', 'leaf_d': '#243038', 'leaf_m': '#3c4c4a', 'leaf_l': '#66745e', 'leaf_h': '#c9a98e',
-    'bl_dd': '#4f2550', 'bl_d': '#7c3d6e', 'bl_m': '#a95a8c', 'bl_l': '#d184aa', 'bl_h': '#f2b6c8',
-    'rock_dd': '#2c2840', 'rock_d': '#464060', 'rock_m': '#6d6582', 'rock_l': '#ab9cb2', 'moss': '#5d6a4c',
-    'gr_dd': '#121820', 'gr_d': '#1f2a2c', 'gr_m': '#34433c', 'gr_l': '#56634f', 'gr_h': '#a39577',
-    'path_d': '#4e3f48', 'path_m': '#6f5c63', 'path_l': '#9c8584',
-    'shadow': '#160f26',
+    # the forest's daylight palette, the stone tuned to the lake's rose-lilac light
+    'trunk': '#58344a', 'trunk_l': '#d88c76',
+    'leaf_dd': '#1d4c4c', 'leaf_d': '#2a6b5e', 'leaf_m': '#3e9473', 'leaf_l': '#7cc688', 'leaf_h': '#ecf3a6',
+    'bl_dd': '#8c3f8c', 'bl_d': '#bd5ea6', 'bl_m': '#ea8cc0', 'bl_l': '#ffb9d3', 'bl_h': '#fff0e4',
+    'rock_dd': '#6a5fa8', 'rock_d': '#8a7cc0', 'rock_m': '#efbcb8', 'rock_l': '#ffe4dc', 'moss': '#82c27a',
+    'gr_dd': '#2a6658', 'gr_d': '#357c5e', 'gr_m': '#4ea866', 'gr_l': '#8ecf74', 'gr_h': '#e6f29e',
+    'path_d': '#c69c8e', 'path_m': '#e8c8b4', 'path_l': '#faeadc',
+    'shadow': '#2e2a62',
 }
-L_SHADOW = '#241a3c'
-L_LIGHTS = '#ffcf7e'   # warm village windows (not the ivory of the recurring light)
+L_ROCK_FAR = {'rock_dd': '#9486c8', 'rock_d': '#ab9cd4', 'rock_m': '#f6cac4', 'rock_l': '#ffeae0'}
+L_ROCK_MID = {'rock_dd': '#7468b4', 'rock_d': '#9284c8', 'rock_m': '#f0bcb6', 'rock_l': '#ffe2d8'}
+
+LAKE_LAND_L = 640    # left shore: land ends here at the back edge
+LAKE_LAND_R = 1640   # far bank starts here at the back edge
+STONES = [800, 940, 1080, 1220, 1360, 1500]
+STONE_Y = [602, 594, 604, 596, 606, 597]
+SHORE = (360, 690)
+STANDING_ROCK = (480, 548)
+LANDING = (1690, 598)
+FAR_MARKER = (1745, 556)       # the softly glowing flowers on the far bank
+EXIT_X = 2060
+EXIT_MIST = (1990, 560)
+
+
+def with_rock(P, R):
+    out = dict(P)
+    out.update(R)
+    return out
 
 
 # --------------------------------------------------------------------------
 # lake helpers
 # --------------------------------------------------------------------------
-def lk_heavy_cloud(s, cx, cy, w, h, rng, top, bot, rim, rim_a, sun_dx, lit=None, flat=1.0):
-    """A heavy dusk cloud: a cauliflower of puffs, flat-ish underside, a lit rim on the
-    sun-facing underside, darker body above. flat < 1 squashes it into a long bank."""
-    n = max(10, int(w / 12))
-    puffs = []
-    for _ in range(n):
-        u = rng.uniform(-1, 1)
-        prof = max(0.0, 1 - u * u) ** 0.6
-        r = h * rng.uniform(0.18, 0.32) * (0.55 + 0.6 * prof)
-        puffs.append((cx + u * w / 2, cy - prof * h * flat * rng.uniform(0.05, 0.8), r))
-    for _ in range(n // 2):
-        u = rng.uniform(-0.92, 0.92)
-        puffs.append((cx + u * w / 2, cy + rng.uniform(-0.06, 0.04) * h, h * rng.uniform(0.12, 0.2)))
-    sd = 1 if sun_dx > 0 else -1
-    el = lambda items: [(x, y, r, r * flat) for x, y, r in items]
-    # soft outer edge: a blurred-looking skirt from radial gradients
-    s.ellipse(cx, cy - h * 0.3, w * 0.6, h * 0.75 * flat + 10, puff_grad(s, bot, 0.3))
-    ellipses(s, el([(x + sd * r * 0.12, y + r * 0.2 * flat, r) for x, y, r in puffs]), rim, rim_a)
-    g = s.lin([(0, top), (0.55, mix(top, bot, 0.45)), (1, bot)], 0, cy - h * 0.9 * flat, 0, cy + h * 0.25, user=True)
-    ellipses(s, el(puffs), g)
-    # gentle shading inside the mass (no hard discs)
-    s.ellipse(cx - sd * w * 0.12, cy - h * 0.35 * flat, w * 0.32, h * 0.3 * flat, puff_grad(s, top, 0.35))
-    if lit:
-        s.ellipse(cx + sd * w * 0.22, cy - h * 0.1 * flat, w * 0.2, h * 0.22 * flat, puff_grad(s, lit, 0.28))
-
-
 def lk_ridge(peaks, base, nz, rough=0.07, scale=90):
     def y(x):
         hm = 0.0
@@ -71,18 +77,18 @@ def lk_ridge(peaks, base, nz, rough=0.07, scale=90):
 
 def lk_range(s, W, peaks, base, nz, fill_top, fill_bot, shade, lit, sun_x, shade_a=0.4, lit_a=0.35,
              rng=None, gullies=True):
+    """A soft mountain range: shade faces turn away from the sun, a lit band runs down the
+    sun-facing ridge of each peak."""
     yf = lk_ridge(peaks, base, nz)
     g = s.lin([(0, fill_top), (1, fill_bot)], 0, base - max(p[1] for p in peaks), 0, base + 10, user=True)
     s.path(ridge_d(-4, W + 4, yf, base + 12, 6), g)
     for px, ph, pw in peaks:
-        sd = 1 if px > sun_x else -1   # shaded side points away from the sun
-        # shaded face: the ridge on the far side, then a soft inner curve back to the summit
+        sd = -1 if px < sun_x else 1   # the shaded side points away from the sun
         side = [(px + sd * pw * t, yf(px + sd * pw * t) + 1) for t in (0, 0.1, 0.22, 0.36, 0.52, 0.7, 0.88)]
         inner = [(px + sd * pw * 0.55, base + 6), (px + sd * pw * 0.22, base - ph * 0.3),
                  (px + sd * pw * 0.06, base - ph * 0.72)]
         gs = s.lin([(0, shade, shade_a), (0.6, shade, shade_a * 0.7), (1, shade, shade_a * 0.15)], 0, base - ph, 0, base, user=True)
         s.path(smooth_closed(side + [(side[-1][0], base + 6)] + inner, 0.7), gs)
-        # lit band down the sun-facing ridge, fading into the slope
         lp = [(px - sd * pw * t, yf(px - sd * pw * t) + 1) for t in (0.02, 0.12, 0.25, 0.4, 0.55)]
         lo = [(x + sd * (4 + 10 * i), y + 8 + ph * 0.12 * i) for i, (x, y) in enumerate(lp)]
         gl = s.lin([(0, lit, lit_a), (1, lit, 0)], 0, base - ph, 0, base - ph * 0.35, user=True)
@@ -102,7 +108,7 @@ def lk_range(s, W, peaks, base, nz, fill_top, fill_bot, shade, lit, sun_x, shade
     return yf
 
 
-def lk_cypress(s, x, base, h, w, col, lit=None, sun=-1, lit_a=0.45, rng=None):
+def lk_cypress(s, x, base, h, w, col, lit=None, sun=1, lit_a=0.45, rng=None):
     r = rng or random.Random(int(x * 7 + h))
     pts = [(x - w * 0.45, base + 2)]
     for t in (0.12, 0.3, 0.5, 0.7, 0.86):
@@ -120,64 +126,14 @@ def lk_cypress(s, x, base, h, w, col, lit=None, sun=-1, lit_a=0.45, rng=None):
         s.path(smooth_closed(li, 0.8), lit, lit_a)
 
 
-def lk_house(s, x, base, w, h, wall, wall_l, roof, sun, rng, windows=2, roof_h=None, lights=L_LIGHTS):
-    roof_h = roof_h if roof_h is not None else w * rng.uniform(0.3, 0.45)
-    s.rect(x - w / 2, base - h, w, h, wall)
-    lw = w * 0.38
-    s.rect(x - w / 2 if sun < 0 else x + w / 2 - lw, base - h, lw, h, wall_l, 0.55)
-    s.path(poly([(x - w / 2 - 3, base - h), (x + w / 2 + 3, base - h), (x + w * 0.1, base - h - roof_h),
-                 (x - w * 0.1, base - h - roof_h)]), roof)
-    out = []
-    for i in range(windows):
-        if rng.random() < 0.25:
-            continue
-        wx = x - w / 2 + w * (i + 0.5) / windows + rng.uniform(-1, 1)
-        wy = base - h * rng.uniform(0.45, 0.75)
-        out.append((wx, wy))
-    for wx, wy in out:
-        s.circle(wx, wy, 9, glow_grad(s, '#ffb860', 0.55))
-        s.rect(wx - 1.6, wy - 2.4, 3.2, 4.4, lights)
-    return out
-
-
-def lk_tower(s, x, base, w, h, wall, wall_l, roof, sun, cone=True):
-    s.rect(x - w / 2, base - h, w, h, wall)
-    s.rect(x - w / 2 if sun < 0 else x + w / 2 - w * 0.4, base - h, w * 0.4, h, wall_l, 0.55)
-    if cone:
-        s.path(poly([(x - w / 2 - 2, base - h), (x + w / 2 + 2, base - h), (x, base - h - w * 1.6)]), roof)
-    else:
-        for i in range(3):
-            s.rect(x - w / 2 + i * w / 2.5, base - h - 5, w / 5, 5, wall)
-    s.circle(x, base - h * 0.78, 10, glow_grad(s, '#ffb860', 0.6))
-    s.rect(x - 1.6, base - h * 0.78 - 3, 3.2, 6, L_LIGHTS)
-
-
-def lk_aqueduct(s, x0, x1, top, base, n, col, lit, sun):
-    """Two-tier arcade with real holes (evenodd), so the far layer shows through."""
-    d = ['M%s %sL%s %sL%s %sL%s %sZ' % (f(x0), f(top), f(x1), f(top), f(x1), f(base), f(x0), f(base))]
-    span = (x1 - x0) / n
-    pier = span * 0.24
-    mid = top + (base - top) * 0.36
-    for i in range(n):
-        a0 = x0 + i * span + pier / 2
-        a1 = a0 + span - pier
-        r = (a1 - a0) / 2
-        spring = base - (base - mid) * 0.15 - r * 0.2
-        spring = max(spring, mid + r + 6)
-        d.append('M%s %sL%s %sA%s %s 0 0 1 %s %sL%s %sZ' % (f(a0), f(base + 1), f(a0), f(spring), f(r), f(r),
-                                                          f(a1), f(spring), f(a1), f(base + 1)))
-    m = n * 2
-    sp2 = (x1 - x0) / m
-    for i in range(m):
-        a0 = x0 + i * sp2 + sp2 * 0.18
-        a1 = a0 + sp2 * 0.64
-        r = (a1 - a0) / 2
-        sy = mid - 4
-        d.append('M%s %sL%s %sA%s %s 0 0 1 %s %sL%s %sZ' % (f(a0), f(sy), f(a0), f(top + 6 + r), f(r), f(r),
-                                                          f(a1), f(top + 6 + r), f(a1), f(sy)))
-    s.path(''.join(d), col, 1.0, ' fill-rule="evenodd"')
-    s.rect(x0, top - 3, x1 - x0, 4, lit, 0.5)
-    s.rect(x0, mid - 4, x1 - x0, 3, lit, 0.3)
+def lk_cypress_full(s, x, base, h, rng, P, sun=1, rim='#ffd9a8'):
+    """A near cypress: dark-green body, a mid-green lit half and a warm rim on the sun side."""
+    w = h * 0.17
+    lk_cypress(s, x, base, h, w, P['leaf_dd'], P['leaf_d'], sun, 0.95, rng)
+    lk_cypress(s, x + sun * w * 0.12, base - h * 0.04, h * 0.9, w * 0.62, P['leaf_m'], None, sun, 1, rng)
+    s.path(smooth_closed([(x + sun * w * 0.2, base - h * 0.15), (x + sun * w * 0.34, base - h * 0.45),
+                          (x + sun * w * 0.2, base - h * 0.82), (x + sun * w * 0.1, base - h * 0.5)], 0.8),
+           rim, 0.35)
 
 
 def lk_reeds(s, items, rng, col, head=None):
@@ -209,154 +165,101 @@ def lk_flower(s, x, y, r, petal, centre, rng, n=5):
     s.circle(x, y, max(1, r * 0.24), centre)
 
 
-def lk_lily(s, x, y, r, rng, pad='#1f3b3a', pad_l='#3f6658', bloom=None):
+def lk_lily(s, x, y, r, rng, pad='#2f7a5e', pad_l='#7cc688', bloom=None):
     """Lily pad seen at a low angle (with its notch) and an optional pink water lily."""
     a = rng.uniform(-0.6, 0.6)
     s.path('M%s %sA%s %s 0 1 1 %s %sL%s %sZ' % (f(x + math.cos(a) * r), f(y + math.sin(a) * r * 0.3), f(r),
                                                  f(r * 0.3), f(x + math.cos(a + 0.5) * r),
                                                  f(y + math.sin(a + 0.5) * r * 0.3), f(x), f(y)), pad)
-    s.ellipse(x - r * 0.15, y - r * 0.06, r * 0.6, r * 0.13, pad_l, 0.6)
+    s.ellipse(x + r * 0.15, y - r * 0.06, r * 0.6, r * 0.13, pad_l, 0.55)
     if bloom:
         bx, by = x + rng.uniform(-r * 0.3, r * 0.3), y - 2
-        s.circle(bx, by - 4, r * 0.9, glow_grad(s, '#ffc4dc', 0.35))
+        s.circle(bx, by - 4, r * 0.9, glow_grad(s, '#ffd6e6', 0.35))
         for k, (dx, hh) in enumerate(((-6, 7), (6, 7), (-3, 10), (3, 10), (0, 12))):
             s.path('M%s %sQ%s %s %s %sQ%s %s %s %sZ' % (f(bx + dx * 0.4 - 3), f(by), f(bx + dx - 2), f(by - hh * 0.6),
                                                        f(bx + dx), f(by - hh), f(bx + dx + 2), f(by - hh * 0.6),
                                                        f(bx + dx * 0.4 + 3), f(by)),
-                   bloom if k < 2 else mix(bloom, '#fff2f6', 0.45))
+                   bloom if k < 2 else mix(bloom, '#fff4f8', 0.5))
 
 
-def lk_standing_stone(s, x, base, rng, sun=-1):
-    """Weathered standing stone with a crescent carved inside a ring (the shoreline landmark)."""
-    s.ellipse(x + 14, base + 2, 52, 8, '#0d0a18', 0.5)
-    pts = [(x - 26, base + 3), (x - 29, base - 30), (x - 27, base - 74), (x - 30, base - 108), (x - 22, base - 128),
-           (x - 6, base - 134), (x + 10, base - 131), (x + 21, base - 122), (x + 24, base - 96), (x + 27, base - 52),
-           (x + 30, base + 3)]
-    s.path(smooth_closed(pts, 0.55), '#3a3550')
-    # lit face (left, toward the low sun) and a cool shaded right flank
-    face = [(x - 26, base + 2), (x - 29, base - 30), (x - 27, base - 74), (x - 30, base - 108), (x - 22, base - 128),
-            (x - 6, base - 134), (x + 8, base - 130), (x + 12, base - 100), (x + 14, base - 50), (x + 12, base + 2)]
-    s.path(smooth_closed(face, 0.55), s.lin([(0, '#8c8198'), (1, '#5d5670')], x - 30, base - 130, x + 14, base, user=True))
-    s.path(smooth_closed([(x - 28, base - 96), (x - 30, base - 110), (x - 22, base - 127), (x - 6, base - 133),
-                          (x - 12, base - 122), (x - 22, base - 108)], 0.6), '#d9b8b8', 0.45)
-    # cracks and pits
+def lk_standing_rock(s, x, base, rng, P):
+    """The observation spot: a plain weathered standing rock (natural, no carving), a little
+    taller than wide, leaning, with an uneven top and a fissure; a small boulder rests at its
+    foot. Lit warm on the right (the low sun), cool lavender on the left; lichen and moss."""
+    s.ellipse(x - 10, base + 2, 66, 9, L_SHADOW, 0.3)
+    body = [(-40, 3), (-43, -22), (-37, -60), (-38, -88), (-28, -106), (-16, -114), (-6, -112), (4, -126),
+            (16, -130), (26, -120), (30, -100), (36, -70), (40, -38), (48, -12), (52, 3)]
+    body = [(x + dx, base + dy) for dx, dy in body]
+    s.path(smooth_closed(body, 0.6), s.lin([(0, '#8a7cc2'), (1, '#6a5eaa')], x - 40, base - 130, x + 10, base, user=True))
+    # the lit face (right, toward the low sun)
+    face = [(-4, 2), (0, -36), (-4, -78), (2, -108), (4, -124), (16, -129), (26, -119), (30, -99), (36, -69),
+            (40, -37), (48, -11), (51, 2)]
+    face = [(x + dx, base + dy) for dx, dy in face]
+    s.path(smooth_closed(face, 0.6), s.lin([(0, '#ffdccc'), (0.5, '#f2bcb4'), (1, '#d6a0b4')],
+                                            x, base - 130, x + 20, base, user=True))
+    # the uneven top catches the most light; a warm rim down the right edge
+    s.path(smooth_closed([(x - 26, base - 104), (x - 14, base - 112), (x - 6, base - 108), (x - 12, base - 102)], 0.6),
+           '#fff0e4', 0.6)
+    s.path(smooth_closed([(x + 4, base - 122), (x + 16, base - 129), (x + 26, base - 119), (x + 14, base - 118)], 0.6),
+           '#fff2e6', 0.8)
+    s.path(smooth_closed([(x + 27, base - 116), (x + 31, base - 98), (x + 37, base - 68), (x + 41, base - 36),
+                          (x + 50, base - 8), (x + 46, base - 8), (x + 37, base - 36), (x + 33, base - 68),
+                          (x + 27, base - 98)], 0.6), '#ffe4c8', 0.6)
+    # a fissure from the notch in the top, and soft runnels; all cool and faint
+    s.add('<path d="M%s %sq%s %s %s %sq%s %s %s %s" stroke="#4e4490" stroke-opacity="0.55" stroke-width="2" '
+          'fill="none" stroke-linecap="round"/>' % (f(x - 6), f(base - 111), f(4), f(18), f(1), f(36), f(-3), f(20), f(4), f(44)))
     d = []
-    for _ in range(7):
-        yy = base - rng.uniform(10, 120)
-        xx = x + rng.uniform(-22, 14)
-        d.append('M%s %sq%s %s %s %s' % (f(xx), f(yy), f(rng.uniform(2, 5)), f(rng.uniform(2, 5)),
-                                         f(rng.uniform(3, 7)), f(rng.uniform(5, 12))))
-    s.add('<path d="%s" stroke="#262238" stroke-opacity="0.5" stroke-width="1.1" fill="none"/>' % ''.join(d))
-    ellipses(s, [(x + rng.uniform(-20, 12), base - rng.uniform(15, 115), rng.uniform(1, 2.4), rng.uniform(0.8, 1.6))
-                 for _ in range(14)], '#2c283e', 0.45)
-    # carving: a ring with a crescent inside, cut into the lit face
-    cx, cy, R = x - 7, base - 82, 16
-    s.add('<circle cx="%s" cy="%s" r="%s" stroke="#2a2540" stroke-width="2.4" fill="none" stroke-opacity="0.8"/>'
-          % (f(cx), f(cy), f(R)))
-    s.add('<circle cx="%s" cy="%s" r="%s" stroke="#d6c6d2" stroke-width="0.9" fill="none" stroke-opacity="0.4"/>'
-          % (f(cx - 0.9), f(cy - 0.9), f(R + 1.8)))
-    s.path('M%s %sA10 10 0 1 0 %s %sA7.4 7.4 0 1 1 %s %sZ' % (f(cx + 3), f(cy - 9.6), f(cx + 3), f(cy + 9.6),
-                                                            f(cx + 3), f(cy - 9.6)), '#2a2540', 0.85)
-    s.path('M%s %sA10 10 0 0 0 %s %s' % (f(cx + 2), f(cy - 10.4), f(cx - 9), f(cy + 3)), 'none', 1.0,
-           ' stroke="#ead8de" stroke-opacity="0.5" stroke-width="1"')
-    # moss and small flowers at the foot
-    s.path(scallop(x - 4, base - 4, 34, 10, rng, 14, 0.3), '#2f3a30')
-    s.path(scallop(x - 12, base - 9, 20, 6, rng, 10, 0.3), '#55624a', 0.9)
-    s.path(scallop(x - 26, base - 60, 6, 14, rng, 8, 0.3), '#4c5a44', 0.7)
-    flower_dots(s, [(x - 30 + rng.uniform(0, 64), base - rng.uniform(0, 10), rng.uniform(1.6, 2.6)) for _ in range(9)],
-                '#e590b6', '#fff0f4')
+    for _ in range(6):
+        xx = x + rng.uniform(-30, 30)
+        yy = base - rng.uniform(26, 100)
+        d.append('M%s %sq%s %s %s %s' % (f(xx), f(yy), f(rng.uniform(-3, 3)), f(rng.uniform(8, 14)),
+                                         f(rng.uniform(-2, 2)), f(rng.uniform(14, 30))))
+    s.add('<path d="%s" stroke="#5a4e98" stroke-opacity="0.32" stroke-width="1.2" fill="none" stroke-linecap="round"/>'
+          % ''.join(d))
+    # lichen (pale gold) and pits
+    ellipses(s, [(x + rng.uniform(-30, 34), base - rng.uniform(16, 118), rng.uniform(2, 5), rng.uniform(1.4, 3))
+                 for _ in range(12)], '#f2eaa8', 0.45)
+    ellipses(s, [(x + rng.uniform(-30, 30), base - rng.uniform(12, 110), rng.uniform(1, 2.2), rng.uniform(0.8, 1.5))
+                 for _ in range(12)], '#5e5298', 0.32)
+    # moss on the shaded shoulder, a small boulder resting at the foot, grass and flowers
+    s.path(scallop(x - 22, base - 106, 14, 5, rng, 10, 0.3), P['moss'], 0.85)
+    s.path(scallop(x - 36, base - 60, 6, 18, rng, 8, 0.3), P['leaf_d'], 0.7)
+    boulder(s, x - 44, base + 4, 46, 26, rng, P, 1)
+    s.path(scallop(x + 2, base - 3, 50, 10, rng, 14, 0.3), P['gr_d'])
+    s.path(scallop(x + 16, base - 8, 26, 6, rng, 10, 0.3), P['gr_l'], 0.9)
+    flower_dots(s, [(x - 50 + rng.uniform(0, 104), base - rng.uniform(0, 10), rng.uniform(1.6, 2.8)) for _ in range(12)],
+                '#ff9cc8', '#fff0f4')
 
 
-def lk_steps(s, x0, base0, n, dx, dy, rng):
-    """Stone steps climbing out of the water to the far-bank landing."""
-    for i in range(n):
-        x = x0 + i * dx
-        y = base0 - i * dy
-        w = rng.uniform(80, 104)
-        s.path(smooth_closed([(x - w / 2, y), (x - w / 2 + 4, y - 12), (x + w / 2 - 2, y - 13), (x + w / 2, y),
-                              (x + w / 2 - 6, y + 9), (x - w / 2 + 6, y + 9)], 0.6), '#3a3550')
-        s.path(smooth_closed([(x - w / 2 + 3, y - 10), (x - w / 2 + 10, y - 16), (x + w / 2 - 8, y - 16),
-                              (x + w / 2 - 2, y - 11), (x + w / 2 - 12, y - 7), (x - w / 2 + 10, y - 7)], 0.6),
-               '#7a7088')
-        s.rect(x - w / 2 + 8, y - 16, w * 0.4, 2, '#d8c2c4', 0.4)
-        if rng.random() < 0.6:
-            s.path(scallop(x + rng.uniform(-20, 20), y - 14, rng.uniform(10, 18), 3, rng, 8, 0.3), '#5d6a4c', 0.85)
-
-
-def lk_arch(s, x, base, w, h, rng, P):
-    """Ruined stone arch on the far bank, a lantern glowing inside."""
-    t = 22
-    stone = '#4b4462'
-    lit = '#8c7f98'
-    # pillars
-    for sx in (x - w / 2, x + w / 2 - t):
-        s.rect(sx, base - h, t, h, stone)
-        s.rect(sx, base - h, t * 0.4, h, lit, 0.45)
-        for k in range(5):
-            s.rect(sx, base - h + k * h / 5, t, 1.4, '#2c2840', 0.5)
-    # arch ring
-    r_out = w / 2
-    r_in = w / 2 - t
-    cy = base - h
-    s.path('M%s %sA%s %s 0 0 1 %s %sL%s %sA%s %s 0 0 0 %s %sZ' % (
-        f(x - r_out), f(cy), f(r_out), f(r_out), f(x + r_out), f(cy), f(x + r_in), f(cy), f(r_in), f(r_in),
-        f(x - r_in), f(cy)), stone)
-    s.path('M%s %sA%s %s 0 0 1 %s %s' % (f(x - r_out + 2), f(cy), f(r_out - 2), f(r_out - 2), f(x), f(cy - r_out + 2)),
-           'none', 1, ' stroke="%s" stroke-width="5" stroke-opacity="0.5"' % lit)
-    # broken top on the right
-    s.path(poly([(x + r_out * 0.35, cy - r_out * 0.94), (x + r_out * 0.62, cy - r_out * 0.78),
-                 (x + r_out * 0.5, cy - r_out * 0.98)]), P['rock_d'])
-    # ivy
-    for sx in (x - w / 2 + 4, x + w / 2 - 10):
-        it = [(sx + rng.uniform(-6, 10), base - h - rng.uniform(-10, 40), rng.uniform(4, 8)) for _ in range(10)]
-        circles(s, it, '#2f3d34')
-        circles(s, it[::3], '#4d5d45')
-    # lantern hanging inside
-    lx, ly = x, cy - r_in * 0.15
-    s.add('<path d="M%s %sL%s %s" stroke="#2c2840" stroke-width="1.2"/>' % (f(lx), f(cy - r_in + 2), f(lx), f(ly - 8)))
-    s.circle(lx, ly, 70, glow_grad(s, '#ffb45c', 0.45))
-    s.rect(lx - 5, ly - 8, 10, 13, '#3a2a30')
-    s.rect(lx - 3, ly - 6, 6, 9, '#ffd28a')
-    s.circle(lx, ly - 1, 16, glow_grad(s, '#fff0c8', 0.8))
+def lk_glow_flowers(s, x, y, rng):
+    """The far-bank crossing marker: a patch of small, softly glowing ivory-gold flowers."""
+    s.ellipse(x, y + 2, 64, 16, glow_grad(s, '#fff1c8', 0.45))
+    stems = []
+    heads = []
+    for _ in range(16):
+        fx = x + rng.uniform(-44, 44)
+        fy = y + rng.uniform(-6, 10)
+        h = rng.uniform(10, 22)
+        stems.append('M%s %sq%s %s %s %s' % (f(fx), f(fy), f(rng.uniform(-3, 3)), f(-h * 0.5), f(rng.uniform(-4, 4)), f(-h)))
+        heads.append((fx + rng.uniform(-3, 3), fy - h, rng.uniform(2.2, 3.4)))
+    s.add('<path d="%s" stroke="#3e9473" stroke-width="1.4" fill="none" stroke-linecap="round"/>' % ''.join(stems))
+    gg = glow_grad(s, '#fff2c0', 0.7)
+    for hx, hy, r in heads[::2]:
+        s.circle(hx, hy, r * 4, gg)
+    flower_dots(s, heads, '#fffaf0', '#ffe9a8')
 
 
 # --------------------------------------------------------------------------
 # layers
 # --------------------------------------------------------------------------
 def lake_sky():
-    s = Svg(VW, VH)
-    rng = random.Random('lake-sky')
-    WT = L_WATER_TOP
-    sx, sy = L_SUN
-    s.rect(0, 0, VW, VH, s.lin([(0, '#2e2856'), (0.16, '#463b72'), (0.32, '#695592'), (0.45, '#9473a6'),
-                                (0.54, '#bd85a6'), (0.6, '#e09ba0'), (0.635, '#f4b896'), (0.7, '#f8c99c'),
-                                (1, '#f8c99c')]))
-    # wide warm glow around the low sun
-    s.ellipse(sx, sy, 760, 300, s.rad([(0, '#ffd9a0', 0.7), (0.25, '#f6a98e', 0.4), (0.6, '#c886a8', 0.14),
-                                      (1, '#c886a8', 0)]))
-    # high thin streaks
-    for cx, cy, w, h in ((220, 205, 380, 10), (600, 250, 300, 8), (980, 230, 340, 9), (1180, 300, 260, 7),
-                         (380, 320, 260, 6), (820, 335, 300, 6)):
-        s.ellipse(cx, cy, w / 2, h, puff_grad(s, '#e7a7b4', 0.35))
-    # heavy clouds: big masses up high, smaller lit banks near the horizon
-    big = [(1010, 110, 760, 170, '#2f2856', '#5f4c80', '#e7a0a8', 0.75),
-           (170, 70, 560, 130, '#2c2652', '#574878', '#d897aa', 0.6),
-           (610, 40, 420, 90, '#2c2652', '#4f4274', '#c98aa6', 0.45),
-           (1230, 250, 360, 90, '#3e3468', '#7a5f8e', '#f2ad9c', 0.8),
-           (90, 250, 300, 70, '#3a3266', '#6e5888', '#e8a3a6', 0.7)]
-    for cx, cy, w, h, top, bot, rim, ra in big:
-        lk_heavy_cloud(s, cx, cy, w, h, rng, top, bot, rim, ra, sx - cx, lit='#c88fb0')
-    low = [(800, 352, 560, 110, '#6e5690', '#c4869e', '#ffcfa4', 0.9), (230, 374, 440, 96, '#64508a', '#b77e9c', '#ffc39e', 0.85),
-           (1130, 384, 420, 96, '#64508a', '#ad7898', '#f7b49c', 0.8), (540, 294, 400, 90, '#5a4882', '#a57498', '#ffc39e', 0.75)]
-    for cx, cy, w, h, top, bot, rim, ra in low:
-        lk_heavy_cloud(s, cx, cy, w, h, rng, top, bot, rim, ra, sx - cx, lit='#f0b4b0', flat=0.38)
-    # haze down to the horizon
-    vband(s, VW, WT - 120, WT + 4, '#f1b39a', 0, 0.55, extend=VH)
-    s.ellipse(sx, WT - 8, 420, 60, glow_grad(s, '#ffe0a8', 0.75))
-    # the sun itself, low and soft
-    s.circle(sx, sy, 70, s.rad([(0, '#fff6e2', 1), (0.32, '#ffefcc', 0.95), (0.42, '#ffd9a0', 0.5),
-                                (1, '#ffc890', 0)]))
-    return s
+    sx, sy, sr = L_SUN
+    return cosmic_sky(
+        accent='lake', horizon=L_WATER_TOP, band=270, sun=(sx, sy, sr),
+        milky={'x0': -60, 'y0': 236, 'x1': 1340, 'y1': -24, 'width': 190, 'strength': 1.15},
+        clouds={'high': [(300, 110, 340), (1060, 150, 300)],
+                'low': [(170, 418, 380, 50), (600, 404, 280, 38), (1200, 424, 360, 48)]},
+        seed='lake-sky')
 
 
 def lake_far(W):
@@ -364,28 +267,35 @@ def lake_far(W):
     s = Svg(lw, VH)
     rng = random.Random('lake-far')
     WT = L_WATER_TOP
-    sun_l = 560  # the sun's far-layer x for most of the walk
+    sun_l = L_SUN[0] + 55   # the sun's far-layer x for the middle of the walk
     s.defs.append('<clipPath id="wl"><rect x="0" y="0" width="%d" height="%d"/></clipPath>' % (lw, WT + 1))
     s.open('clip-path="url(#wl)"')
-    # back range: tall, pale, pinkish toward the sun
-    back = [(60, 230, 230), (300, 170, 200), (930, 250, 260), (1180, 215, 230), (1430, 245, 230), (720, 90, 170)]
-    lk_range(s, lw, back, WT - 8, Noise('lake-far-a'), '#6c5c92', '#a383a8', '#53457a', '#e0a6aa', sun_l,
-             0.22, 0.2, rng)
-    vband(s, lw, WT - 150, WT, L_HAZE, 0, 0.55)
-    # front range: darker violet, lower, a deep notch for the sun
-    front = [(130, 150, 210), (230, 105, 110), (360, 95, 150), (840, 160, 220), (960, 118, 120), (1060, 120, 170),
-             (1330, 175, 230), (1210, 110, 120), (590, 30, 120)]
-    lk_range(s, lw, front, WT - 2, Noise('lake-far-b'), '#46396c', '#6c5486', '#2f2754', '#c9909f', sun_l,
-             0.4, 0.3, rng)
-    # forested foothills along the far shore (tiny tree crowns), fading into the haze
+    # back range: pale, hazy; a taller peak to the right (the mountain ahead), a notch for the sun
+    back = [(60, 170, 230), (300, 120, 200), (560, 96, 170), (740, 60, 150), (1235, 262, 232), (1400, 200, 200)]
+    lk_range(s, lw, back, WT - 8, Noise('lake-far-a'), mix('#b4a2dc', L_HAZE_FAR, 0.35), mix('#e6c4dc', L_HAZE_FAR, 0.3),
+             '#9c8ed2', '#ffdcd0', sun_l, 0.3, 0.45, rng)
+    # snow-pale cap on the mountain, lit from the right
+    s.path(smooth_closed([(1213, WT - 262), (1237, WT - 272), (1269, WT - 250), (1287, WT - 226), (1261, WT - 232),
+                          (1239, WT - 244), (1221, WT - 236)], 0.7), '#fff4ee', 0.65)
+    vband(s, lw, WT - 120, WT, L_HAZE_FAR, 0, 0.4)
+    # hazy rock pillars rising from the far shore (the forest's karst, far away)
+    PF = with_rock(toward(L_PAL, L_HAZE_FAR, 0.62), L_ROCK_FAR)
+    for x, w, h in ((130, 70, 200), (215, 56, 150), (1300, 64, 170)):
+        pillar(s, x, WT - 4, w, h, rng, PF, 1, lod=0.3, shoulder=False)
+    # front range: lower, a little more colour
+    front = [(140, 96, 200), (420, 70, 160), (660, 44, 140), (1210, 104, 180), (1370, 128, 210)]
+    lk_range(s, lw, front, WT - 2, Noise('lake-far-b'), mix('#9a86c8', L_HAZE_FAR, 0.2), mix('#d6a8c8', L_HAZE_FAR, 0.2),
+             '#8070be', '#ffc8b8', sun_l, 0.36, 0.42, rng)
+    # wooded foothills along the far shore (tiny crowns), flat under the sun
     nzf = Noise('lake-far-f')
-    foot = lambda x: WT - 10 - 16 * (0.5 + 0.5 * nzf.fbm(x / 70)) * (0.3 + 0.7 * smoothstep(30, 200, abs(x - sun_l)))
-    s.path(ridge_d(-4, lw + 4, foot, WT + 2, 8), '#4a3c6c')
+    foot = lambda x: WT - 6 - 14 * (0.5 + 0.5 * nzf.fbm(x / 70)) * (0.3 + 0.7 * smoothstep(40, 220, abs(x - sun_l)))
+    fc = mix('#5f9a7e', L_HAZE_FAR, 0.45)
+    s.path(ridge_d(-4, lw + 4, foot, WT + 2, 8), fc)
     crowns = [(x, foot(x) + 2, rng.uniform(3, 6)) for x in place_along(rng, 0, lw, lambda x: rng.uniform(4, 8))
-              if abs(x - sun_l) > 60]
-    circles(s, crowns, '#4a3c6c')
-    circles(s, [(x + 1, y - 1, r * 0.5) for x, y, r in crowns[::3]], '#7a6090', 0.5)
-    vband(s, lw, WT - 80, WT + 1, '#c99ab4', 0, 0.5)
+              if abs(x - sun_l) > 70]
+    circles(s, crowns, fc)
+    circles(s, [(x + 1, y - 1, r * 0.5) for x, y, r in crowns[::3]], mix('#bfe0a0', L_HAZE_FAR, 0.4), 0.6)
+    vband(s, lw, WT - 60, WT + 1, L_HAZE, 0, 0.5)
     s.close()
     return s
 
@@ -398,12 +308,19 @@ def lake_mid(W):
     WT = L_WATER_TOP
     s.defs.append('<clipPath id="wl"><rect x="0" y="0" width="%d" height="%d"/></clipPath>' % (lw, WT + 1))
     s.open('clip-path="url(#wl)"')
-    sun_m = 640
-    tree_col = '#3a3160'
-    tree_far = '#4d4274'
-    # low wooded far shore on the left, flat under the sun
-    hills = lambda x: WT - 4 - (14 + 36 * (0.5 + 0.5 * nz.fbm(x / 140))) * (0.35 + 0.65 * smoothstep(80, 420, abs(x - sun_m)))
-    s.path(ridge_d(0, lw, hills, WT + 2, 10), tree_far)
+    sun_m = L_SUN[0] + 160
+    P = toward(L_PAL, L_HAZE, 0.4)
+    PR = with_rock(toward(L_PAL, L_HAZE, 0.4), L_ROCK_MID)
+    # rock pillars on the far shore: a group on the left, a taller group on the right
+    for x, w, h in ((120, 96, 190), (230, 70, 128), (1380, 110, 236), (1480, 84, 168), (1560, 70, 120)):
+        pillar(s, x, WT - 8, w, h, rng, PR, 1, lod=0.6, shoulder=False,
+               cap=(lambda px, py: pine_tree(s, px, py + 6, rng.uniform(44, 64), rng, P, 1, lod=0.4))
+               if h > 150 else None)
+    vband(s, lw, WT - 160, WT - 10, L_HAZE, 0, 0.2)
+    # low wooded far shore, flat under the sun
+    hc = mix(L_PAL['gr_d'], L_HAZE, 0.42)
+    hills = lambda x: WT - 4 - (12 + 30 * (0.5 + 0.5 * nz.fbm(x / 140))) * (0.3 + 0.7 * smoothstep(80, 420, abs(x - sun_m)))
+    s.path(ridge_d(0, lw, hills, WT + 2, 10), hc)
     d = []
     for x in place_along(rng, 0, lw, lambda x: rng.uniform(6, 14)):
         k = smoothstep(60, 380, abs(x - sun_m))
@@ -411,49 +328,20 @@ def lake_mid(W):
             continue
         r = rng.uniform(5, 11) * k
         d.append((x, hills(x) + r * 0.3, r))
-    circles(s, d, tree_far)
-    s.rect(0, WT - 2, lw, 3, '#f4c0a0', 0.4)
-    # cypress groves on the far shore
-    for x0, n in ((240, 4), (980, 6), (1700, 3)):
+    circles(s, d, hc)
+    circles(s, [(x + r * 0.3, y - r * 0.3, r * 0.55) for x, y, r in d[::2]], mix(L_PAL['gr_l'], L_HAZE, 0.4), 0.7)
+    # cypress groves and small blossom trees on the far shore
+    for x0, n in ((330, 4), (720, 3), (1290, 4)):
         for i in range(n):
             x = x0 + i * rng.uniform(12, 22)
             h = rng.uniform(46, 84)
-            lk_cypress(s, x, hills(x) + 6, h, h * 0.16, '#2a2550', '#7d6492', -1, 0.35, rng)
-    # village on a rocky rise: cliff, houses, tower, aqueduct (centre right of the layer)
-    vx = 1180
-    cliff = [(vx - 210, WT + 2), (vx - 190, WT - 40), (vx - 150, WT - 62), (vx - 60, WT - 74), (vx + 40, WT - 80),
-             (vx + 120, WT - 70), (vx + 175, WT - 96), (vx + 200, WT - 60), (vx + 230, WT + 2)]
-    s.path(smooth_open(cliff) + 'Z', s.lin([(0, '#5e4f7e'), (1, '#3c3260')], 0, WT - 100, 0, WT, user=True))
-    s.path(smooth_open([(vx - 200, WT - 30), (vx - 150, WT - 58), (vx - 60, WT - 70), (vx - 20, WT - 60),
-                        (vx - 90, WT - 40)]) + 'Z', '#a07e9c', 0.35)
-    wall, wall_l, roof = '#6c5a80', '#c29a98', '#2e2648'
-    houses = [(vx - 150, 26, 30), (vx - 118, 22, 40), (vx - 86, 30, 34), (vx - 50, 24, 52), (vx - 18, 34, 38),
-              (vx + 22, 26, 46), (vx + 56, 30, 32), (vx + 92, 22, 40), (vx + 128, 28, 30)]
-    for hx, hw, hh in houses:
-        base = WT - 64 - 8 * math.sin(hx * 0.05)
-        lk_house(s, hx, base, hw, hh, wall, wall_l, roof, -1, rng, windows=2)
-    lk_tower(s, vx - 30, WT - 72, 20, 120, wall, wall_l, roof, -1, cone=True)
-    lk_tower(s, vx + 150, WT - 92, 16, 70, wall, wall_l, roof, -1, cone=False)
-    # cypress among the houses
-    for x in (vx - 175, vx - 165, vx + 10, vx + 110, vx + 186):
-        lk_cypress(s, x, WT - 62, rng.uniform(50, 76), 11, '#252048', '#7d6492', -1, 0.3, rng)
-    # aqueduct from the village rise to a right-hand cliff
-    lk_aqueduct(s, vx + 220, vx + 520, WT - 112, WT + 2, 4, '#55476f', '#d4a2a0', -1)
-    rc = [(vx + 500, WT + 2), (vx + 505, WT - 120), (vx + 540, WT - 190), (vx + 600, WT - 214), (vx + 660, WT - 200),
-          (vx + 700, WT - 170), (vx + 730, WT + 2)]
-    s.path(smooth_open(rc) + 'Z', s.lin([(0, '#57487a'), (1, '#33295a')], 0, WT - 220, 0, WT, user=True))
-    s.path(smooth_open([(vx + 505, WT - 110), (vx + 540, WT - 185), (vx + 590, WT - 205), (vx + 560, WT - 150),
-                        (vx + 530, WT - 60)]) + 'Z', '#b88ea4', 0.35)
-    # ruined colonnade on top of the right cliff
-    for k in range(4):
-        cx = vx + 560 + k * 26
-        s.rect(cx, WT - 250 + (k % 2) * 8, 7, 42 - (k % 2) * 8, '#5a4b78')
-    s.rect(vx + 556, WT - 254, 64, 6, '#5a4b78')
-    for x in (vx + 640, vx + 655, vx + 690):
-        lk_cypress(s, x, WT - 196 + (x - vx - 640) * 0.5, rng.uniform(46, 70), 11, '#252048', '#7d6492', -1, 0.3, rng)
+            lk_cypress(s, x, hills(x) + 6, h, h * 0.16, mix(L_PAL['leaf_d'], L_HAZE, 0.38),
+                       mix(L_PAL['leaf_l'], L_HAZE, 0.3), 1, 0.5, rng)
+    for x in (470, 610, 1200):
+        blossom_tree(s, x, hills(x) + 6, rng.uniform(70, 96), rng, P, 1, depth=2, lod=0.45)
     # haze at the foot, lit water line
-    vband(s, lw, WT - 60, WT + 1, '#c99ab4', 0, 0.5)
-    s.rect(0, WT - 1, lw, 2, '#ffd2b0', 0.5)
+    vband(s, lw, WT - 50, WT + 1, L_HAZE, 0, 0.45)
+    s.rect(0, WT - 1, lw, 2, '#fff0e6', 0.6)
     s.close()
     return s
 
@@ -465,34 +353,40 @@ def lake_near(W):
     WT = L_WATER_TOP
     s.defs.append('<clipPath id="wl"><rect x="0" y="0" width="%d" height="%d"/></clipPath>' % (lw, WT + 1))
     s.open('clip-path="url(#wl)"')
-    P = toward(L_PAL, '#4a3f6e', 0.35)
-    # a low islet with cypresses on the left
-    s.path(smooth_open([(150, WT + 2), (190, WT - 12), (260, WT - 20), (340, WT - 16), (400, WT + 2)]) + 'Z', '#2c2648')
-    for x, h in ((230, 110), (252, 136), (276, 96), (320, 84)):
-        lk_cypress(s, x, WT - 10, h, h * 0.15, '#211c3c', '#8a6a92', -1, 0.35, rng)
-    # the far bank promontory on the right: rocks, a blossom tree, a small lit shrine
-    px = 2160
-    rock = [(px - 300, WT + 2), (px - 250, WT - 40), (px - 170, WT - 70), (px - 60, WT - 96), (px + 60, WT - 120),
-            (px + 200, WT - 140), (px + 330, WT - 150), (px + 470, WT - 160), (px + 470, WT + 2)]
-    s.path(smooth_open(rock) + 'Z', s.lin([(0, '#4a3f66'), (1, '#2a2444')], 0, WT - 160, 0, WT, user=True))
-    s.path(smooth_open([(px - 240, WT - 40), (px - 170, WT - 66), (px - 60, WT - 92), (px - 80, WT - 60),
-                        (px - 190, WT - 30)]) + 'Z', '#a7849e', 0.4)
-    for bx in (px - 230, px - 150):
-        boulder(s, bx, WT + 2, rng.uniform(60, 90), rng.uniform(20, 30), rng, P, -1)
-    lk_house(s, px + 40, WT - 112, 34, 40, '#5e4f74', '#b08a96', '#28203f', -1, rng, windows=1)
-    blossom_tree(s, px - 60, WT - 90, 170, rng, P, -1, depth=2, lod=0.6)
-    for x in (px + 120, px + 140, px + 250, px + 270):
-        lk_cypress(s, x, WT - 136, rng.uniform(80, 120), 16, '#1f1a38', '#8a6a92', -1, 0.3, rng)
-    vband(s, lw, WT - 40, WT + 1, '#b993b8', 0, 0.35)
-    s.rect(0, WT - 1, lw, 2, '#ffd2b0', 0.45)
+    P = toward(L_PAL, L_HAZE, 0.22)
+    PR = with_rock(toward(L_PAL, L_HAZE, 0.2), L_ROCK_MID)
+    # a small islet out on the lake: a rock, cypresses, a blossom tree
+    ix = 690
+    isl = [(ix - 120, WT + 2), (ix - 84, WT - 10), (ix - 20, WT - 20), (ix + 60, WT - 16), (ix + 130, WT + 2)]
+    s.path(smooth_open(isl) + 'Z', s.lin([(0, mix(P['gr_l'], L_HAZE, 0.2)), (1, P['gr_d'])], 0, WT - 22, 0, WT, user=True))
+    s.path(smooth_open([(ix - 116, WT + 2), (ix - 96, WT - 3), (ix + 40, WT - 4), (ix + 126, WT + 2)]) + 'Z', PR['rock_d'], 0.8)
+    s.path(smooth_open([(ix + 30, WT - 3), (ix + 90, WT - 4), (ix + 124, WT + 1)]) + 'Z', PR['rock_m'], 0.8)
+    bush(s, ix + 92, WT - 6, 46, 16, rng, P, 1, flowers=P['bl_l'])
+    for x, h in ((ix - 60, 92), (ix - 40, 118), (ix - 18, 84)):
+        lk_cypress(s, x, WT - 12, h, h * 0.16, P['leaf_d'], P['leaf_l'], 1, 0.5, rng)
+    blossom_tree(s, ix + 40, WT - 16, 110, rng, P, 1, depth=2, lod=0.6)
+    # the rise behind the far bank: low on the left (the sun sets behind it), rocky on the right
+    px = 1560
+    rock = [(px - 220, WT + 2), (px - 120, WT - 18), (px - 20, WT - 40), (px + 90, WT - 80), (px + 200, WT - 120),
+            (px + 330, WT - 140), (px + 460, WT - 150), (px + 460, WT + 2)]
+    s.path(smooth_open(rock) + 'Z', s.lin([(0, mix(P['gr_m'], L_HAZE, 0.2)), (1, P['gr_d'])], 0, WT - 150, 0, WT, user=True))
+    s.path(smooth_open([(px + 60, WT - 70), (px + 200, WT - 116), (px + 330, WT - 136), (px + 300, WT - 110),
+                        (px + 160, WT - 82)]) + 'Z', mix(P['gr_l'], '#fff0d8', 0.2), 0.6)
+    # small tree crowns and bushes along the rise, lit on the right
+    ridge = lambda x: WT + 2 - (0 if x < px - 220 else min(150, max(0, (x - (px - 220)) * 0.22)))
+    crowns = [(x, ridge(x) + 4, rng.uniform(8, 15)) for x in place_along(rng, px - 150, lw, lambda x: rng.uniform(14, 26))]
+    circles(s, crowns, P['leaf_d'])
+    circles(s, [(x + r * 0.3, y - r * 0.35, r * 0.55) for x, y, r in crowns], P['leaf_m'])
+    circles(s, [(x + r * 0.45, y - r * 0.55, r * 0.25) for x, y, r in crowns[::2]], P['leaf_l'], 0.8)
+    pillar(s, px + 340, WT - 120, 120, 230, rng, PR, 1, lod=0.8, shoulder=True,
+           cap=lambda cx, cy: pine_tree(s, cx, cy + 6, 70, rng, P, 1, lod=0.6))
+    blossom_tree(s, px + 140, WT - 100, 170, rng, P, 1, depth=2, lod=0.7)
+    for x in (px + 230, px + 250, px + 440):
+        lk_cypress(s, x, WT - 132, rng.uniform(80, 120), 16, P['leaf_d'], P['leaf_l'], 1, 0.45, rng)
+    vband(s, lw, WT - 40, WT + 1, L_HAZE, 0, 0.3)
+    s.rect(0, WT - 1, lw, 2, '#fff0e6', 0.5)
     s.close()
     return s
-
-
-LAKE_LAND_L = 1240   # left shore: land ends here at the back edge
-LAKE_LAND_R = 2590   # right bank starts here at the back edge
-STONES = [1400, 1550, 1700, 1850, 2000, 2150, 2300, 2450]
-STONE_Y = [602, 594, 604, 596, 606, 597, 603, 595]
 
 
 def lake_ground():
@@ -512,17 +406,28 @@ def lake_ground():
         edge = [(x0 - 150, 740), (x0 - 120, 680), (x0 - 84, 620), (x0 - 66, 560), (x0 - 30, top(x0) + 18)]
         return edge + pts_top + [(x1, 740)]
 
-    g = s.lin([(0, '#6d7262'), (0.05, P['gr_l']), (0.22, P['gr_m']), (0.6, P['gr_d']), (1, P['gr_dd'])],
-              0, 512, 0, 720, user=True)
+    g = s.lin([(0, mix(P['gr_l'], L_HAZE, 0.4)), (0.08, mix(P['gr_l'], L_HAZE, 0.12)), (0.3, P['gr_m']),
+               (0.65, P['gr_d']), (1, P['gr_dd'])], 0, 512, 0, 720, user=True)
     for x0, x1, sd in ((-30, LAKE_LAND_L, 1), (LAKE_LAND_R, W + 30, -1)):
         o = land(x0, x1, sd)
         rim = [(px + sd * 7, py + 3) for px, py in o]
-        s.path(smooth_open(rim) + 'Z', '#6b5d6a', 0.9)       # wet stony rim
+        s.path(smooth_open(rim) + 'Z', '#b4a2cc', 0.9)       # wet pale-stone rim
         s.path(smooth_open(o) + 'Z', g)
-        # lit back edge (the low sun grazes the shore)
+        # the lit back edge (bright skylight grazing the shore)
         xs = [x for x in range(int(x0), int(x1) + 1, 30)]
-        s.path(poly([(x, top(x)) for x in xs] + [(x, top(x) + 4) for x in reversed(xs)]), '#c9a48e', 0.45)
-    # path along the left shore and on the far bank
+        s.path(poly([(x, top(x)) for x in xs] + [(x, top(x) + 4) for x in reversed(xs)]), '#fff0dc', 0.5)
+    # broad warm light and soft cool shade on the land (dappled day light)
+    sunp = glow_grad(s, '#fff0c0', 0.45)
+    shd = glow_grad(s, '#3d3a8a', 0.24)
+    for x in place_along(rng, 0, W, lambda x: rng.uniform(260, 420)):
+        if LAKE_LAND_L + 40 < x < LAKE_LAND_R - 40:
+            continue
+        s.ellipse(x, rng.uniform(640, 700), rng.uniform(140, 240), rng.uniform(22, 40), shd)
+    for x in place_along(rng, 60, W, lambda x: rng.uniform(180, 300)):
+        if LAKE_LAND_L - 20 < x < LAKE_LAND_R + 20:
+            continue
+        s.ellipse(x, rng.uniform(540, 620), rng.uniform(80, 170), rng.uniform(12, 24), sunp)
+    # the path along the left shore and on the far bank
     ptop, pbot = path_edges(nz, W, 574, 616, 6)
     for x0, x1, fade_right in ((-20, LAKE_LAND_L + 60, True), (LAKE_LAND_R - 60, W + 20, False)):
         xs = list(range(int(x0), int(x1) + 1, 40))
@@ -532,43 +437,60 @@ def lake_ground():
             else [(0, P['path_m'], 0), (0.15, P['path_m'], 1), (1, P['path_m'], 1)]
         gp = s.lin(stops, x0, 0, x1, 0, user=True)
         s.path(smooth_open(up) + 'L' + smooth_open(dn)[1:] + 'Z', gp)
-        # lit upper edge of the path
-        s.path(smooth_open(up) + 'L' + smooth_open([(x, ptop(x) + 5) for x in reversed(xs)])[1:] + 'Z', P['path_l'], 0.35)
-    # flat stones set in the path
+        s.path(smooth_open(up) + 'L' + smooth_open([(x, ptop(x) + 5) for x in reversed(xs)])[1:] + 'Z', P['path_l'], 0.55)
+        s.path(smooth_open([(x, pbot(x) - 4) for x in xs]) + 'L' + smooth_open(dn)[1:] + 'Z', P['path_d'], 0.4)
+    # dappled light and pebbles on the path
+    for x in place_along(rng, 40, W, lambda x: rng.uniform(80, 170)):
+        if LAKE_LAND_L + 40 < x < LAKE_LAND_R - 40:
+            continue
+        s.ellipse(x, (ptop(x) + pbot(x)) / 2 + rng.uniform(-10, 10), rng.uniform(24, 60), rng.uniform(3, 6),
+                  '#fff6e4', rng.uniform(0.2, 0.34))
     fl = []
     for x in place_along(rng, 40, W, lambda x: rng.uniform(40, 90)):
         if LAKE_LAND_L + 30 < x < LAKE_LAND_R - 30:
             continue
         y = (ptop(x) + pbot(x)) / 2 + rng.uniform(-10, 10)
-        fl.append((x, y, rng.uniform(9, 18), rng.uniform(3, 5)))
-    ellipses(s, fl, '#857077', 0.55)
-    ellipses(s, [(x - 1, y - 1.5, rx * 0.7, ry * 0.5) for x, y, rx, ry in fl], '#b39c98', 0.35)
-    # trees: blossom trees framing the start and the shore (light from the right of them), cypress, far bank
-    blossom_tree(s, 120, 534, 400, random.Random('lake-bt0'), P, 1, depth=3, lod=1.0, spread=1.1, lean=0.15)
-    for x, h in ((470, 170), (492, 210), (520, 150)):
-        lk_cypress(s, x, 528, h, h * 0.16, '#141b24', '#5e5a6e', 1, 0.35, rng)
-    blossom_tree(s, 640, 532, 520, random.Random('lake-bt1'), P, 1, depth=3, lod=1.0, spread=1.3, lean=0.42)
-    # carved standing stone at the shore
-    lk_standing_stone(s, STANDING_STONE[0], STANDING_STONE[1], random.Random('lake-ss'), sun=-1)
-    # far bank: steps, landing, arch, cypress, blossom tree
-    lk_steps(s, 2540, 606, 3, 46, 9, random.Random('lake-steps'))
-    for x, h in ((2700, 230), (2722, 270), (2746, 200)):
-        lk_cypress(s, x, 528, h, h * 0.15, '#141b24', '#7a6a80', -1, 0.4, rng)
-    lk_arch(s, 2900, 560, 120, 108, random.Random('lake-arch'), P)
-    blossom_tree(s, 3070, 534, 440, random.Random('lake-bt2'), P, -1, depth=3, lod=1.0, spread=1.1, lean=-0.2)
-    # far-bank lantern (the crossing marker: lit at runtime once the stones show)
-    stone_lantern(s, FAR_LANTERN[0], FAR_LANTERN[1], 0.75, P, light='#57506a')
-    # rocks at the water edges
-    for x, y, w, h in ((1240, 556, 80, 32), (1300, 610, 60, 24), (1170, 534, 50, 22), (2610, 548, 90, 40),
-                       (2560, 626, 64, 24), (700, 530, 54, 26), (1020, 540, 40, 18)):
-        boulder(s, x, y, w, h, rng, P, -1)
+        fl.append((x, y, rng.uniform(4, 9), rng.uniform(1.8, 3)))
+    ellipses(s, [(a, b + 1, c, d) for a, b, c, d in fl], P['path_d'], 0.8)
+    ellipses(s, [(a - 1, b, c * 0.7, d * 0.6) for a, b, c, d in fl], P['path_l'])
+    # back edge of the left shore: bushes, boulders
+    for x, y, kind in ((30, 534, 'b'), (236, 530, 'r'), (350, 536, 'b'), (586, 530, 'r')):
+        if kind == 'b':
+            bush(s, x, y, rng.uniform(70, 110), rng.uniform(30, 44), rng, P, 1, flowers=P['bl_l'])
+        else:
+            boulder(s, x, y, rng.uniform(46, 70), rng.uniform(24, 34), rng, P, 1)
+    # the trail into the lake: cypresses and a big blossom tree framing the shore
+    for x, h in ((100, 200), (126, 246), (152, 176)):
+        lk_cypress_full(s, x, 530, h, rng, P, 1)
+    blossom_tree(s, 300, 536, 470, random.Random('lake-bt1'), P, 1, depth=3, lod=1.0, spread=1.2, lean=0.3)
+    # the standing rock: the observation spot
+    lk_standing_rock(s, STANDING_ROCK[0], STANDING_ROCK[1], random.Random('lake-rock'), P)
+    # far bank: natural rocks from the water up to the landing, the glowing flowers,
+    # cypresses and a blossom tree; the path leaves into the mist
+    for x, y, w, h in ((1572, 622, 92, 22), (1620, 606, 84, 24), (1662, 590, 70, 20), (1668, 550, 66, 30)):
+        boulder(s, x, y, w, h, rng, P, 1)
+    lk_glow_flowers(s, FAR_MARKER[0], FAR_MARKER[1], random.Random('lake-glow'))
+    for x, h in ((1892, 230), (1918, 272), (1944, 196)):
+        lk_cypress_full(s, x, 530, h, rng, P, 1)
+    bush(s, 1830, 538, 96, 40, rng, P, 1, flowers='#fff4fb')
+    blossom_tree(s, 2060, 534, 420, random.Random('lake-bt2'), P, 1, depth=3, lod=1.0, spread=1.1, lean=-0.2)
+    # rocks at the water edges of the left shore
+    for x, y, w, h in ((636, 552, 78, 30), (690, 610, 62, 24), (566, 534, 50, 22), (726, 650, 44, 16)):
+        boulder(s, x, y, w, h, rng, P, 1)
     # reeds at both water edges
     items = []
-    for x in place_along(rng, LAKE_LAND_L - 40, LAKE_LAND_L + 150, lambda x: rng.uniform(8, 18)):
-        items.append((x, rng.uniform(560, 700), rng.uniform(40, 80)))
-    for x in place_along(rng, LAKE_LAND_R - 160, LAKE_LAND_R + 40, lambda x: rng.uniform(8, 18)):
-        items.append((x, rng.uniform(570, 700), rng.uniform(40, 80)))
-    lk_reeds(s, items, rng, '#28332e', '#3b2a26')
+    for x in place_along(rng, LAKE_LAND_L - 50, LAKE_LAND_L + 150, lambda x: rng.uniform(8, 18)):
+        y = rng.uniform(560, 700)
+        if 590 < y < 625 and x > LAKE_LAND_L + 20:
+            continue   # keep the first step onto the stones clear
+        items.append((x, y, rng.uniform(36, 72)))
+    for x in place_along(rng, LAKE_LAND_R - 160, LAKE_LAND_R + 30, lambda x: rng.uniform(8, 18)):
+        y = rng.uniform(570, 700)
+        if 585 < y < 630:
+            continue
+        items.append((x, y, rng.uniform(36, 72)))
+    lk_reeds(s, items, rng, '#3e8a62', '#9a6448')
+    lk_reeds(s, [(x + 3, y, h * 0.8) for x, y, h in items[::3]], rng, '#8ecf74')
     # grass texture
     bl, bm, bd = [], [], []
     for x in place_along(rng, 0, W, lambda x: rng.uniform(14, 34)):
@@ -580,28 +502,41 @@ def lake_ground():
             bm.append((x, y, rng.uniform(10, 18), 4))
         if rng.random() < 0.75:
             bd.append((x, rng.uniform(660, 730), rng.uniform(18, 34), 5))
-    s.path(tufts_d(bl, rng), '#8a8670', 0.55)
-    s.path(tufts_d(bm, rng), P['gr_l'], 0.7)
-    s.path(tufts_d(bd, rng), '#0e141a')
-    # pink flowers in the grass (more of them toward the bottom)
-    fl = []
+    s.path(tufts_d(bl, rng), P['gr_h'], 0.7)
+    s.path(tufts_d(bm, rng), P['gr_l'], 0.8)
+    s.path(tufts_d(bd, rng), P['gr_d'])
+    # flowers: pink, white, a few softly glowing gold ones
+    pinks, whites, glows = [], [], []
     for x in place_along(rng, 0, W, lambda x: rng.uniform(18, 50)):
         if LAKE_LAND_L < x < LAKE_LAND_R:
             continue
-        fl.append((x, rng.choice([rng.uniform(top(x) + 8, ptop(x) - 6), rng.uniform(pbot(x) + 8, 712)]),
-                   rng.uniform(1.8, 3.4)))
-    flower_dots(s, fl[::2], '#e58fb6', '#fff0f4')
-    flower_dots(s, fl[1::2], '#f4c2d6', '#ffd98a')
-    # lily pads with pink water lilies on the near water
+        y = rng.choice([rng.uniform(top(x) + 8, ptop(x) - 6), rng.uniform(pbot(x) + 8, 712)])
+        (pinks if rng.random() < 0.55 else whites).append((x, y, rng.uniform(1.8, 3.4)))
+    for x in place_along(rng, 100, W, lambda x: rng.uniform(300, 520)):
+        if LAKE_LAND_L - 60 < x < LAKE_LAND_R + 120:
+            continue
+        glows.append((x, rng.choice([rng.uniform(top(x) + 14, ptop(x) - 8), rng.uniform(pbot(x) + 14, 690)])))
+    flower_dots(s, pinks, '#ff9cc8', '#ffe6f4')
+    flower_dots(s, whites, '#fffaf4', '#ffe9a8')
+    gg = glow_grad(s, '#ffe9a8', 0.8)
+    for x, y in glows:
+        s.circle(x, y, 14, gg)
+        s.circle(x, y, 2.4, '#fff8d8')
+    # low flowering clumps cut by the bottom edge (below the walk band), on both shores
+    for x in (70, 330, 1860, 2130):
+        bush(s, x + rng.uniform(-30, 30), 744, rng.uniform(140, 200), rng.uniform(44, 60), rng, P, 1,
+             flowers=rng.choice([P['bl_m'], '#fff4fb', P['bl_l']]))
+    # lily pads with pink water lilies on the near water (clear of the stone line)
     lr = random.Random('lake-lily')
-    for x in place_along(lr, LAKE_LAND_L + 120, LAKE_LAND_R - 100, lambda x: lr.uniform(40, 110)):
-        y = lr.uniform(652, 712)
-        lk_lily(s, x, y, lr.uniform(10, 20), lr, bloom='#f3a2c4' if lr.random() < 0.3 else None)
+    for x in place_along(lr, LAKE_LAND_L + 110, LAKE_LAND_R - 90, lambda x: lr.uniform(40, 110)):
+        y = lr.uniform(648, 712)
+        lk_lily(s, x, y, lr.uniform(10, 20), lr, bloom='#f6a6c8' if lr.random() < 0.32 else None)
+    # exit: the path dissolves into luminous mist (a hint of the mountain's peach-gold beyond)
+    ex, ey = EXIT_MIST
+    s.circle(ex + 220, 540, 240, glow_grad(s, '#fff2e4', 0.7))
+    s.circle(ex + 230, 470, 170, glow_grad(s, '#ffd9a2', 0.3))
+    s.rect(ex - 60, 440, W - ex + 60, 280, s.lin([(0, L_HAZE, 0), (1, L_HAZE, 0.5)], ex - 60, 0, W, 0, user=True))
     return s
-
-
-STANDING_STONE = (1060, 548)
-FAR_LANTERN = (2640, 560)
 
 
 def lake_water():
@@ -609,12 +544,12 @@ def lake_water():
     WT = L_WATER_TOP
     s = Svg(W, VH)
     rng = random.Random('lake-water')
-    g = s.lin([(0, '#e8b2a6'), (0.1, '#b48aac'), (0.3, '#4a3f7a'), (0.6, '#1a1d52'), (1, '#0b0e30')],
+    g = s.lin([(0, '#ffe6ec'), (0.08, '#dcaed2'), (0.28, '#6e5eb4'), (0.6, '#28307e'), (1, '#161e62')],
               0, WT, 0, VH, user=True)
     s.rect(0, WT, W, VH - WT, g)
-    s.rect(0, WT, W, 2, '#ffe2c4', 0.6)
+    s.rect(0, WT, W, 2, '#fff2e8', 0.7)
     d_l = []
-    for _ in range(260):
+    for _ in range(200):
         t = rng.random() ** 1.6
         y = WT + 6 + t * (VH - WT - 6)
         x = rng.uniform(0, W)
@@ -622,7 +557,7 @@ def lake_water():
         th = 0.5 + t * 1.6
         d_l.append('M%s %sQ%s %s %s %sQ%s %s %s %sZ' % (f(x - ln / 2), f(y), f(x), f(y - th), f(x + ln / 2), f(y),
                                                        f(x), f(y + th * 0.6), f(x - ln / 2), f(y)))
-    s.path(''.join(d_l), '#f0c6d0', 0.12)
+    s.path(''.join(d_l), '#f6dcea', 0.14)
     return s
 
 
@@ -630,27 +565,34 @@ def lake_fore():
     W = layer_w(LAKE_W, 1.25)
     s = Svg(W, VH)
     rng = random.Random('lake-fore')
-    s.open('filter="%s"' % s.blur(2.2, 'b2'))
-    for x in place_along(rng, -40, W, lambda x: rng.uniform(420, 720)):
-        n = rng.randint(10, 18)
-        items = [(x + rng.uniform(-70, 70), rng.uniform(724, 750), rng.uniform(70, 170)) for _ in range(n)]
-        lk_reeds(s, items, rng, '#0b0f16', '#1c1416')
-        leaves = [(x + rng.uniform(-60, 60), rng.uniform(718, 740), rng.uniform(40, 80), 4) for _ in range(4)]
-        s.path(tufts_d(leaves, rng), '#0d1218')
-        for _ in range(rng.randint(3, 7)):
+    P = toward(toward(L_PAL, L_SHADOW, 0.14), '#d49ad6', 0.08)
+    bl = s.blur(2.4)
+    # one blossom branch dipping in from the top over the far bank (none over the title)
+    fore_branch(s, to_layer(2000, 1.25), -1, rng, P, 400, bl)
+    # reeds, leaves and pink flowers along the bottom edge (short: never over the stone line)
+    s.open('filter="%s"' % s.blur(2.0, 'b2'))
+    for x in place_along(rng, -40, W, lambda x: rng.uniform(380, 620)):
+        n = rng.randint(8, 14)
+        items = [(x + rng.uniform(-70, 70), rng.uniform(728, 750), rng.uniform(50, 104)) for _ in range(n)]
+        lk_reeds(s, items, rng, P['gr_dd'], '#7a4a40')
+        leaves = [(x + rng.uniform(-60, 60), rng.uniform(720, 742), rng.uniform(36, 64), 4) for _ in range(4)]
+        s.path(tufts_d(leaves, rng), P['gr_d'])
+        for _ in range(rng.randint(2, 5)):
             fx = x + rng.uniform(-80, 80)
-            fy = rng.uniform(650, 705)
-            s.add('<path d="M%s %sQ%s %s %s %s" stroke="#121820" stroke-width="2" fill="none"/>' % (
-                f(fx), f(fy), f(fx + rng.uniform(-8, 8)), f((fy + 740) / 2), f(fx + rng.uniform(-10, 10)), f(745)))
-            lk_flower(s, fx, fy, rng.uniform(7, 12), rng.choice(['#e48fb4', '#f2b0c8', '#d47aa2']), '#ffe0a0', rng)
+            fy = rng.uniform(670, 712)
+            s.add('<path d="M%s %sQ%s %s %s %s" stroke="%s" stroke-width="2" fill="none"/>' % (
+                f(fx), f(fy), f(fx + rng.uniform(-8, 8)), f((fy + 740) / 2), f(fx + rng.uniform(-10, 10)), f(745),
+                P['gr_dd']))
+            lk_flower(s, fx, fy, rng.uniform(7, 11), rng.choice(['#f29cc2', '#ffc2d8', '#e684b4']), '#ffe6a8', rng)
     s.close()
     return s
 
 
 def build_lake():
     W = LAKE_W
+    sky, cosmic = lake_sky()
     out = {
-        'sky': lake_sky(),
+        'sky': sky,
         'far': lake_far(W),
         'mid': lake_mid(W),
         'near': lake_near(W),
@@ -660,17 +602,19 @@ def build_lake():
     }
     layout = {
         'world': 'lake', 'width': W, 'height': VH, 'band': [548, 640],
-        'spawn': {'x': 140, 'y': 596}, 'exit': {'x': 3080},
-        'tint': {'ambient': '#e6c8e6', 'shadow': L_SHADOW},
+        'spawn': {'x': 140, 'y': 596}, 'exit': {'x': EXIT_X},
+        'tint': {'ambient': '#ffe8ee', 'shadow': L_SHADOW},
         'points': {
-            'shore': {'x0': 930, 'x1': 1290},
+            'shore': {'x0': SHORE[0], 'x1': SHORE[1]},
             'waterTop': L_WATER_TOP,
             'reflectionAxisY': L_WATER_TOP,
             'stones': [{'x': x, 'y': y} for x, y in zip(STONES, STONE_Y)],
-            'standingStone': {'x': STANDING_STONE[0], 'y': STANDING_STONE[1]},
-            'farLantern': {'x': FAR_LANTERN[0], 'y': FAR_LANTERN[1]},
-            'landing': {'x': 2640, 'y': 598},
+            'standingStone': {'x': STANDING_ROCK[0], 'y': STANDING_ROCK[1]},
+            'farLantern': None,
+            'farMarker': {'x': FAR_MARKER[0], 'y': FAR_MARKER[1]},
+            'landing': {'x': LANDING[0], 'y': LANDING[1]},
             'sunX': L_SUN[0],
         },
+        'cosmic': cosmic,
     }
     return out, layout

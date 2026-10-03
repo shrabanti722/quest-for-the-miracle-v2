@@ -1,24 +1,26 @@
 /**
- * Lake of Reflections (GDD §3) — the first unmistakable cosmic moment.
+ * Lake of Reflections (GDD §3; v2.1 cosmic day, docs/CHANGES-v2.1.md) — the first
+ * unmistakable cosmic moment.
  *
- * Dusk: a cloudy lilac sky with no stars, yet the lake holds a deep blue starfield and,
- * out on the water, the warm ivory light of the missing star (WarmLight) with nothing
- * above it. The trail reaches a shore with a carved standing stone; broad stepping stones
- * lie just under the surface.
+ * A lit, saturated lake shore under the shared deep-blue sky (rose-lilac horizon band, a low
+ * sun on the right, the Milky Way above). The water holds a deeper, brighter starfield than
+ * the sky and, out on the water, the warm ivory light of the missing star (WarmLight) with no
+ * star above it. The trail reaches a shore with a plain weathered standing rock (the
+ * observation spot); broad stepping stones lie just under the surface. Nothing man-made.
  *
  *   Water:     the reflection render texture holds the flipped sky / far / mid / near layers,
- *              the sun glitter, the starfield (lake/lakeTextures.ts), the reflected star line
- *              that follows the stones, stone reflections and the traveller's own reflection,
- *              all under the lake's own ripple shader (lake/LakeWaterPipeline.ts).
+ *              the sun glitter, the lake's own starfield (lake/lakeTextures.ts), the reflected
+ *              star line that follows the stones, stone reflections and the traveller's own
+ *              reflection, all under the lake's ripple shader (lake/LakeWaterPipeline.ts).
  *   Mechanic:  moving near the shore stirs the water (`disturb`); ripples obscure the star
  *              line and the submerged stones. Stopping calms it visibly within a second.
  *              Discovery 'lake-settle': 3 s still in the shoreline zone, or Sit, or Show the
  *              way → the ripples settle over ~3 s, the star line sharpens star by star, the
  *              stones clear and rise to the surface. From then on movement never hides them
  *              (ripples are capped and stones / stars stay drawn).
- *   Crossing:  walk right, or tap the far bank / its lantern, or the accessible "Cross the
- *              stepping stones": the feet follow the stone line automatically (small steps,
- *              no jumping, never stopping over open water).
+ *   Crossing:  walk right, or tap the far bank / its glowing flowers, or the accessible "Cross
+ *              the stepping stones": the feet follow the stone line automatically (small
+ *              steps, no jumping, never stopping over open water).
  *   Optional:  Touch the water (after the discovery) sends a ring across the stars; the
  *              route stays readable.
  *   Surprise:  once the water is still, the warm light comes to the first stone and then
@@ -27,10 +29,13 @@
  *              stars that are not in the sky.
  *   Reduced motion: no animated ripples (frozen shader, no ring sprites); a short dissolve
  *              to the settled state.
+ *
+ * Walk (v2.1, 2200 px at 150 px/s): spawn 140 → standing rock 480 (shore zone 360–690)
+ * → stones 800–1500 → landing 1690 → exit 2060; no beat more than ~5 s from the next.
  */
 import Phaser from 'phaser';
 import { audio, type Material } from '../audio/AudioDirector';
-import { droplet, duskPad, settleSwell, starGlint } from '../audio/synths/lake';
+import { droplet, lakePad, settleSwell, starGlint } from '../audio/synths/lake';
 import { VISTA_ZOOM } from '../core/CameraRig';
 import { Discovery } from '../core/Discovery';
 import type { Zone } from '../core/Interactables';
@@ -73,18 +78,21 @@ interface Ring {
   speed: number;
 }
 
-/** Where the warm light rests before the water is still (mid-lake, in view from the shore). */
-const LIGHT_START = { x: 1600, y: 556 };
+/** Lake points plus the v2.1 far-bank marker (the glowing flowers; replaces the old lantern). */
+type LakePts = LakePoints & { farMarker?: Pt | null };
+
+/** y of the warm light before the water is still (out on the lake, in view from the shore). */
+const LIGHT_Y = 556;
 
 export class LakeScene extends WorldScene {
   readonly world = 'lake' as const;
   readonly soundscape = 'lake' as const;
 
-  private P!: LakePoints;
+  private P!: LakePts;
   private waterTop = 455;
   private axis = 455;
-  private landing: Pt = { x: 2640, y: 598 };
-  private farStep = 2540;
+  private landing: Pt = { x: 1690, y: 598 };
+  private farStep = 1590;
   private rt!: Phaser.GameObjects.RenderTexture;
   private stamp!: Phaser.GameObjects.Image;
   private water: LakeWaterPipeline | null = null;
@@ -94,12 +102,13 @@ export class LakeScene extends WorldScene {
   private settle!: Discovery;
   private light!: WarmLight;
   private lightStreak!: Phaser.GameObjects.Image;
-  private lightPos = { x: LIGHT_START.x, y: LIGHT_START.y };
-  private lightHome: Pt = { x: 1510, y: 636 };
+  private lightStart: Pt = { x: 1170, y: LIGHT_Y };
+  private lightPos = { x: 1170, y: LIGHT_Y };
+  private lightHome: Pt = { x: 875, y: 650 };
   private lightLeading = false;
   private lightGone = false;
-  private crescentGlow!: Phaser.GameObjects.Image;
-  private lanternGlow: Phaser.GameObjects.Image | null = null;
+  private clueGlow!: Phaser.GameObjects.Image;
+  private markerGlow: Phaser.GameObjects.Image | null = null;
   private touchZone!: Zone;
   /** water agitation 0..1 (movement near the shore) */
   private disturb = 0.35;
@@ -131,13 +140,12 @@ export class LakeScene extends WorldScene {
     this.stonesUp = false;
     this.lightLeading = false;
     this.lightGone = false;
-    this.lightPos = { x: LIGHT_START.x, y: LIGHT_START.y };
     this.water = null;
-    this.lanternGlow = null;
+    this.markerGlow = null;
   }
 
   protected setup(): void {
-    this.P = { ...LAKE_POINTS, ...(this.layout.points as Partial<LakePoints>) };
+    this.P = { ...LAKE_POINTS, ...(this.layout.points as Partial<LakePts>) };
     const P = this.P;
     const Q = this.Q;
     this.waterTop = P.waterTop;
@@ -147,12 +155,13 @@ export class LakeScene extends WorldScene {
     this.farStep = last.x + 90;
     this.landing = P.landing ?? { x: last.x + 190, y: 598 };
     this.lightHome = { x: first.x + 75, y: first.y + 48 };
+    // out on the lake, between the middle stones, before the water is still
+    this.lightStart = { x: Math.round((first.x + last.x) / 2 + 20), y: LIGHT_Y };
+    this.lightPos = { ...this.lightStart };
     this.vistaAllowed = true;
     this.exitOpen = false; // opens with the crossing (restore / reveal)
 
-    // dusk light: a faint lilac wash, deeper framing
-    this.wash.setAlpha(0.12);
-    this.vignette.setAlpha(0.4);
+    // cosmic day: the shared airglow / vignette defaults (no darkening wash)
     this.particles.wind = 10;
     this.particles.setPetals(8);
 
@@ -215,21 +224,23 @@ export class LakeScene extends WorldScene {
       .setDepth(37.4)
       .setAlpha(0.3);
 
-    // ---------------- landmarks: the crescent on the standing stone, the far-bank lantern
-    const st = P.standingStone ?? { x: P.shore.x0 + 130, y: 548 };
-    this.crescentGlow = this.add
-      .image(st.x - 7, st.y - 82, 'common:orb')
+    // ---------------- clues: a faint cyan shimmer on the water where the star line begins
+    // (by the standing rock), and the far bank's glowing flowers (the crossing marker)
+    const st = P.standingStone ?? { x: P.shore.x0 + 120, y: 548 };
+    this.clueGlow = this.add
+      .image((P.shore.x1 + first.x) / 2 + 30, first.y + 44, 'common:orb')
       .setBlendMode(Phaser.BlendModes.ADD)
-      .setTint(0x7fe6ff)
-      .setScale(46 / 64 / Q)
+      .setTint(0x9eeeff)
+      .setScale(120 / 64 / Q, 34 / 64 / Q)
       .setDepth(41)
       .setAlpha(0);
-    if (P.farLantern) {
-      this.lanternGlow = this.add
-        .image(P.farLantern.x, P.farLantern.y - 43.5 * 0.75, 'common:orb')
+    const marker = P.farMarker ?? (P.farLantern ? { x: P.farLantern.x, y: P.farLantern.y - 33 } : null);
+    if (marker) {
+      this.markerGlow = this.add
+        .image(marker.x, marker.y - 14, 'common:orb')
         .setBlendMode(Phaser.BlendModes.ADD)
-        .setTint(0xffc477)
-        .setScale(80 / 64 / Q)
+        .setTint(0xfff0c4)
+        .setScale(90 / 64 / Q, 50 / 64 / Q)
         .setDepth(41)
         .setAlpha(0);
     }
@@ -287,7 +298,7 @@ export class LakeScene extends WorldScene {
   }
 
   protected override onEnter(): void {
-    audio.addBed('music', duskPad);
+    audio.addBed('music', lakePad);
   }
 
   // ------------------------------------------------------------------ geometry
@@ -391,9 +402,9 @@ export class LakeScene extends WorldScene {
     this.stonesUp = true;
     this.exitOpen = true;
     this.touchZone.enabled = true;
-    if (this.lanternGlow) {
-      if (announce && !settings.data.reducedMotion) this.tweens.add({ targets: this.lanternGlow, alpha: 0.75, duration: 1400 });
-      else this.lanternGlow.setAlpha(0.75);
+    if (this.markerGlow) {
+      if (announce && !settings.data.reducedMotion) this.tweens.add({ targets: this.markerGlow, alpha: 0.5, duration: 1400 });
+      else this.markerGlow.setAlpha(0.5);
     }
     if (announce) {
       services.overlay.caption(LAKE_TEXT.capStones);
@@ -513,15 +524,15 @@ export class LakeScene extends WorldScene {
       st.img.setPosition(st.x + wob, st.y + 6 * (1 - c));
       st.img.setAlpha(Math.min(1, under + c));
       const k = Phaser.Math.Linear(0.35, 1, c);
-      const col = Phaser.Display.Color.GetColor(Math.round(70 + 185 * c), Math.round(84 + 171 * c), Math.round(150 + 105 * c));
+      const col = Phaser.Display.Color.GetColor(Math.round(92 + 163 * c), Math.round(104 + 151 * c), Math.round(184 + 71 * c));
       st.img.setTint(k >= 1 ? 0xffffff : col);
     });
 
-    // the crescent: a faint cyan clue near the shore while unresolved; brighter with stillness
+    // a faint cyan clue on the water by the shore while unresolved; brighter with stillness
     const nearStone = Math.abs(pl.x - (this.P.standingStone?.x ?? P.shore.x0)) < 420;
-    const crescentTarget = this.revealStarted ? 0.12 : nearStone ? 0.22 + 0.55 * this.progress + 0.08 * Math.sin(t * 1.4) : 0;
-    this.crescentGlow.setAlpha(this.crescentGlow.alpha + (crescentTarget - this.crescentGlow.alpha) * Math.min(1, dt * 2));
-    if (this.lanternGlow && this.stonesUp && !reduced) this.lanternGlow.setAlpha(0.7 + 0.06 * Math.sin(t * 5.3) + 0.04 * Math.sin(t * 8.1));
+    const clueTarget = this.revealStarted ? 0 : nearStone ? (0.3 + 0.55 * this.progress + 0.08 * Math.sin(t * 1.4)) * (0.45 + 0.55 * calm) : 0;
+    this.clueGlow.setAlpha(this.clueGlow.alpha + (clueTarget - this.clueGlow.alpha) * Math.min(1, dt * 2));
+    if (this.markerGlow && this.stonesUp && !reduced) this.markerGlow.setAlpha(0.45 + 0.07 * Math.sin(t * 1.3) + 0.03 * Math.sin(t * 2.9));
 
     this.updateLight(dt, vis);
     this.updateHop(dt);
@@ -633,7 +644,7 @@ export class LakeScene extends WorldScene {
     st.setTexture('lake:stars').setBlendMode(Phaser.BlendModes.NORMAL).setAlpha(1);
     rt.batchDraw(st, -STARS_SCROLL * D * Q, 0);
     // 4. reflections of the stones (once they are at the surface) and of the traveller
-    st.setFlipY(true).setTint(0x7078b0).setScale(1 / SPRITE_OVERSAMPLE);
+    st.setFlipY(true).setTint(0x8a86c8).setScale(1 / SPRITE_OVERSAMPLE);
     for (const s of this.stones) {
       if (s.clear < 0.02) continue;
       const left = s.x - D - STONE_W / 2;
