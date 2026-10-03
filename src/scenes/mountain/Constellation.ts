@@ -1,7 +1,8 @@
 /**
- * The faint, badge-like constellation that shows above the ridge at the summit:
- * a few cyan-white stars joined by fine lines, held for a moment, then gone.
- * Restrained on purpose (GDD §4): it is a glimpse, not a sky.
+ * The badge-like constellation that shows above the ridge at the summit: a few cyan-white
+ * stars joined by fine lines, held for a moment, then gone. Restrained on purpose (GDD §4):
+ * it is a glimpse, not a sky. v2.1: the sky is starry, so it must stay distinct from the
+ * painted stars: brighter, cyan-white, joined by fine glowing lines, then it fades.
  *
  * The shape is exported so other chapters (the Silent Sky, the finale) can echo it.
  */
@@ -38,8 +39,8 @@ export class Constellation {
     depth = 12,
   ) {
     for (let i = 0; i < BADGE_STARS.length; i++) {
-      const glow = scene.add.image(0, 0, 'common:orb').setBlendMode(Phaser.BlendModes.ADD).setTint(0x7fe6ff).setAlpha(0).setDepth(depth);
-      const core = scene.add.image(0, 0, 'common:star').setBlendMode(Phaser.BlendModes.ADD).setTint(0xe8fbff).setAlpha(0).setDepth(depth + 0.01);
+      const glow = scene.add.image(0, 0, 'common:orb').setBlendMode(Phaser.BlendModes.ADD).setTint(0x8fefff).setAlpha(0).setDepth(depth);
+      const core = scene.add.image(0, 0, 'common:star').setBlendMode(Phaser.BlendModes.ADD).setTint(0xf4feff).setAlpha(0).setDepth(depth + 0.01);
       this.stars.push({ glow, core, a: 0, tw: i * 1.7 });
     }
     this.lines = scene.add.graphics().setDepth(depth - 0.01).setBlendMode(Phaser.BlendModes.ADD);
@@ -78,14 +79,14 @@ export class Constellation {
 
   /** Place around a world-space anchor (call every frame). `s` scales with the camera dolly. */
   update(t: number, ax: number, ay: number, s: number): void {
-    const k = 1.25 * s;
+    const k = 1.3 * s;
     const pos = BADGE_STARS.map(([x, y]) => [ax + x * k, ay + y * k] as [number, number]);
     this.stars.forEach((st, i) => {
       const twinkle = 0.85 + 0.15 * Math.sin(t * 2.3 + st.tw);
       const a = st.a * this.alpha * twinkle;
       const big = i === 0 || i === 1 ? 1.15 : i === 6 ? 0.8 : 1;
-      st.glow.setPosition(pos[i][0], pos[i][1]).setScale((0.42 * big * s) / this.Q).setAlpha(a * 0.32);
-      st.core.setPosition(pos[i][0], pos[i][1]).setScale((0.2 * big * s) / this.Q).setAlpha(a * 0.95);
+      st.glow.setPosition(pos[i][0], pos[i][1]).setScale((0.56 * big * s) / this.Q).setAlpha(a * 0.5);
+      st.core.setPosition(pos[i][0], pos[i][1]).setScale((0.27 * big * s) / this.Q).setAlpha(a);
     });
     const g = this.lines;
     g.clear();
@@ -96,8 +97,12 @@ export class Constellation {
       if (u <= 0) return;
       const [x0, y0] = pos[a];
       const [x1, y1] = pos[b];
-      g.lineStyle(1, 0xbff2ff, 0.42 * this.alpha);
-      g.lineBetween(x0, y0, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u);
+      const xe = x0 + (x1 - x0) * u;
+      const ye = y0 + (y1 - y0) * u;
+      g.lineStyle(3.2, 0x7fe6ff, 0.13 * this.alpha);
+      g.lineBetween(x0, y0, xe, ye);
+      g.lineStyle(1.1, 0xd6f9ff, 0.7 * this.alpha);
+      g.lineBetween(x0, y0, xe, ye);
     });
   }
 }

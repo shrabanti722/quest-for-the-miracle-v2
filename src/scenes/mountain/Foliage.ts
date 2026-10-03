@@ -1,13 +1,14 @@
 /**
  * Small engine-side details of the Mountain of Echoes:
  *   Tufts          grass tufts along the trail edges that bend with the wind (foliage)
- *   LongShadow     the traveller's long golden-hour shadow, falling left, away from the low sun
+ *   LongShadow     the traveller's long low-sun shadow (cool violet), falling left, away from the sun
  *   Threads        a faint glow over the sparse cyan mineral threads painted in the rocks
  */
 import Phaser from 'phaser';
 import type { Player } from '../../core/Player';
 
-const BLADE_COLS = [0xd9b866, 0xa9a257, 0x7d8648, 0xf0d58f];
+// alpine grass in cosmic day: fresh, lit greens with a warm tip now and then
+const BLADE_COLS = [0x9ad27a, 0x5eae68, 0x3f8460, 0xd8eea0];
 
 /** [x, y, scale, side(0 back / 1 front)] */
 export type TuftDef = [number, number, number, number];
@@ -70,8 +71,8 @@ export class LongShadow {
     this.img = scene.add
       .image(player.x, player.y, player.textureKey)
       .setOrigin(0.5, 92 / 96)
-      .setTint(0x2a1626)
-      .setAlpha(0.22)
+      .setTint(0x2e2a62)
+      .setAlpha(0.26)
       .setDepth(49.6);
   }
 
@@ -85,7 +86,7 @@ export class LongShadow {
       .setPosition(p.x, p.y + 1)
       .setRotation(-Math.PI / 2 - phi)
       .setScale(this.base * (0.34 + 0.04 * this.boost), this.base * (1.45 + 0.35 * this.boost))
-      .setAlpha(0.3 + 0.12 * this.boost);
+      .setAlpha(0.28 + 0.1 * this.boost);
   }
 }
 

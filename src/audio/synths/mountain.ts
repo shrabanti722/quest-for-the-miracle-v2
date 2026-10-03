@@ -1,9 +1,9 @@
 /**
  * Mountain of Echoes: the gust bed (a thin, high wind the scene swells now and
- * then; it moves ribbons and grass, never the traveller), the small tone of the
- * light appearing beside the shadow, and the soft flutter of the ribbon that turns
- * toward the valley. Everything is kept quiet and rounded: the wind should feel
- * like breath, not noise.
+ * then; it moves grass, pine needles, petals and cloud wisps, never the traveller),
+ * the small tone of the light appearing beside the shadow, and the soft swirl of air
+ * as the petals turn toward the valley. Everything is kept quiet and rounded: the
+ * wind should feel like breath, not noise.
  */
 import type { Bed } from './beds';
 import { loopSource, rand, type NoiseBank } from './noise';
@@ -82,30 +82,28 @@ export function lightAppears(ctx: AudioContext, dest: AudioNode): void {
   bell(ctx, dest, 1975.5, 0.012, 0.15, 5, 3200, 0.9);
 }
 
-/** The ribbon turning toward the valley: a soft cloth flutter and one low, warm partial. */
-export function ribbonTurn(ctx: AudioContext, dest: AudioNode, noise: NoiseBank): void {
+/** The petals turning toward the valley: a soft swirl of air that eases downward, and one low, warm partial. */
+export function petalsTurn(ctx: AudioContext, dest: AudioNode, noise: NoiseBank): void {
   const t = ctx.currentTime + 0.03;
   const src = ctx.createBufferSource();
   src.buffer = noise.pink;
   const bp = ctx.createBiquadFilter();
   bp.type = 'bandpass';
-  bp.frequency.value = 900;
-  bp.Q.value = 0.8;
+  bp.Q.value = 1.4;
+  // the air rises a little, turns, and settles lower (toward the valley)
+  bp.frequency.setValueAtTime(700, t);
+  bp.frequency.linearRampToValueAtTime(1300, t + 0.9);
+  bp.frequency.exponentialRampToValueAtTime(420, t + 2.8);
   const g = ctx.createGain();
   g.gain.setValueAtTime(0, t);
-  // a few soft flaps that slow down
-  let at = t;
-  for (let i = 0; i < 6; i++) {
-    const k = 1 - i / 6;
-    g.gain.linearRampToValueAtTime(0.05 * k, at + 0.05);
-    g.gain.linearRampToValueAtTime(0.008 * k, at + 0.16 + i * 0.04);
-    at += 0.2 + i * 0.07;
-  }
-  g.gain.linearRampToValueAtTime(0, at + 0.3);
+  g.gain.linearRampToValueAtTime(0.045, t + 0.7);
+  g.gain.linearRampToValueAtTime(0.03, t + 1.6);
+  g.gain.linearRampToValueAtTime(0, t + 3.2);
   const pan = ctx.createStereoPanner();
-  pan.pan.value = 0.2;
+  pan.pan.setValueAtTime(-0.1, t);
+  pan.pan.linearRampToValueAtTime(0.45, t + 3); // drifts off toward the descent (right)
   src.connect(bp).connect(g).connect(pan).connect(dest);
   src.start(t, Math.random() * 2);
-  src.stop(at + 0.5);
+  src.stop(t + 3.4);
   bell(ctx, dest, 659.3, 0.014, 0.25, 4, 2200, 0.4); // E5: in the motif's key
 }
