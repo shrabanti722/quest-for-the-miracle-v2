@@ -8,7 +8,13 @@
  * weathered slabs) with one white flower; beside it, on a flat rock, a quiet figure: a
  * steady light glimpsed in the fog. Paths run on from the stone into the fog.
  *
- *   arrival      walking in, pale copies peel out of the traveller's own body (a soft
+ *   entrance     the older traveller (v2.2 §C) stands beside the path at the valley mouth,
+ *                before the fog (it lies thin here and thickens past him); he speaks his three
+ *                lines as the traveller comes near ("Careful. The mist here has a way of
+ *                bringing you back." …); Talk repeats them. He is well clear of the loop area
+ *                (the loop's west edge whites out before the traveller could reach him), so
+ *                his lines and "This stone again." never share the line element at once
+ *   arrival      walking on past him, pale copies peel out of the traveller's own body (a soft
  *                breath, a shimmer) and stride off on different paths: the hurried one
  *                rushes ahead and beckons, the uncertain one starts one way and switches,
  *                the returning one walks back the way the traveller came
@@ -21,33 +27,46 @@
  *                Each loop clears a little more ground around the quiet figure; further
  *                loops never get harder
  *   realization  Sit beside the quiet figure (or 3 s of stillness in the seat zone, or Show
- *                the way): it turns to the traveller and dissolves into them in a warm-ivory
- *                and cyan light (v2.2: the tune only at the revelation peak), a ring of light spreads, and the fog
- *                lifts in a slow wave from the traveller outward, revealing the plain path
- *                that was there all along (rock ledges down to the stepping stones). The
- *                copies halt and turn toward the light, then drift on, fainter (they never
- *                vanish). After 2.5 s of quiet: "Not every thought is a path." (held in the
- *                upper sky until the traveller moves on or dismisses it)
+ *                the way): the Revelation 'valley-path' (core/Revelation.ts, docs/CHANGES-v2.2.md
+ *                §A/§D), v1's drama slowed into its five phases:
+ *     Hush    2.2 s  the traveller sits beside the quiet one; the copies slow and their footsteps,
+ *                    the wind and the stream fall away; the fog holds its breath (its drift all
+ *                    but stops) and draws back around the two of them
+ *     Unfold  ~8.6 s the quiet one brightens and slowly turns to the traveller (0.5–1.7 s); it
+ *                    drifts into them as the warm-ivory + cyan light gathers (1.9–4.9 s)
+ *     peak    4.9 s  the merge: the bloom opens, a ring of light, the tune (r.peak(), the only
+ *                    tune in the valley); the copies halt and turn toward the light as it
+ *                    reaches them; from 5.3 s the fog lifts in a slow wave from the traveller
+ *                    outward (a ring of light running on the ground with it), revealing the
+ *                    plain path that was there all along (rock ledges down to the stepping stones)
+ *     Wonder  2.6 s  nothing new: the cleared valley, the copies standing still, facing the light
+ *     Words          "Not every thought is a path." fades in alone (2.5 s), held ≥ 6.5 s and
+ *                    then until the traveller moves on (control returns after the hold)
+ *     Release ~2 s   the copies drift on, fainter (they never vanish); their footsteps, the
+ *                    wind and the stream return; the fourth path and the exit are open
+ *                Reduced motion: no camera move, turn, drift, bloom growth, rings or wave: the
+ *                same beats as dissolves at the same pacing (the fog thins in place).
  *
- * Realization timeline (s from sitting): 0 the quiet one turns · 0.4 the tune · 1.3–3.5 it
- * drifts into the traveller, the light gathers · 3.5 the light (rings, a soft chord), the
- * copies halt, the fog wave starts · 6 the traveller may rise · 7.6 the copies drift on ·
- * 9.5 the fog has lifted (exit open) · 12 the line. Reduced motion: the same beats as short
- * dissolves (no turn, drift, bloom, rings or wave); the line at the same time.
+ * Timeline (s from the Revelation's start, 60 fps): hush 0–2.2 · turn 2.7–3.9 · drift 4.1–7.1 ·
+ * peak 7.1 · fog wave 7.5–12.1 · unfold ends 10.8 (the view is clear) · wonder 10.8–13.4 ·
+ * words 13.4 (in by 15.9, held to ≥ 22.4, then until the traveller moves) · release (+2.2 s fade).
  *
- * The reveal is the Discovery 'valley-path' (save, restore, Show the way, Help).
+ * The reveal is the Discovery 'valley-path' (save, restore, Show the way, Help). A reload (even
+ * mid-revelation) restores the cleared valley with the copies faint on their loops, never replays,
+ * and the older traveller then speaks only when asked.
  */
 import Phaser from 'phaser';
 import { audio, type Bed, type Material } from '../audio/AudioDirector';
-import { beckonAir, echoStep, fogBreath, fogWhoosh, ghostStep, mergeAir, peelBreath, resolveBloom, streamBed } from '../audio/synths/valley';
+import { beckonAir, echoStep, fogBreath, fogWhoosh, ghostStep, mergeAir, peelBreath, streamBed } from '../audio/synths/valley';
 import { BASE_ZOOM, VISTA_ZOOM } from '../core/CameraRig';
 import { tier } from '../core/GameState';
-import { Discovery, type StartHow } from '../core/Discovery';
+import { Discovery } from '../core/Discovery';
 import type { Mote } from '../core/Particles';
+import type { RevelationRun } from '../core/Revelation';
 import { services } from '../core/services';
 import { settings } from '../core/Settings';
 import { loadSprite } from '../core/SvgLayerLoader';
-import { WorldScene } from '../core/WorldScene';
+import { WorldScene, type Npc } from '../core/WorldScene';
 import { CHAPTERS } from '../data/chapters';
 import { LINES } from '../data/lines';
 import { VALLEY_TEXT } from '../data/text/valley';
@@ -83,12 +102,41 @@ const PRESS_WEST = -230;
 /** where a loop brings the traveller back: just before the stone, facing it */
 const BACK_DX = -110;
 const BACK_Y = 598;
-/** the first copies peel out on the way in, past these x (relative to the stone) */
-const PEEL_HURRIED = -780;
+/** the first copies peel out on the way in, past these x (relative to the stone): past the
+ *  older traveller, so he is met first */
+const PEEL_HURRIED = -620;
 const PEEL_UNCERTAIN = -470;
 
-/** realization beats (s from sitting) */
-const R = { tune: 0.4, drift: 1.3, light: 3.5, rise: 6, driftOn: 7.6, open: 9.5, line: 12 };
+/**
+ * The older traveller (v2.2 §C): beside the path at the valley mouth (~1.3 s of walking from the
+ * spawn), before the fog. The loop's west edge (stone + EDGE_WEST = x 600) whites out ~300 px
+ * before the traveller could come near him again, so his lines never meet "This stone again.".
+ */
+const NPC_AT = { x: 300, y: 584 };
+/** the fog lies thin at the entrance (around the older traveller) and thickens past these x */
+const ENTRY_CLEAR = { x0: 330, x1: 680, thin: 0.52 };
+
+/** The realization's Unfold (ms from its start; Hush is 2.2 s before it). See the file header. */
+const U = {
+  /** the quiet one turns to the traveller (squash, flip, open) */
+  turn: 500,
+  turnIn: 520,
+  turnOut: 680,
+  /** it drifts into the traveller as the light gathers */
+  drift: 1900,
+  driftMs: 3000,
+  /** the merge: the bloom, the ring, the tune */
+  peak: 4900,
+  /** the fog lifts in a slow wave from the traveller outward */
+  wave: 5300,
+  waveMs: 4600,
+  /** the unfold ends when the view is clear (the wave's far tail finishes off-screen in Wonder) */
+  end: 8600,
+} as const;
+/** Hush (s): the world goes quiet before the quiet one turns */
+const HUSH_S = 2.2;
+/** Wonder (s): the cleared valley breathes before the words (the owner: 2–3 s after the light) */
+const WONDER_S = 2.6;
 
 interface Route {
   pts: NetPt[];
@@ -142,21 +190,27 @@ export class ValleyScene extends WorldScene {
   private stream: Bed | null = null;
   private bedsWanted = false;
   private bedRetry = 0;
+  /** the older traveller at the entrance (v2.2 §C) */
+  private npc!: Npc;
 
   // encounter state
   private loops = 0;
   private seenStone = false;
   private opened = false;
-  private revealing = false;
-  /** the realization's no-input part is running */
+  /** the realization (walk to the seat + the Revelation) is running */
   private merging = false;
   /** a loop's whiteout is running */
   private looping = false;
-  private framing = 0;
   private seated = false;
   private hop = 0;
-  private lineShownAt = -1;
   private quietVis = 0.5;
+  /** 1 = the entrance's thin fog (around the older traveller); it closes once the stone is seen */
+  private entryK = 1;
+  /** the copies' footsteps (the Hush lets them fall away) */
+  private stepK = { v: 1 };
+  /** the fog's drift rate (the Hush: it holds its breath) and its own clock */
+  private fogRate = { v: 1 };
+  private fogClock = 0;
   private stillT = 0;
   private pulseTimer = 0;
   private peelShown = false;
@@ -184,14 +238,15 @@ export class ValleyScene extends WorldScene {
     this.loops = 0;
     this.seenStone = false;
     this.opened = false;
-    this.revealing = false;
     this.merging = false;
     this.looping = false;
-    this.framing = 0;
     this.seated = false;
     this.hop = 0;
-    this.lineShownAt = -1;
     this.quietVis = 0.5;
+    this.entryK = 1;
+    this.stepK = { v: 1 };
+    this.fogRate = { v: 1 };
+    this.fogClock = 0;
     this.stillT = 0;
     this.pulseTimer = 4;
     this.peelShown = false;
@@ -313,6 +368,11 @@ export class ValleyScene extends WorldScene {
     this.buildDoubles();
     if (new URLSearchParams(location.search).get('debug') === '1') (window as unknown as { __valley: ValleyScene }).__valley = this;
 
+    // the older traveller at the valley mouth, before the fog (v2.2 §C); sized for the valley's
+    // perspective like the traveller and the copies
+    this.npc = this.addNpc(NPC_AT.x, NPC_AT.y, VALLEY_TEXT.npc);
+    this.npc.img.setScale(this.npc.img.scaleX * depthScale(NPC_AT.y));
+
     // the realization
     const seat = P.seat;
     this.discovery = new Discovery(this, {
@@ -329,9 +389,9 @@ export class ValleyScene extends WorldScene {
       assistAt: { x: seat.x, y: seat.y },
       ready: () => !this.looping,
       onProgress: (t) => (this.stillT = t),
-      onStart: (how) => this.openPath(how),
+      onStart: () => this.openPath(),
       onComplete: () => {
-        this.revealing = false;
+        this.merging = false;
         this.exitOpen = true;
       },
       restore: () => this.restoreOpen(),
@@ -349,7 +409,13 @@ export class ValleyScene extends WorldScene {
       onInteract: () => void this.sitDown(),
     });
 
+    // route: talk to the older traveller, approach the stone, sit beside the quiet one, continue
+    // (offered while he can be reached: once the stone is seen, the way back loops until the path opens)
+    const talk = this.defaultA11y()
+      .filter((a) => a.label === LINES.talkTo(LINES.olderTraveller))
+      .map((a) => ({ ...a, when: () => !this.seenStone || this.opened }));
     this.registerA11y([
+      ...talk,
       {
         label: VALLEY_TEXT.approachStone,
         run: () => this.autoWalkTo(this.P.stone.x + 30, this.P.seat.y - 8),
@@ -530,7 +596,7 @@ export class ValleyScene extends WorldScene {
       onStep: (d) => {
         const dx = d.x - pl.x;
         const far = Phaser.Math.Clamp(1 - Math.abs(dx) / 800, 0, 1);
-        const gain = 0.026 * far * depthScale(d.y) * d.alpha;
+        const gain = 0.026 * far * depthScale(d.y) * d.alpha * this.stepK.v;
         if (gain > 0.002) audio.play('sfx', ghostStep(Phaser.Math.Clamp(dx / 500, -1, 1), gain));
       },
     };
@@ -550,7 +616,6 @@ export class ValleyScene extends WorldScene {
 
   private teardown(): void {
     this.endRoute(false);
-    services.overlay.clueHide(true);
     this.beds.forEach((b) => b.stop(2.5));
     this.beds = [];
     this.movers.forEach((d) => d.destroy());
@@ -756,6 +821,8 @@ export class ValleyScene extends WorldScene {
   }
 
   private observe(d: Double): void {
+    // never over the older traveller's line (they share the line element) or a revelation
+    if (this.npcQuietFor < 0.5 || this.revelation.quiet) return;
     const text =
       d.kind === 'hurried'
         ? VALLEY_TEXT.obsHurried
@@ -768,168 +835,204 @@ export class ValleyScene extends WorldScene {
   }
 
   // ------------------------------------------------------------------ the realization
-  /** Discovery onStart: sit beside the quiet figure, then the realization. Resolves when the fog has lifted. */
-  private openPath(how: StartHow): Promise<void> {
-    void how;
+  /**
+   * Discovery onStart: sit beside the quiet figure, then the Revelation (Hush → Unfold → peak →
+   * Wonder → Words → Release). Resolves when it has released (→ onComplete opens the exit).
+   */
+  private async openPath(): Promise<unknown> {
     this.opened = true;
-    this.revealing = true;
+    this.merging = true;
     this.net.setGate('open', true);
     services.overlay.hint(null);
     this.fogState.press = 0;
     // a visible answer at once: the quiet one's light brightens
     this.tweens.add({ targets: this.quiet, glowLevel: 0.5, duration: 600, ease: 'Sine.easeOut' });
-    return new Promise((resolve) => {
-      void this.sitDown().then(() => this.realize(resolve));
+    // (Show the way can be pressed during a loop's whiteout: let it settle first)
+    while (this.looping && this.sys.isActive()) await new Promise((r) => this.time.delayedCall(100, r));
+    if (!this.sys.isActive()) return;
+    await this.sitDown();
+    if (!this.sys.isActive()) return;
+    this.endRoute(false);
+    this.hushValley();
+    const seat = this.P.seat;
+    return this.revelation.run({
+      id: 'valley-path',
+      hush: HUSH_S,
+      sit: true,
+      // the traveller beside the stone at the left of the view, the fourth path running off to the right
+      frame: { x: seat.x + 190, zoom: VISTA_ZOOM },
+      sr: VALLEY_TEXT.srOpen,
+      tune: { x: this.player.x },
+      unfold: (r) => this.unfoldValley(r),
+      wonder: WONDER_S,
+      words: VALLEY_TEXT.words,
+      hold: 6.5,
+      // the words stay until the traveller moves on (control returns after the hold)
+      holdUntilMove: true,
+      release: (r) => this.releaseValley(r),
     });
   }
 
-  private realize(done: () => void): void {
-    if (!this.sys.isActive()) return;
-    const reduced = settings.data.reducedMotion;
+  /** Hush (with the Revelation's own): the copies slow and fall silent, the fog holds its breath. */
+  private hushValley(): void {
+    const ms = HUSH_S * 1000;
+    this.tweens.add({ targets: this.stepK, v: 0, duration: ms * 0.9, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: this.fogRate, v: 0.08, duration: ms, ease: 'Sine.easeOut' });
+    for (const m of this.movers) this.tweens.add({ targets: m, speedK: 0.45, duration: ms, ease: 'Sine.easeInOut' });
+    // the fog draws back a little around the two of them, so the turn and the drift are seen
+    this.tweens.add({ targets: this.fogState, patch: 140, duration: ms, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: this.quiet, alpha: 0.9, glowLevel: 0.52, duration: ms, ease: 'Sine.easeInOut' });
+  }
+
+  /**
+   * Unfold (~8.6 s): the quiet one turns, drifts into the traveller (the light gathers) → the merge
+   * (the bloom, a ring of light, the tune; the copies halt and turn to the light) → the fog lifts in
+   * a slow wave from the traveller outward. Reduced motion: the same beats as dissolves.
+   */
+  private async unfoldValley(r: RevelationRun): Promise<void> {
+    const reduced = r.reduced;
     const pl = this.player;
     const q = this.quiet;
-    const at = (s: number, fn: () => void) => this.time.delayedCall(s * 1000, fn);
-    this.lockInput(true);
-    this.merging = true;
-    this.framing = 1;
     const toward = Math.sign(pl.x - q.x) || -1;
-    // the fog draws back around the two of them, so the turn and the drift are seen
-    this.tweens.add({ targets: this.fogState, patch: 130, duration: reduced ? 400 : 1100, ease: 'Sine.easeOut' });
-
-    // 0 s: the quiet one turns to the traveller
-    if (reduced) q.facing = toward;
-    else
+    // the quiet one brightens, fully there
+    this.tweens.add({ targets: q, alpha: 1, glowLevel: 0.64, duration: 1600, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: this.quietLight, alpha: 0.42, duration: 1600, ease: 'Sine.easeInOut' });
+    // it turns to the traveller, slowly (reduced motion: it simply faces them as it brightens)
+    r.at(U.turn, () => {
+      if (reduced) {
+        q.facing = toward;
+        return;
+      }
       this.tweens.add({
         targets: q,
         turnK: 0.06,
-        duration: 320,
+        duration: U.turnIn,
         ease: 'Sine.easeIn',
         onComplete: () => {
           q.facing = toward;
-          this.tweens.add({ targets: q, turnK: 1, duration: 380, ease: 'Sine.easeOut' });
+          this.tweens.add({ targets: q, turnK: 1, duration: U.turnOut, ease: 'Sine.easeOut' });
         },
       });
-    this.tweens.add({ targets: q, glowLevel: 0.6, alpha: 1, delay: 300, duration: 1000, ease: 'Sine.easeInOut' });
-    this.tweens.add({ targets: this.quietLight, alpha: 0.5, delay: 400, duration: 1300, ease: 'Sine.easeInOut' });
-    at(0.3, () => audio.play('sfx', mergeAir));
-    // v2.2: the recurring tune plays only at the revelation's peak (r.peak(), wired by the valley agent)
+    });
 
-    // 1.3 s: it drifts into the traveller and dissolves; the light gathers in them
-    const warm = this.add.image(pl.x, pl.y - 26, 'common:orb').setBlendMode(Phaser.BlendModes.ADD).setTint(0xfff1cf).setDepth(96.2).setAlpha(0);
-    const cyan = this.add.image(pl.x, pl.y - 26, 'common:orb').setBlendMode(Phaser.BlendModes.ADD).setTint(0x8fe4ff).setDepth(96.1).setAlpha(0);
-    at(R.drift, () => {
-      const dur = (R.light - R.drift) * 1000;
+    // it drifts into the traveller and dissolves; the warm-ivory and cyan light gathers in them
+    const warm = this.add.image(pl.x, pl.y - this.hop - 26, 'common:orb').setBlendMode(Phaser.BlendModes.ADD).setTint(0xfff1cf).setDepth(96.2).setAlpha(0);
+    const cyan = this.add.image(pl.x, pl.y - this.hop - 26, 'common:orb').setBlendMode(Phaser.BlendModes.ADD).setTint(0x8fe4ff).setDepth(96.1).setAlpha(0);
+    warm.setScale((reduced ? 2.4 : 0.5) / this.Q);
+    cyan.setScale((reduced ? 3.6 : 0.8) / this.Q);
+    const drop = () => {
+      warm.destroy();
+      cyan.destroy();
+    };
+    r.at(U.drift - 300, () => audio.play('sfx', mergeAir));
+    r.at(U.drift, () => {
+      const dur = U.driftMs;
       if (reduced) {
-        this.tweens.add({ targets: q, alpha: 0, glowLevel: 0, duration: 1000, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: q, alpha: 0, glowLevel: 0, duration: dur, ease: 'Sine.easeInOut' });
+        this.tweens.add({ targets: warm, alpha: 0.42, duration: dur, ease: 'Sine.easeIn' });
+        this.tweens.add({ targets: cyan, alpha: 0.24, duration: dur, ease: 'Sine.easeIn' });
       } else {
         this.tweens.add({ targets: q, x: pl.x, y: pl.y, lift: this.hop, duration: dur, ease: 'Sine.easeInOut' });
-        this.tweens.add({ targets: q, alpha: 0, duration: dur, ease: 'Sine.easeIn' });
-        this.tweens.add({ targets: q, glowLevel: 0, delay: dur * 0.3, duration: dur * 0.8, ease: 'Sine.easeIn' });
-        warm.setScale(0.5 / this.Q);
-        cyan.setScale(0.8 / this.Q);
-        this.tweens.add({ targets: warm, alpha: 0.8, scale: 3.2 / this.Q, duration: dur + 200, ease: 'Sine.easeIn' });
-        this.tweens.add({ targets: cyan, alpha: 0.45, scale: 5 / this.Q, duration: dur + 200, ease: 'Sine.easeIn' });
+        this.tweens.add({ targets: q, alpha: 0, delay: dur * 0.15, duration: dur * 0.85, ease: 'Sine.easeIn' });
+        this.tweens.add({ targets: q, glowLevel: 0, delay: dur * 0.35, duration: dur * 0.65, ease: 'Sine.easeIn' });
+        this.tweens.add({ targets: warm, alpha: 0.52, scale: 2.5 / this.Q, duration: dur + 150, ease: 'Sine.easeIn' });
+        this.tweens.add({ targets: cyan, alpha: 0.3, scale: 3.8 / this.Q, duration: dur + 150, ease: 'Sine.easeIn' });
       }
-      this.tweens.add({ targets: this.quietLight, alpha: 0, duration: reduced ? 1000 : dur, ease: 'Sine.easeIn' });
-      this.tweens.add({ targets: [this.quietPool, this.quietGround], alpha: 0, duration: reduced ? 1000 : dur, ease: 'Sine.easeIn' });
-      this.tweens.add({
-        targets: this.glowV,
-        v: 0.75,
-        duration: reduced ? 1000 : dur,
-        ease: 'Sine.easeIn',
-        onUpdate: () => pl.setGlow(this.glowV.v),
-      });
+      this.tweens.add({ targets: [this.quietLight, this.quietPool, this.quietGround], alpha: 0, duration: dur, ease: 'Sine.easeIn' });
+      this.tweens.add({ targets: this.glowV, v: 0.75, duration: dur, ease: 'Sine.easeIn', onUpdate: () => pl.setGlow(this.glowV.v) });
     });
 
-    // 3.5 s: the light: rings spread from the traveller, the copies halt and turn to it, a soft
-    // chord, and the fog lifts in a slow wave from the traveller outward
-    at(R.light, () => {
-      q.root.setVisible(false);
-      q.alpha = 0;
-      audio.play('music', resolveBloom);
-      for (const m of this.movers) if (!m.inside) m.halt(pl.x);
-      this.tweens.add({
-        targets: this.glowV,
-        v: 0.2,
-        delay: 600,
-        duration: 5200,
-        ease: 'Sine.easeOut',
-        onUpdate: () => pl.setGlow(this.glowV.v),
-      });
-      if (reduced) {
-        warm.destroy();
-        cyan.destroy();
-      } else {
-        // the bloom opens out and fades; a brief soft brightening of the whole view
-        this.tweens.add({ targets: warm, alpha: 0, scale: 7 / this.Q, duration: 2600, ease: 'Sine.easeOut', onComplete: () => warm.destroy() });
-        this.tweens.add({ targets: cyan, alpha: 0, scale: 9 / this.Q, duration: 3000, ease: 'Sine.easeOut', onComplete: () => cyan.destroy() });
-        this.tweens.add({ targets: this.flash, v: 0.24, duration: 320, yoyo: true, hold: 100, ease: 'Sine.easeOut' });
-      }
-      audio.play('ambience', fogBreath);
-      const lit = (R.open - R.light) * 1000;
-      this.fogState.waveAt = { x: pl.x, y: pl.y };
-      this.tweens.add({ targets: this.fogState, patch: 0, delay: 1200, duration: 1500, ease: 'Sine.easeOut' });
-      if (reduced) {
-        // a short dissolve to the cleared valley
-        this.tweens.add({ targets: this.fogState, lift: 1, duration: 1500, ease: 'Sine.easeInOut', onComplete: () => (this.fogState.wave = Infinity) });
-      } else {
-        const fy = pl.y - 24;
-        this.lightRing(pl.x, fy, 2.6, 2400, 96.3, 0xfff4e6).setAlpha(0.5);
-        // the wave: a ring of light on the ground, running outward with the clearing fog
-        const ring = this.add.image(pl.x, pl.y - 30, 'engine:ring').setBlendMode(Phaser.BlendModes.ADD).setTint(0xfff6ea).setDepth(96.3).setAlpha(0);
-        this.tweens.add({ targets: ring, alpha: 0.55, duration: 500, ease: 'Sine.easeOut' });
-        this.tweens.add({ targets: ring, alpha: 0, delay: lit * 0.45, duration: lit * 0.55, ease: 'Sine.easeIn', onComplete: () => ring.destroy() });
-        this.tweens.add({
-          targets: this.fogState,
-          wave: 1750,
-          duration: lit,
-          ease: 'Sine.easeIn',
-          onUpdate: () => {
-            // on the ground: wide, and no taller than the land between the traveller and the horizon
-            const rx = Math.max(1, this.fogState.wave * 0.86);
-            const ry = Math.min(rx * 0.42, 150);
-            ring.setScale(rx / 115 / this.Q, ry / 115 / this.Q);
-          },
-          onComplete: () => (this.fogState.wave = Infinity),
-        });
-        this.tweens.add({ targets: this.fogState, lift: 1, duration: lit, ease: 'Sine.easeIn' });
-        // the mist motes part outward and thin
-        for (const { m } of this.motes) {
-          const dir = m.ax < pl.x ? -1 : 1;
-          this.tweens.add({ targets: m, ax: m.ax + dir * (140 + Math.random() * 180), baseAlpha: 0.08, duration: lit, ease: 'Sine.easeInOut' });
-        }
-      }
-      this.tweens.add({ targets: this.flowerGlow, alpha: 0.32, duration: lit, ease: 'Sine.easeInOut' });
-    });
+    if (!(await r.wait(U.peak))) return drop();
 
-    // 6 s: the traveller may rise and walk on
-    at(R.rise, () => {
-      this.merging = false;
-      this.lockInput(false);
+    // ---- the peak: the merge. The bloom opens, a ring of light, the tune
+    q.root.setVisible(false);
+    q.alpha = 0;
+    r.peak({ x: pl.x });
+    const fy = pl.y - this.hop - 24;
+    if (reduced) {
+      this.tweens.add({ targets: [warm, cyan], alpha: 0, duration: 2600, ease: 'Sine.easeOut', onComplete: drop });
+    } else {
+      // the bloom opens out and fades (it never whites the traveller out)
+      this.tweens.add({ targets: warm, alpha: 0, scale: 5.5 / this.Q, duration: 3000, ease: 'Sine.easeOut', onComplete: () => warm.destroy() });
+      this.tweens.add({ targets: cyan, alpha: 0, scale: 7.5 / this.Q, duration: 3400, ease: 'Sine.easeOut', onComplete: () => cyan.destroy() });
+      // a soft brightening of the whole view (slow, never a flash)
+      this.tweens.add({ targets: this.flash, v: 0.1, duration: 1100, yoyo: true, hold: 200, ease: 'Sine.easeInOut' });
+      this.lightRing(pl.x, fy, 2.8, 3200, 96.3, 0xfff4e6).setAlpha(0.42);
+      r.at(500, () => this.lightRing(pl.x, fy, 2.0, 2800, 96.3, 0xd8f4ff).setAlpha(0.28));
+    }
+    this.tweens.add({ targets: this.glowV, v: 0.22, delay: 900, duration: 5600, ease: 'Sine.easeOut', onUpdate: () => pl.setGlow(this.glowV.v) });
+    // the copies halt and turn toward the light as it reaches them
+    for (const m of this.movers) {
+      if (m.inside) continue;
+      const d = metric(pl, m);
+      r.at(Math.min(2200, 250 + d * 1.6), () => m.halt(pl.x));
+    }
+
+    // ---- the fog lifts in a slow wave from the traveller outward
+    r.at(U.wave - U.peak, () => this.liftFog(reduced));
+    if (!(await r.wait(U.end - U.peak))) return;
+  }
+
+  /** The fog's slow wave from the traveller outward (reduced motion: it thins in place, same pacing). */
+  private liftFog(reduced: boolean): void {
+    const pl = this.player;
+    const fs = this.fogState;
+    const lit = U.waveMs;
+    audio.play('sfx', fogBreath);
+    fs.waveAt = { x: pl.x, y: pl.y };
+    this.tweens.add({ targets: fs, patch: 0, delay: 800, duration: 1800, ease: 'Sine.easeOut' });
+    this.tweens.add({ targets: this.flowerGlow, alpha: 0.32, duration: lit, ease: 'Sine.easeInOut' });
+    if (reduced) {
+      this.tweens.add({ targets: fs, lift: 1, duration: lit, ease: 'Sine.easeInOut', onComplete: () => (fs.wave = Infinity) });
+      for (const { m } of this.motes) this.tweens.add({ targets: m, baseAlpha: 0.08, duration: lit, ease: 'Sine.easeInOut' });
+      return;
+    }
+    // the wave: a ring of light on the ground, running outward with the clearing fog
+    const ring = this.add.image(pl.x, pl.y - 30, 'engine:ring').setBlendMode(Phaser.BlendModes.ADD).setTint(0xfff6ea).setDepth(96.3).setAlpha(0);
+    this.tweens.add({ targets: ring, alpha: 0.5, duration: 900, ease: 'Sine.easeOut' });
+    this.tweens.add({ targets: ring, alpha: 0, delay: lit * 0.4, duration: lit * 0.6, ease: 'Sine.easeIn', onComplete: () => ring.destroy() });
+    this.tweens.add({
+      targets: fs,
+      wave: 1750,
+      duration: lit,
+      ease: 'Sine.easeInOut',
+      onUpdate: () => {
+        // on the ground: wide, and no taller than the land between the traveller and the horizon
+        const rx = Math.max(1, fs.wave * 0.86);
+        const ry = Math.min(rx * 0.42, 150);
+        ring.setScale(rx / 115 / this.Q, ry / 115 / this.Q);
+      },
+      onComplete: () => (fs.wave = Infinity),
     });
-    // 7.6 s: the copies walk on, fainter: they do not have to vanish for the traveller to continue
-    at(R.driftOn, () => {
-      for (const m of this.movers) {
-        if (m.inside) this.letOut(m);
-        m.release();
-        m.speedK = 0.75;
-        this.tweens.add({ targets: m, alpha: 0.5, duration: reduced ? 600 : 2200, ease: 'Sine.easeInOut' });
-      }
-    });
-    // 9.5 s: the fog has lifted; the fourth path is open
-    at(R.open, () => {
-      this.revealing = false;
-      if (this.fogState.lift < 1) this.fogState.lift = 1;
-      this.fogState.wave = Infinity;
-      done();
-    });
-    // 12 s, after a quiet pause: the line, held in the upper sky (the opened path stays in view)
-    at(R.line, () => {
-      if (this.lineShownAt >= 0 || this.transitioning) return;
-      void services.overlay.clue(VALLEY_TEXT.clue, { hold: true, high: true });
-      this.lineShownAt = this.sceneTime;
-      services.overlay.describe(VALLEY_TEXT.srOpen);
-    });
+    this.tweens.add({ targets: fs, lift: 1, duration: lit, ease: 'Sine.easeInOut' });
+    // the mist motes part outward and thin
+    for (const { m } of this.motes) {
+      const dir = m.ax < pl.x ? -1 : 1;
+      this.tweens.add({ targets: m, ax: m.ax + dir * (140 + Math.random() * 180), baseAlpha: 0.08, duration: lit, ease: 'Sine.easeInOut' });
+    }
+  }
+
+  /** Release: the copies drift on, fainter; their footsteps and the fog's drift return; the way is open. */
+  private releaseValley(r: RevelationRun): void {
+    const reduced = r.reduced;
+    const fs = this.fogState;
+    // (when cut short, the cleared state at once)
+    if (fs.lift < 1) this.tweens.add({ targets: fs, lift: 1, duration: 1200, ease: 'Sine.easeInOut' });
+    this.time.delayedCall(1300, () => (fs.wave = Infinity));
+    this.tweens.add({ targets: this.stepK, v: 1, duration: 2600, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: this.fogRate, v: 1, duration: 3000, ease: 'Sine.easeInOut' });
+    for (const m of this.movers) {
+      if (m.inside) this.letOut(m);
+      m.release();
+      this.tweens.killTweensOf(m);
+      m.speedK = 0.45;
+      this.tweens.add({ targets: m, speedK: 0.75, duration: 2400, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: m, alpha: 0.5, duration: reduced ? 1600 : 2400, ease: 'Sine.easeInOut' });
+    }
+    this.exitOpen = true;
+    // the traveller has walked on (holdUntilMove): the frame eases back in as when they walk
+    if (this.player.speed > 8) this.rig.targetZ = BASE_ZOOM;
+    r.say(VALLEY_TEXT.srRelease);
   }
 
   /** A copy that never stepped out (an early Sit): it is simply there, walking its loop. */
@@ -951,7 +1054,7 @@ export class ValleyScene extends WorldScene {
     this.player.sitting = true;
     this.seated = true;
     this.stillness.reset();
-    if (this.opened && !this.merging && !this.revealing) {
+    if (this.opened && !this.merging) {
       // sitting again later: the light within answers softly
       this.tweens.add({ targets: this.glowV, v: 0.34, duration: 900, yoyo: true, hold: 1200, ease: 'Sine.easeInOut', onUpdate: () => this.player.setGlow(this.glowV.v) });
     }
@@ -959,6 +1062,9 @@ export class ValleyScene extends WorldScene {
 
   private restoreOpen(): void {
     this.opened = true;
+    this.entryK = 0;
+    // the mist he warns of is gone: the older traveller speaks only when asked (Talk)
+    this.npc.told = true;
     this.net.setGate('open', true);
     this.fogState.lift = 1;
     this.fogState.wave = Infinity;
@@ -987,12 +1093,15 @@ export class ValleyScene extends WorldScene {
   }
 
   // ------------------------------------------------------------------ update
-  /** fog density along the valley (before the realization) */
+  /** fog density along the valley: thin at the entrance (until the stone is seen), thicker where
+   *  the paths run on into it; as the fog lifts it evens out (nothing changes at once) */
   private densAt = (x: number): number => {
     const s = this.P.stone.x;
     let d = 0.9;
+    d -= ENTRY_CLEAR.thin * this.entryK * (1 - smooth((x - ENTRY_CLEAR.x0) / (ENTRY_CLEAR.x1 - ENTRY_CLEAR.x0)));
     d += 0.12 * smooth((x - (s + PRESS_EAST - 60)) / 360);
     if (this.seenStone) d += 0.1 * smooth((s + PRESS_WEST + 40 - x) / 320);
+    if (this.opened) d += (0.8 - d) * this.fogState.lift;
     return d;
   };
 
@@ -1044,9 +1153,13 @@ export class ValleyScene extends WorldScene {
       if (rel >= EDGE_EAST || (this.seenStone && rel <= EDGE_WEST)) this.startLoop();
     } else if (!this.looping) fs.press += (0 - fs.press) * Math.min(1, dt * 3);
 
-    // v1's pocket: small while walking, opening up while standing still
+    // the entrance's thin fog closes behind the traveller once the stone is seen
+    const entry = this.seenStone && !this.opened ? 0 : this.opened ? this.entryK : 1;
+    this.entryK += (entry - this.entryK) * Math.min(1, dt * 0.5);
+
+    // v1's pocket: small while walking, opening up while standing still (held open through the realization)
     const moving = pl.speed > 8;
-    const pTarget = this.opened ? 150 : moving ? 100 : 112 + 90 * this.stillness.t + Math.min(40, Math.max(0, this.stillness.stillFor - 3) * 12);
+    const pTarget = this.opened ? (this.merging ? Math.max(150, fs.pocket) : 150) : moving ? 100 : 112 + 90 * this.stillness.t + Math.min(40, Math.max(0, this.stillness.stillFor - 3) * 12);
     fs.pocket += (pTarget - fs.pocket) * Math.min(1, dt * (moving ? 1.4 : 0.7));
 
     // the quiet figure: faint at first, clearer with each loop and as the traveller comes near
@@ -1101,14 +1214,18 @@ export class ValleyScene extends WorldScene {
       env.vis = 0.78 + 0.22 * Phaser.Math.Clamp((depthScale(m.y) - 0.72) / 0.28, 0, 1);
       m.update(dt, env);
       const b = m.beckoning;
-      if (b && !this.lastBeckon.get(m) && Math.abs(m.x - pl.x) < 650) audio.play('sfx', beckonAir(Phaser.Math.Clamp((m.x - pl.x) / 600, -1, 1)));
+      if (b && !this.lastBeckon.get(m) && !this.revelation.active && Math.abs(m.x - pl.x) < 650) audio.play('sfx', beckonAir(Phaser.Math.Clamp((m.x - pl.x) / 600, -1, 1)));
       this.lastBeckon.set(m, b);
       if (m.inside) continue;
       const dm = metric(pl, m);
       const deep = smooth((m.x - P.stone.x - PRESS_EAST) / (EDGE_EAST - PRESS_EAST + 120)) + (this.seenStone ? smooth((P.stone.x + PRESS_WEST - m.x) / 360) : 0);
-      const a = this.opened ? 0.45 * m.alpha : 0.78 * Phaser.Math.Clamp(1 - (dm - 240) / 560, 0, 1) * (1 - Math.min(1, deep)) * m.born;
+      const inFog = 0.78 * Phaser.Math.Clamp(1 - (dm - 240) / 560, 0, 1) * (1 - Math.min(1, deep)) * m.born;
+      // (as the fog lifts, each copy's own pocket eases to the cleared valley's)
+      const a = this.opened ? inFog + (0.45 * m.alpha - inFog) * fs.lift : inFog;
       if (a > 0.02) figures.push({ x: m.x, y: m.y, k: m.k, a });
     }
+    // the older traveller stands in the entrance's thin fog, clear enough to be seen
+    if (this.entryK > 0.02) figures.push({ x: this.npc.x, y: this.npc.y, k: 1.15, a: 0.7 * this.entryK });
     env.vis = 1;
     this.quiet.update(dt, env);
     this.trailG.clear();
@@ -1116,17 +1233,6 @@ export class ValleyScene extends WorldScene {
 
     // the stream is heard near the stepping stones
     this.stream?.setLevel?.(Phaser.Math.Clamp(1 - Math.abs(pl.x - (P.crossing.x0 + P.crossing.x1) / 2) / 1100, 0, 1) * (this.opened ? 1 : 0.55));
-
-    // the held line: until the traveller has moved on (or it was dismissed)
-    if (this.lineShownAt >= 0 && services.overlay.clueHeld && this.sceneTime - this.lineShownAt > 4 && metric(pl, P.seat) > 260) services.overlay.clueHide();
-
-    // keep the traveller, the walking figures and the opened path in view during the reveal
-    if (this.framing > 0) {
-      if (this.revealing || this.merging || this.seated) {
-        if (!reduced) this.rig.targetZ = VISTA_ZOOM;
-        this.rig.lookAhead += (240 - this.rig.lookAhead) * Math.min(1, dt * 1.2);
-      } else this.framing = 0;
-    }
 
     // speech bubbles follow their speaker
     if (this.speech) {
@@ -1141,7 +1247,8 @@ export class ValleyScene extends WorldScene {
     // fog
     this.flowerGlow.setScale((0.55 + (reduced ? 0 : 0.03 * Math.sin(this.sceneTime * 0.9))) / this.Q);
     const view = this.rig.view();
-    this.fog.draw(view, this.sceneTime, fs, { player: pl, stone: P.stone, quiet: P.quiet, figures }, reduced, this.opened ? () => 0.8 : this.densAt);
+    this.fogClock += dt * this.fogRate.v;
+    this.fog.draw(view, this.fogClock, fs, { player: pl, stone: P.stone, quiet: P.quiet, figures }, reduced, this.densAt);
     this.pin(this.veil, view);
     this.veil.setAlpha(Math.max(fs.cover, this.flash.v));
   }
@@ -1156,6 +1263,7 @@ export class ValleyScene extends WorldScene {
       opened: this.opened,
       looping: this.looping,
       merging: this.merging,
+      phase: this.revelation.phase,
       state: this.discovery?.state,
       exit: this.exitOpen,
       fog: { lift: +this.fogState.lift.toFixed(2), wave: this.fogState.wave, press: +this.fogState.press.toFixed(2), cover: +this.fogState.cover.toFixed(2) },

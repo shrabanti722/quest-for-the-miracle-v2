@@ -1,7 +1,7 @@
 /**
  * Valley of Thoughts copy. Owned by the valley world. GDD §4, §5.
- * The three essential lines are `loop`, `sitBeside` and `clue`; everything else
- * is a very short caption, an optional observation or an accessible label.
+ * The essential lines are `loop`, `sitBeside` and the revelation's `words`; everything else is
+ * the older traveller's lines, an optional observation, an accessible label or a screen-reader note.
  */
 export const VALLEY_TEXT = {
   /** the older traveller at the entrance, before the fog (v2.2 §C; place him with addNpc, docs/CHANGES-v2.2.md §D) */
@@ -9,10 +9,9 @@ export const VALLEY_TEXT = {
   /** the revelation's words (one beat, after a 2–3 s pause following the light; v2.2 §A) */
   words: ['Not every thought is a path.'],
 
-  // the three essential lines
+  // the essential lines (they fade in and out softly: overlay.npcLine / overlay.hint)
   loop: 'This stone again.',
   sitBeside: 'Sit beside the traveller.',
-  clue: 'Not every thought is a path.',
 
   // accessible route (screen readers / keyboard)
   approachStone: 'Approach the stone',
@@ -28,5 +27,6 @@ export const VALLEY_TEXT = {
   srPeel: 'A pale copy of you steps out of you and hurries on into the fog.',
   srLoop: 'The fog closes in, and you are back at the split stone with the white flower. The ground around the seated figure is clearer now.',
   srOpen:
-    'The seated figure turns to you and its light becomes yours. The fog lifts from where you sit: below the stone, rock ledges lead down to a small path and stepping stones across the stream. The other figures keep walking.',
+    'The seated figure turns to you and its light becomes yours. The fog lifts from where you sit: below the stone, rock ledges lead down to a small path and stepping stones across the stream. The other figures stop and turn toward the light.',
+  srRelease: 'The way down from the stone is open. The other figures walk on, fainter.',
 };
