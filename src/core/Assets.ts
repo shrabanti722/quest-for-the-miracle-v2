@@ -19,7 +19,7 @@ export async function loadShared(textures: Phaser.Textures.TextureManager, Q: nu
     );
   }
   for (const [name, p] of Object.entries(commonPainters)) {
-    const over = name === 'npc' || name === 'chime' || name === 'stone' ? SPRITE_OVERSAMPLE : 1;
+    const over = name === 'npc' || name === 'npc-sit' || name === 'chime' || name === 'stone' ? SPRITE_OVERSAMPLE : 1;
     jobs.push(
       loadSprite(textures, `common:${name}`, `${base}common/${name}.svg`, p.w, p.h, Q * over, p.paint).then((s) => (assetReport[`common/${name}`] = s)),
     );

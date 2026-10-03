@@ -16,7 +16,7 @@ Output matches docs/ASSET-CONTRACT.md:
     public/assets/<world>/{sky,far,mid,near,ground,fore}.svg + layout.json
     public/assets/lake/water.svg
     public/assets/traveller/{idle,walk-1..4,sit,glow}.svg
-    public/assets/common/{petal,orb,firefly,star,mist,ripple,sunrays,chime,stone,npc}.svg
+    public/assets/common/{petal,orb,firefly,star,mist,ripple,sunrays,chime,stone,npc,npc-sit}.svg
 
 Style notes (see GDD section 6): painterly, rounded forms, warm sun vs cool
 lavender shade, atmospheric perspective (each farther layer is mixed toward a
@@ -1332,6 +1332,8 @@ def build_common():
     out['stone'] = stone_svg()
     out['npc'] = npc_svg()
     out['npc'].wrap = 'translate(32 92) scale(%g) translate(-32 -92)' % FIG_SCALE
+    out['npc-sit'] = npc_sit_svg()
+    out['npc-sit'].wrap = 'translate(32 92) scale(%g) translate(-32 -92)' % FIG_SCALE
     DEC = 0
     return out
 
@@ -1421,6 +1423,53 @@ def npc_svg():
     s.path('M10.6 35.4Q20 37.6 32.8 35.4Q52.6 38 57 34.6Q56 37.4 50 38.4Q32.6 39.6 14 38.2Q10.8 37.4 10.6 35.4Z',
            '#a88e5e')
     s.circle(32.6, 19.4, 1.4, '#a88e5e')
+    return s
+
+
+def npc_sit_svg():
+    """v2.2: the older traveller seated cross-legged on the ground, gazing up (the Silent Sky's
+    cliff); his staff laid down behind him, the straw hat tipped back. Faces right."""
+    s = Svg(64, 96)
+    robe, robe_d, robe_l = '#6f7a66', '#4a5246', '#a3ad92'
+    skin, beard = '#e9c4a4', '#f3eee6'
+    # the staff laid on the ground behind him
+    s.add('<path d="M6.4 91.2Q30 89.6 54.6 88.6" fill="none" stroke="#6e5238" stroke-width="2.2" '
+          'stroke-linecap="round"/>')
+    s.circle(54.6, 88.6, 2.1, '#8a6a48')
+    # crossed legs: the robe spread on the ground, the near shin across, a boot tip
+    s.path(smooth_closed([(13.6, 92.6), (15.6, 86.8), (24, 83.4), (36, 82.8), (46.4, 84.6), (52, 88.2),
+                          (51, 92.6), (38, 93.2), (24, 93.2)], 0.85), robe_d)
+    s.path(smooth_closed([(28, 88.6), (38, 85.6), (47.4, 86.4), (50, 89.6), (42, 91.6), (31, 91.4)], 0.85), robe)
+    s.add(boot((47.2, 92.8), '#3e3230'))
+    # the seated body, leaning back a little to look up
+    body = [(25.4, 57.6), (31.4, 55), (37.8, 56.2), (41.6, 61), (43, 70), (44.6, 80), (41, 85.4), (30, 86.8),
+            (18.6, 88), (15, 86.4), (18, 76), (20.8, 64.6)]
+    s.path(smooth_closed(body, 0.85), robe)
+    s.path(smooth_closed([(25.4, 57.6), (20.8, 64.6), (18, 76), (15, 86.4), (18.6, 88), (26.4, 86.8), (26.2, 72),
+                          (27.8, 60)], 0.85), robe_d, 0.85)
+    s.path(smooth_closed([(41.6, 61.4), (43, 70), (44.6, 80), (43, 80.6), (41.4, 70), (39.8, 62.2)], 0.85),
+           robe_l, 0.7)
+    # gourd on the hip
+    s.path(blob(17.6, 80.4, 3.0, 4.2, random.Random('gourd-sit'), 7, 0.05), '#c98f4c')
+    s.circle(17.8, 75.4, 1.9, '#c98f4c')
+    # the conical straw hat, tipped back behind the head (the standing figure's hat, moved and rotated)
+    s.open('transform="rotate(-30 39 44) translate(-2.6 8.2)"')
+    s.path('M10.6 35.4Q24 30 32.6 18.8Q41 30.4 57 34.6Q52.6 38 32.8 35.4Q20 37.6 10.6 35.4Z', '#dcc38c')
+    s.path('M32.6 18.8Q41 30.4 57 34.6Q52.6 38 36 35.6Q38 27 32.6 18.8Z', '#f1dca6', 0.8)
+    s.path('M10.6 35.4Q20 37.6 32.8 35.4Q52.6 38 57 34.6Q56 37.4 50 38.4Q32.6 39.6 14 38.2Q10.8 37.4 10.6 35.4Z',
+           '#a88e5e')
+    s.circle(32.6, 19.4, 1.4, '#a88e5e')
+    s.close()
+    # the face, tilted up, and the beard swung forward
+    s.ellipse(39.6, 49.8, 4.6, 4.8, skin)
+    s.path(smooth_closed([(36, 52.2), (40.8, 53.2), (45.6, 51.8), (46.6, 56.2), (44, 61.4), (40.6, 58.6),
+                          (36.8, 55.4)], 0.85), beard)
+    s.circle(42.8, 48, 0.6, '#3a2a2e')
+    s.add('<path d="M41.6 46.4Q43 45.4 44.4 45.8" fill="none" stroke="%s" stroke-width="0.8" '
+          'stroke-linecap="round"/>' % beard)
+    # sleeve to the knee, the hand resting on it
+    s.path(smooth_closed(taper([(36.4, 60), (41, 68.6), (44.6, 76.4)], 6.2, 4.6), 0.8), mix(robe, robe_l, 0.3))
+    s.circle(45.2, 77.8, 2.2, skin)
     return s
 
 

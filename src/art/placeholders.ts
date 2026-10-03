@@ -539,6 +539,53 @@ export function npcPainter(): Painter {
   };
 }
 
+/** The older traveller seated cross-legged, gazing up (v2.2: the Silent Sky's cliff); faces right. */
+export function npcSitPainter(): Painter {
+  return (ctx: Ctx) => {
+    // staff laid on the ground behind him
+    ctx.strokeStyle = '#6e5238';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(6, 91);
+    ctx.lineTo(58, 88);
+    ctx.stroke();
+    // robe spread on the ground (crossed legs)
+    ctx.fillStyle = '#4a5246';
+    ctx.beginPath();
+    ctx.ellipse(33, 87, 19, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // seated body
+    const g = ctx.createLinearGradient(20, 56, 46, 88);
+    g.addColorStop(0, '#a3ad92');
+    g.addColorStop(1, '#6f7a66');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(28, 56);
+    ctx.bezierCurveTo(40, 56, 44, 74, 46, 86);
+    ctx.quadraticCurveTo(32, 90, 19, 86);
+    ctx.bezierCurveTo(19, 72, 21, 58, 28, 56);
+    ctx.fill();
+    // face tilted up, white beard
+    ctx.fillStyle = '#e9c4a4';
+    ctx.beginPath();
+    ctx.arc(36, 49, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f3eee6';
+    ctx.beginPath();
+    ctx.ellipse(37, 56, 4, 5.5, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    // straw hat tipped back
+    ctx.fillStyle = '#dcc38c';
+    ctx.beginPath();
+    ctx.moveTo(18, 46);
+    ctx.quadraticCurveTo(26, 34, 30, 30);
+    ctx.quadraticCurveTo(38, 38, 44, 44);
+    ctx.quadraticCurveTo(30, 48, 18, 46);
+    ctx.fill();
+  };
+}
+
 // ---------------------------------------------------------------- common props / particles
 
 export const commonPainters: Record<string, { w: number; h: number; paint: Painter }> = {
@@ -719,6 +766,7 @@ export const commonPainters: Record<string, { w: number; h: number; paint: Paint
     },
   },
   npc: { w: 64, h: 96, paint: npcPainter() },
+  'npc-sit': { w: 64, h: 96, paint: npcSitPainter() },
 };
 
 /** Procedural textures that are always generated (never part of the art contract). */
