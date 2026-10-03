@@ -32,6 +32,7 @@ import Phaser from 'phaser';
 import { audio, type Material } from '../audio/AudioDirector';
 import { leafSettle, poolGlint, warmBloom } from '../audio/synths/clearing';
 import { BASE_ZOOM, CameraRig } from '../core/CameraRig';
+import type { CosmicOpts } from '../core/CosmicSky';
 import { Discovery } from '../core/Discovery';
 import { gameState } from '../core/GameState';
 import type { Zone } from '../core/Interactables';
@@ -74,6 +75,13 @@ interface Leaf {
 
 export class ClearingScene extends WorldScene {
   readonly world = 'clearing' as const;
+  /**
+   * The great tree's canopy fills the default upper-sky area (no shooting star in a 3-minute
+   * idle run): let them use the open sky beside it (left of the canopy from the trailhead,
+   * right of it at the tree), below the chapter title and the pause button (screen y < 80
+   * even at the ending's 1.12 zoom) and above the bright band (top ~222).
+   */
+  protected override cosmic: CosmicOpts = { twinkle: 1, area: { x0: 60, x1: 1200, y0: 110, y1: 222 } };
   private P!: ClearingPoints;
   /** after the ending (stay, back from meditation, or a reload after the reveal began) */
   private after = false;
