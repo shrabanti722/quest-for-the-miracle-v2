@@ -283,6 +283,8 @@ export class SkyScene extends WorldScene {
 
   // ---------------------------------------------------------------- small overlooks
   private shootingStar(): void {
+    // the shared random shooting stars (core/CosmicSky) wait a while after this one
+    this.cosmicSky?.defer(20);
     const D = this.D;
     const px = Phaser.Math.Clamp(this.player.x - D, 120, 1160);
     if (this.reduced) {

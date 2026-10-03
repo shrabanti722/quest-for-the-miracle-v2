@@ -798,6 +798,265 @@ def sky_layer(stops, sun, sun_r, glow_cols, clouds, haze, horizon, rays=None, se
 
 
 # --------------------------------------------------------------------------
+# the shared cosmic-day sky (v2.1, docs/CHANGES-v2.1.md §A and §C)
+# --------------------------------------------------------------------------
+# Shared upper sky: deep navy at the top through indigo to violet where the world's
+# luminous horizon band begins. Every world uses the same top; only the band changes.
+COSMIC_TOP = [(0.0, '#0d1748'), (0.42, '#141c5e'), (0.74, '#2c2a7c'), (1.0, '#4a3592')]
+
+# Per-world horizon band (from the violet down to the horizon line), the glow colour
+# (sun / horizon bloom, underside of the low clouds), an optional second tint (a soft
+# glow on the side away from the sun) and the default band height in px.
+COSMIC_ACCENTS = {
+    'forest':   {'band': ['#6c4b9e', '#b27aa6', '#e9a98e', '#ffd49e', '#fff0cc'], 'glow': '#ffd9a2',
+                 'tint': '#8fe2cf', 'cloud': '#a87aa6', 'height': 230},
+    'lake':     {'band': ['#6a4aa0', '#a676b8', '#da9cc6', '#f5c3d6', '#ffe6ec'], 'glow': '#ffcadb',
+                 'tint': '#b6b0f2', 'cloud': '#9c78ae', 'height': 220},
+    'mountain': {'band': ['#6e4a9a', '#bd7a9c', '#f0a98a', '#ffcf96', '#fff0cf'], 'glow': '#ffd59c',
+                 'tint': '#f6b4c4', 'cloud': '#b07c98', 'height': 240},
+    'valley':   {'band': ['#4f4aa8', '#7779c6', '#a3ace6', '#c9d3f6', '#eef0ff'], 'glow': '#e2e6ff',
+                 'tint': '#a8d8f0', 'cloud': '#8c8cc4', 'height': 210},
+    'sky':      {'band': ['#3c3088', '#4c3a92', '#5e489c', '#7a5ea8', '#9c80b8'], 'glow': '#d2b2dc',
+                 'tint': '#6e7cc8', 'cloud': '#5a4a92', 'height': 140},
+    'clearing': {'band': ['#6a3f9a', '#a66aa8', '#df9aa2', '#ffc79c', '#fff0d8'], 'glow': '#ffd3a8',
+                 'tint': '#c8a4f0', 'cloud': '#a6729e', 'height': 230},
+}
+
+
+def _cosmic_cloud(s, cx, cy, w, h, rng, body, under, a=0.8, sun_x=None):
+    """A low cloud bank lit warm from below: a cool body of flattened puffs, then a warm
+    underside / rim on the lower edge (brighter toward the sun)."""
+    n = max(5, int(w / 46))
+    gb = puff_grad(s, body, a * 0.85)
+    gu = puff_grad(s, under, a)
+    puffs = []
+    for _ in range(n):
+        u = rng.uniform(-1, 1)
+        prof = math.sqrt(max(0.0, 1 - u * u))
+        r = h * (0.38 + 0.62 * prof) * rng.uniform(0.75, 1.15)
+        puffs.append((cx + u * w / 2, cy - prof * h * rng.uniform(0.15, 0.5), r))
+    for px, py, r in puffs:
+        s.ellipse(px, py, r * 1.7, r * 0.72, gb)
+    for px, py, r in puffs:
+        k = 1.0 if sun_x is None else 0.8 + 0.4 * (1 - min(1.0, abs(sun_x - px) / 900))
+        s.ellipse(px, py + r * 0.36, r * 1.35 * k, r * 0.3, gu)
+
+
+def _cosmic_wisp(s, cx, cy, w, rng, col, under, a=0.22):
+    """A thin, high, translucent cloud streak (the stars show through it)."""
+    g = puff_grad(s, col, a)
+    gu = puff_grad(s, under, a * 0.7)
+    n = max(3, int(w / 70))
+    for i in range(n):
+        u = (i + 0.5) / n * 2 - 1
+        px = cx + u * w / 2 + rng.uniform(-14, 14)
+        py = cy + u * w * 0.04 + rng.uniform(-4, 4)
+        rx = w / n * rng.uniform(0.9, 1.5)
+        ry = rng.uniform(5, 12) * (1 - 0.4 * abs(u))
+        s.ellipse(px, py, rx, ry, g)
+        s.ellipse(px + rng.uniform(-10, 10), py + ry * 0.6, rx * 0.7, ry * 0.45, gu)
+
+
+def cosmic_sky(W=VW, accent='forest', horizon=470, band=None, sun=None, milky=True, clouds=True,
+               stars=1.0, seed='cosmic', twinklers=36):
+    """The shared cosmic-day sky layer (opaque; scrollFactor 0; W x 720 design px).
+
+    accent   key of COSMIC_ACCENTS or a dict like its values (band colours top -> horizon,
+             glow, tint, cloud, height)
+    horizon  y of the land line (the band is brightest here; the land covers below it)
+    band     height of the luminous horizon band in px (default: the accent's 'height')
+    sun      None, or (x, y, r): a low sun / bright glow (draw it at or just above the
+             horizon so the land half hides it); its glow spreads along the horizon
+    milky    True (default diagonal), False/None, or a dict
+             {x0, y0, x1, y1, width=150, strength=1.0}: the band runs from (x0, y0) to (x1, y1)
+    clouds   True (defaults), False, or a dict {'high': [(cx, cy, w), ...],
+             'low': [(cx, cy, w, h), ...]}; high = thin translucent wisps, low = banks
+             near the horizon lit warm from below
+    stars    density multiplier of the sparse stars outside the Milky Way
+    seed     random seed (deterministic output)
+    twinklers  how many of the brightest stars are reported for the runtime twinkle
+
+    Returns (svg, info). Put `info` into layout['cosmic'] (write_world copies it): the
+    runtime CosmicSky (src/core/CosmicSky.ts) twinkles info['stars'] and keeps shooting
+    stars above info['horizon'] - band.
+    """
+    global DEC
+    old_dec = DEC
+    DEC = 1   # sub-pixel star radii
+    A = dict(COSMIC_ACCENTS[accent]) if isinstance(accent, str) else dict(accent)
+    bh = band if band is not None else A.get('height', 220)
+    rng = random.Random(seed)
+    nz = Noise(seed + '-n')
+    s = Svg(W, VH)
+    y_band = max(60, horizon - bh)
+
+    # 1. the gradient: shared navy -> indigo -> violet top, then the world's luminous band
+    stops = [(o * y_band / VH, c) for o, c in COSMIC_TOP]
+    cols = A['band']
+    for i, c in enumerate(cols):
+        t = (i + 1) / len(cols)
+        stops.append(((y_band + bh * t ** 0.85) / VH, c))
+    stops.append((1.0, cols[-1]))
+    s.rect(0, 0, W, VH, s.lin(stops))
+    # depth in the zenith: a slightly deeper top edge, so the band reads by contrast
+    s.rect(0, 0, W, y_band * 0.5, s.lin([(0, '#0a1240', 0.55), (1, '#0a1240', 0)]))
+
+    # 2. the second tint: a soft glow low on the side away from the sun
+    sun_x = sun[0] if sun else W * 0.75
+    tx = W * 0.22 if sun_x > W / 2 else W * 0.78
+    if A.get('tint'):
+        s.ellipse(tx, horizon - bh * 0.42, W * 0.42, bh * 0.42, glow_grad(s, A['tint'], 0.38))
+
+    # 3. the Milky Way
+    info_milky = None
+    if milky:
+        m = {'x0': -80, 'y0': horizon - bh * 0.55, 'x1': W + 60, 'y1': -40, 'width': 200, 'strength': 1.0}
+        if isinstance(milky, dict):
+            m.update(milky)
+        info_milky = [m['x0'], m['y0'], m['x1'], m['y1']]
+        _milky_way(s, m, rng, nz, horizon, bh)
+
+    # 4. sparse stars (upper sky; they fade out into the band)
+    fade = lambda y: 1 - smoothstep(y_band - 40, y_band + bh * 0.45, y)
+    small, mid_, bright = [], [], []
+    n = int(260 * stars * W / VW)
+    for _ in range(n):
+        x = rng.uniform(0, W)
+        y = (rng.random() ** 1.35) * (y_band + bh * 0.4)   # denser toward the zenith
+        k = fade(y)
+        if k < 0.05 or rng.random() > k:
+            continue
+        r = rng.random()
+        if r < 0.72:
+            small.append((x, y, rng.uniform(0.45, 0.8)))
+        elif r < 0.95:
+            mid_.append((x, y, rng.uniform(0.85, 1.25)))
+        else:
+            bright.append((x, y, rng.uniform(1.3, 1.9)))
+    circles(s, small, '#e9ecff', 0.55)
+    circles(s, mid_, '#f4f2ff', 0.8)
+    sg = glow_grad(s, '#dfe6ff', 0.55)
+    for x, y, r in bright:
+        s.circle(x, y, r * 5, sg)
+    circles(s, bright, '#ffffff')
+
+    # 5. the low sun / horizon bloom (warm; spreads along the horizon)
+    glow = A.get('glow', cols[-1])
+    if sun:
+        sx, sy, sr = sun
+        s.ellipse(sx, horizon - 10, W * 0.55, bh * 0.75, glow_grad(s, glow, 0.7))
+        s.circle(sx, sy, sr * 7, glow_grad(s, '#fff4dc', 0.55))
+        s.circle(sx, sy, sr * 1.25, s.rad([(0, '#fffdf6', 1), (0.55, '#fff6de', 1), (0.8, glow, 0.6), (1, glow, 0)]))
+    else:
+        s.ellipse(sun_x, horizon, W * 0.6, bh * 0.6, glow_grad(s, glow, 0.45))
+
+    # 6. clouds: thin translucent wisps high up, warm-lit banks near the horizon
+    if clouds:
+        high = [(W * 0.18, y_band * 0.55, 380), (W * 0.62, y_band * 0.3, 300), (W * 0.86, y_band * 0.7, 340)]
+        low = [(W * 0.12, horizon - 40, 420, 60), (W * 0.5, horizon - 70, 340, 48), (W * 0.86, horizon - 34, 460, 64)]
+        if isinstance(clouds, dict):
+            high = clouds.get('high', high)
+            low = clouds.get('low', low)
+        for cx, cy, w in high:
+            _cosmic_wisp(s, cx, cy, w, rng, '#dcc6f6', glow, 0.15)
+        for c in low:
+            _cosmic_cloud(s, c[0], c[1], c[2], c[3], rng, A.get('cloud', '#a87aa6'), glow, 0.82, sun_x)
+
+    # 7. luminous air on the horizon line
+    vband(s, W, horizon - 70, horizon + 8, cols[-1], 0, 0.55, extend=VH)
+
+    # the brightest stars twinkle at runtime
+    tw = sorted(bright + mid_, key=lambda p: -p[2])[:twinklers]
+    info = {'horizon': horizon, 'band': bh, 'stars': [[round(x, 1), round(y, 1), round(r, 2)] for x, y, r in tw]}
+    if info_milky:
+        info['milky'] = [round(v) for v in info_milky]
+    DEC = old_dec
+    return s, info
+
+
+def _milky_way(s, m, rng, nz, horizon, bh):
+    """Soft diagonal band: lavender / cyan dust, faint dark dust lanes, dense fine stars.
+    Drawn in a rotated frame (u along the band, v across it); no filters."""
+    x0, y0, x1, y1 = m['x0'], m['y0'], m['x1'], m['y1']
+    wid, st = m.get('width', 150), m.get('strength', 1.0)
+    L = math.hypot(x1 - x0, y1 - y0)
+    ang = math.atan2(y1 - y0, x1 - x0)
+    ca, sa = math.cos(ang), math.sin(ang)
+    absy = lambda u, v: y0 + u * sa + v * ca
+    y_band = horizon - bh
+    fade = lambda y: 1 - smoothstep(y_band - 30, y_band + bh * 0.5, y)
+    # brightness along the band: a broad swell with noisy clumps, soft ends
+    bright = lambda u: (0.35 + 0.65 * math.sin(math.pi * max(0.0, min(1.0, u / L))) ** 0.7) * (0.75 + 0.35 * nz.fbm(u / 160))
+    centre = lambda u: wid * 0.16 * nz.fbm(u / 300 + 5)   # the band meanders a little
+    s.open('transform="translate(%s %s) rotate(%s)"' % (f(x0), f(y0), f(math.degrees(ang))))
+    # dust: a faint wide halo, a broad lavender veil, cyan on one edge, a pinkish-ivory core
+    # (colour, width factor, alpha, step, offset across the band)
+    layers = (('#7470e0', 1.7, 0.12, 110, 0.0), ('#a596f4', 1.0, 0.2, 64, -0.05), ('#86d6ff', 0.62, 0.16, 58, 0.22),
+              ('#ecdcff', 0.42, 0.17, 46, -0.04), ('#fff3ee', 0.2, 0.13, 40, 0.0))
+    for col, wk, a, step, off in layers:
+        g = glow_grad(s, col, a)
+        u = rng.uniform(0, step)
+        while u < L:
+            k = bright(u) * fade(absy(u, 0)) * st
+            if wk < 0.5:
+                k *= smoothstep(0.45, 0.85, bright(u))   # the core shows only where the band is bright
+            if k > 0.04:
+                vv = centre(u) + off * wid + rng.uniform(-0.14, 0.14) * wid * wk
+                rx = rng.uniform(1.2, 2.0) * step
+                ry = wid * wk * rng.uniform(0.36, 0.6)
+                s.ellipse(u, vv, rx, ry, g, min(1.0, k))
+            u += step * rng.uniform(0.6, 1.0)
+    # dark dust lanes: short broken chains that wander off the centre line
+    lanes = []
+    u = rng.uniform(40, 120)
+    while u < L * 0.94:
+        if bright(u) > 0.5:
+            run = rng.randint(2, 6)
+            off = rng.uniform(-0.1, 0.18) * wid
+            for _ in range(run):
+                lanes.append((u, centre(u) + off, rng.uniform(30, 60), rng.uniform(6, 13)))
+                u += rng.uniform(22, 44)
+                off += rng.uniform(-9, 9)
+        u += rng.uniform(70, 170)
+    lg = glow_grad(s, '#1a1e58', 0.42)
+    for u_, v_, rx, ry in lanes:
+        s.ellipse(u_, v_, rx, ry, lg, min(1.0, 0.8 * fade(absy(u_, v_))))
+    # dense fine stars (gaussian across the band, clumped into star clouds), a few brighter ones
+    fine = {0: [], 1: [], 2: [], 3: []}
+    knots = [(rng.uniform(0, L), rng.gauss(0, wid * 0.15), rng.uniform(30, 70)) for _ in range(int(L / 110))]
+    n = int(L * 2.4 * st)
+    for i in range(n):
+        if i % 3 == 0:
+            ku, kv, kr = knots[rng.randrange(len(knots))]
+            u, v = ku + rng.gauss(0, kr), kv + rng.gauss(0, kr * 0.45)
+        else:
+            u = rng.uniform(0, L)
+            v = centre(u) + rng.gauss(0, wid * 0.3)
+        k = bright(u) * fade(absy(u, v)) * math.exp(-(v - centre(u)) ** 2 / (2 * (wid * 0.45) ** 2))
+        if rng.random() > k:
+            continue
+        if any(abs(u - lu) < lrx * 0.7 and abs(v - lv) < lry for lu, lv, lrx, lry in lanes[::1]) and rng.random() < 0.75:
+            continue
+        r = rng.random()
+        if r < 0.6:
+            fine[0].append((u, v, rng.uniform(0.35, 0.6)))
+        elif r < 0.88:
+            fine[1].append((u, v, rng.uniform(0.6, 0.9)))
+        elif r < 0.98:
+            fine[2].append((u, v, rng.uniform(0.9, 1.25)))
+        else:
+            fine[3].append((u, v, rng.uniform(1.25, 1.7)))
+    circles(s, fine[0], '#dfe2ff', 0.55)
+    circles(s, fine[1], '#eef0ff', 0.7)
+    circles(s, fine[2], '#f8f4ff', 0.85)
+    kn = glow_grad(s, '#e8e4ff', 0.5)
+    for u_, v_, r_ in fine[3]:
+        s.circle(u_, v_, r_ * 4.5, kn)
+    circles(s, fine[3], '#ffffff', 0.95)
+    s.close()
+
+
+# --------------------------------------------------------------------------
 # shared ground helpers (forest, lake, clearing, sky use these)
 # --------------------------------------------------------------------------
 def path_edges(nz, W, y_top, y_bot, amp=7):
@@ -1181,8 +1440,8 @@ def write_world(name, layers, layout):
         report.append((name + '/' + key + '.svg',) + svg.save(os.path.join(name, key + '.svg')))
     if 'water' in layers:
         report.append((name + '/water.svg',) + layers['water'].save(os.path.join(name, 'water.svg')))
-    order = ['world', 'width', 'height', 'band', 'spawn', 'exit', 'tint', 'layers', 'points']
-    lay = {k: layout[k] for k in order}
+    order = ['world', 'width', 'height', 'band', 'spawn', 'exit', 'tint', 'layers', 'points', 'cosmic']
+    lay = {k: layout[k] for k in order if k in layout}
     with open(os.path.join(OUT, name, 'layout.json'), 'w') as fh:
         json.dump(lay, fh, indent=2)
         fh.write('\n')

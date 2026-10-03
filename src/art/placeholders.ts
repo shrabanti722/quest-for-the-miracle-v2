@@ -763,6 +763,22 @@ export const engineTextures: Record<string, { w: number; h: number; paint: Paint
       ctx.restore();
     },
   },
+  /** v2.1 default light: clear over the upper sky, a soft lift over the horizon and the land */
+  airglow: {
+    w: 16,
+    h: 180,
+    paint: (ctx) => {
+      const g = ctx.createLinearGradient(0, 0, 0, 180);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.36, 'rgba(255,255,255,0)');
+      g.addColorStop(0.6, 'rgba(255,255,255,0.8)');
+      g.addColorStop(0.7, 'rgba(255,255,255,1)');
+      g.addColorStop(0.86, 'rgba(255,255,255,0.55)');
+      g.addColorStop(1, 'rgba(255,255,255,0.35)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 16, 180);
+    },
+  },
   wash: {
     w: 16,
     h: 180,

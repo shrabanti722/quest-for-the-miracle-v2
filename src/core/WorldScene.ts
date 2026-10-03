@@ -13,8 +13,15 @@
  *   help()                       Help: assist the nearest unresolved discovery
  *   pauseGame() / resumeGame()   pause menu and background (scene + tweens + timers + audio)
  *   restartChapter()             forget this chapter's discoveries and start it again
+ *   cosmic / cosmicSky           the shared cosmic sky (v2.1, core/CosmicSky.ts): star twinkle +
+ *                                occasional shooting stars over the sky layer; configure with
+ *                                `protected override cosmic = { ... }` or opt out with `false`
  * On entry the base class saves a checkpoint, shows the chapter title card and
  * announces the chapter description to screen readers.
+ *
+ * Cosmic day (v2.1): the default light is an "airglow" (a soft ambient-tinted lift over the
+ * land and the horizon, nothing over the upper sky) and a light violet vignette; neither may
+ * darken the land into night (docs/CHANGES-v2.1.md §C).
  */
 import Phaser from 'phaser';
 import { audio, type Material, type MotifLevel, type Soundscape } from '../audio/AudioDirector';
@@ -27,6 +34,7 @@ import { BASE_ZOOM, CameraRig, VISTA_ZOOM } from './CameraRig';
 import { gameState, SCENE_FOR_WORLD, tier, type WorldKey } from './GameState';
 import { InputState } from './Input';
 import type { Discovery } from './Discovery';
+import { CosmicSky, type CosmicOpts } from './CosmicSky';
 import { Interactables, type Zone } from './Interactables';
 import { Parallax } from './Parallax';
 import { Particles } from './Particles';
@@ -72,6 +80,15 @@ export abstract class WorldScene extends Phaser.Scene {
   }
   /** seconds of stillness for this world's still:reached */
   readonly stillThreshold: number = 3;
+  /**
+   * The shared cosmic sky (twinkle + occasional shooting stars). Override per scene, e.g.
+   * `protected override cosmic: CosmicOpts = { twinkle: 0.6, every: [30, 70] }`, or `false`.
+   */
+  protected cosmic: CosmicOpts | false = {};
+  /** the running cosmic sky (null when opted out); `cosmicSky.shootingStar()` / `.defer(s)` */
+  cosmicSky: CosmicSky | null = null;
+  /** ms from the start of this world's load (layout + layer rasterization) to ready (debug overlay) */
+  loadMs = 0;
 
   Q = 1;
   layout!: WorldLayout;
@@ -123,11 +140,12 @@ export abstract class WorldScene extends Phaser.Scene {
     this.preloaded = false;
     this.movedOnce = false;
     this.moveHintShown = false;
+    this.cosmicSky = null;
   }
 
   create(): void {
     current = this;
-    this.cameras.main.setBackgroundColor('#efe7fa');
+    this.cameras.main.setBackgroundColor('#141c5e');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
     void this.build();
   }
@@ -135,10 +153,13 @@ export abstract class WorldScene extends Phaser.Scene {
   private async build(): Promise<void> {
     const t = tier();
     this.Q = t.Q;
+    const t0 = performance.now();
     const assets = await loadWorld(this.textures, this.world, t.Q, t.maxTextureSize);
     if (!this.sys.isActive()) return;
+    this.loadMs = performance.now() - t0;
     this.layout = assets.layout;
     this.parallax = new Parallax(this, assets.layers, t.Q);
+    if (this.cosmic !== false) this.cosmicSky = new CosmicSky(this, this.layout.cosmic ?? null, t.Q, this.cosmic);
 
     const reduced = settings.data.reducedMotion;
     this.particles = new Particles(this, t.Q, t.particleDensity, reduced);
@@ -151,11 +172,12 @@ export abstract class WorldScene extends Phaser.Scene {
     this.inputState = new InputState(this);
     this.inputState.projectTap = (p) => this.projectTap(p);
 
-    // light: a soft ambient wash from above and a tinted vignette
+    // light (cosmic day): an ambient-tinted airglow over the land and the horizon (none over
+    // the upper sky, which stays deep blue) and a light tinted vignette
     const amb = Phaser.Display.Color.HexStringToColor(this.layout.tint.ambient).color;
     const sh = Phaser.Display.Color.HexStringToColor(this.layout.tint.shadow).color;
-    this.wash = this.add.image(0, 0, 'engine:wash').setOrigin(0, 0).setDepth(110).setTint(amb).setAlpha(0.35);
-    this.vignette = this.add.image(0, 0, 'engine:vignette').setOrigin(0, 0).setDepth(111).setTint(sh).setAlpha(0.28);
+    this.wash = this.add.image(0, 0, 'engine:airglow').setOrigin(0, 0).setDepth(110).setTint(amb).setAlpha(0.2);
+    this.vignette = this.add.image(0, 0, 'engine:vignette').setOrigin(0, 0).setDepth(111).setTint(sh).setAlpha(0.2);
 
     this.stillness.on('still:progress', (tt: number) => this.onStillProgress(tt));
     this.stillness.on('still:start', () => this.events.emit('still:start'));
@@ -271,6 +293,7 @@ export abstract class WorldScene extends Phaser.Scene {
 
     this.rig.update(dt, this.player.x, this.player.y, this.player.vx, this.player.facing);
     this.parallax.update(this.rig.D);
+    this.cosmicSky?.update(dt, this.rig.D);
     const view = this.rig.view();
     this.pin(this.wash, view);
     this.pin(this.vignette, view);
@@ -345,7 +368,7 @@ export abstract class WorldScene extends Phaser.Scene {
       `${this.world}  fps ${fps}  Q ${this.Q}  tier ${tier().name}`,
       `still ${this.stillness.stillFor.toFixed(2)}s  t ${this.stillness.t.toFixed(2)}  thr ${this.stillness.threshold}`,
       `x ${this.player.x.toFixed(0)} y ${this.player.y.toFixed(0)}  v ${this.player.speed.toFixed(0)}`,
-      `zoom ${this.rig.z.toFixed(3)}  motes ${this.particles.motes.length}`,
+      `zoom ${this.rig.z.toFixed(3)}  motes ${this.particles.motes.length}  load ${this.loadMs.toFixed(0)} ms`,
     ].join('\n');
   }
 
@@ -606,6 +629,8 @@ export abstract class WorldScene extends Phaser.Scene {
     services.overlay.showWay(null);
     services.overlay.setA11yActions([]);
     this.particles?.destroy();
+    this.cosmicSky?.destroy();
+    this.cosmicSky = null;
     this.stillness?.removeAllListeners();
     this.player?.removeAllListeners();
     this.unsubSettings?.();

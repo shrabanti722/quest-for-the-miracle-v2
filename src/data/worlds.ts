@@ -2,6 +2,7 @@
  * Typed loader for public/assets/<world>/layout.json (see docs/ASSET-CONTRACT.md).
  * Missing files or fields fall back to built-in defaults so the engine always runs.
  */
+import type { CosmicInfo } from '../core/CosmicSky';
 import type { WorldKey } from '../core/GameState';
 
 export interface Pt {
@@ -28,6 +29,8 @@ export interface WorldLayout {
   tint: { ambient: string; shadow: string };
   layers: LayerDef[];
   points: Record<string, unknown>;
+  /** the cosmic sky's stars / horizon (tools/gen-art.py cosmic_sky()); absent for old skies */
+  cosmic?: CosmicInfo;
   /** true when layout.json was found and parsed */
   fromFile: boolean;
 }
