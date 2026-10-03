@@ -5,9 +5,10 @@
  *   glimmerRise    a soft rising shimmer (fireflies lifting from the flowers)
  *   waterGlint     one tiny high glint (the warm light flickering in the stream)
  *   chimeStir      a few very soft rods (the chime stirring before it rings)
+ *   slowChime      the chime ringing slowly (the revelation's Unfold): a few rods, unhurried
  *
- * The recurring tune itself is shared (AudioDirector.motif / WorldScene.motif); everything here is in
- * G major / E minor with it.
+ * The recurring tune itself is shared (the Revelation's r.peak()); everything here is in G major /
+ * E minor with it, and stays a chime (struck rods), never a melody.
  */
 import type { BedFactory, OneShot } from '../AudioDirector';
 import type { Bed } from './beds';
@@ -107,6 +108,26 @@ export function waterGlint(pan = 0): OneShot {
   return (ctx, dest) => {
     bell(ctx, dest, 1975.53, 0.012, pan, 2.6, 4200, 0);
     bell(ctx, dest, 1975.53, 0.005, pan, 2.2, 3000, 0.42);
+  };
+}
+
+/**
+ * The chime ringing slowly (the revelation): `strikes` rods, 0.45–0.8 s apart, softening as the
+ * swing settles; low-passed so it stays a wooden-bamboo chime, not a bright melody.
+ */
+export function slowChime(pan = 0, strikes = 6, gain = 0.05): OneShot {
+  return (ctx, dest) => {
+    const rods = [1174.66, 1318.51, 1567.98, 1760.0, 1975.53]; // D6 E6 G6 A6 B6
+    let when = 0;
+    let last = -1;
+    for (let i = 0; i < strikes; i++) {
+      let k = Math.floor(rand(0, rods.length));
+      if (k === last) k = (k + 2) % rods.length;
+      last = k;
+      const g = gain * (1 - i * 0.11) * rand(0.75, 1);
+      bell(ctx, dest, rods[k], g, pan + rand(-0.15, 0.15), rand(3.6, 5), 4200, when);
+      when += rand(0.45, 0.8);
+    }
   };
 }
 

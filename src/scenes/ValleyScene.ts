@@ -17,12 +17,12 @@
  *                stone with the white flower, facing it as when they first arrived (no lost
  *                progress, no reprimand); the copies step out of them again and go off the
  *                same ways. First loop: "This stone again." Second loop: the quiet figure is
- *                clearer, the recurring tune pulses, Sit and Show the way are offered.
+ *                clearer and pulses, Sit and Show the way are offered.
  *                Each loop clears a little more ground around the quiet figure; further
  *                loops never get harder
  *   realization  Sit beside the quiet figure (or 3 s of stillness in the seat zone, or Show
  *                the way): it turns to the traveller and dissolves into them in a warm-ivory
- *                and cyan light (the recurring tune), a ring of light spreads, and the fog
+ *                and cyan light (v2.2: the tune only at the revelation peak), a ring of light spreads, and the fog
  *                lifts in a slow wave from the traveller outward, revealing the plain path
  *                that was there all along (rock ledges down to the stepping stones). The
  *                copies halt and turn toward the light, then drift on, fainter (they never
@@ -158,8 +158,7 @@ export class ValleyScene extends WorldScene {
   private lineShownAt = -1;
   private quietVis = 0.5;
   private stillT = 0;
-  private motifTimer = 0;
-  private capMotifShown = false;
+  private pulseTimer = 0;
   private peelShown = false;
   private glowV = { v: 0 };
   /** a brief soft brightening of the whole view at the light (the veil, without the fog) */
@@ -194,8 +193,7 @@ export class ValleyScene extends WorldScene {
     this.lineShownAt = -1;
     this.quietVis = 0.5;
     this.stillT = 0;
-    this.motifTimer = 4;
-    this.capMotifShown = false;
+    this.pulseTimer = 4;
     this.peelShown = false;
     this.glowV = { v: 0 };
     this.flash = { v: 0 };
@@ -517,7 +515,6 @@ export class ValleyScene extends WorldScene {
     if (!reduced) this.lightRing(pl.x, pl.y - 24 * depthScale(pl.y), 1.5, 900, 60, 0xd6ecff).setAlpha(0.42);
     if (!this.peelShown) {
       this.peelShown = true;
-      services.overlay.caption(VALLEY_TEXT.capDoubles);
       services.overlay.describe(VALLEY_TEXT.srPeel);
     }
   }
@@ -669,7 +666,6 @@ export class ValleyScene extends WorldScene {
     const reduced = settings.data.reducedMotion;
     services.overlay.hint(null);
     audio.play('ambience', fogWhoosh);
-    services.overlay.caption(VALLEY_TEXT.capWhoosh, 3200);
     // the traveller is still walking into it; the input lets go once it is nearly white
     this.time.delayedCall(reduced ? 600 : 1150, () => this.lockInput(true));
     this.tweens.add({
@@ -734,11 +730,11 @@ export class ValleyScene extends WorldScene {
     // a little more ground clears around the quiet figure with every loop
     this.lightRing(this.P.quiet.x, this.P.quiet.y - 6, reduced ? 3 : 6, 3200, 46.2, 0xdcecff).setAlpha(0.22);
     if (this.loops >= 2) {
-      // the quiet figure is clearer, the tune pulses; offer Sit and Show the way
+      // the quiet figure is clearer and pulses; offer Sit and Show the way
       services.overlay.hint(VALLEY_TEXT.sitBeside);
       this.hintAway = 0;
       this.discovery.noteLoop();
-      this.motifTimer = Math.min(this.motifTimer, 1.4);
+      this.pulseTimer = Math.min(this.pulseTimer, 1.4);
     }
   }
 
@@ -816,11 +812,7 @@ export class ValleyScene extends WorldScene {
     this.tweens.add({ targets: q, glowLevel: 0.6, alpha: 1, delay: 300, duration: 1000, ease: 'Sine.easeInOut' });
     this.tweens.add({ targets: this.quietLight, alpha: 0.5, delay: 400, duration: 1300, ease: 'Sine.easeInOut' });
     at(0.3, () => audio.play('sfx', mergeAir));
-    // the recurring tune, close
-    at(R.tune, () => {
-      this.motif('full', q.x);
-      services.overlay.caption(VALLEY_TEXT.capMerge, 4000);
-    });
+    // v2.2: the recurring tune plays only at the revelation's peak (r.peak(), wired by the valley agent)
 
     // 1.3 s: it drifts into the traveller and dissolves; the light gathers in them
     const warm = this.add.image(pl.x, pl.y - 26, 'common:orb').setBlendMode(Phaser.BlendModes.ADD).setTint(0xfff1cf).setDepth(96.2).setAlpha(0);
@@ -874,7 +866,6 @@ export class ValleyScene extends WorldScene {
         this.tweens.add({ targets: this.flash, v: 0.24, duration: 320, yoyo: true, hold: 100, ease: 'Sine.easeOut' });
       }
       audio.play('ambience', fogBreath);
-      services.overlay.caption(VALLEY_TEXT.capFogLifts, 5000);
       const lit = (R.open - R.light) * 1000;
       this.fogState.waveAt = { x: pl.x, y: pl.y };
       this.tweens.add({ targets: this.fogState, patch: 0, delay: 1200, duration: 1500, ease: 'Sine.easeOut' });
@@ -1076,18 +1067,13 @@ export class ValleyScene extends WorldScene {
       fs.patch += (patch - fs.patch) * Math.min(1, dt * (reduced ? 4 : 0.7));
     }
 
-    // after the second loop the tune sounds near the stone, and visibly pulses with it
+    // after the second loop the quiet figure visibly pulses now and then (v2.2: no tune here)
     if (!this.opened && this.loops >= 2 && !this.looping) {
-      this.motifTimer -= dt;
-      if (this.motifTimer <= 0 && d < 900) {
-        this.motifTimer = 12;
-        this.motif(d < 400 ? 'soft' : 'faint', P.quiet.x);
+      this.pulseTimer -= dt;
+      if (this.pulseTimer <= 0 && d < 900) {
+        this.pulseTimer = 12;
         this.lightRing(P.quiet.x, P.quiet.y - 20, reduced ? 1.6 : 2.6, 2600, 96, 0xe8f3ff).setAlpha(0.3);
         this.tweens.add({ targets: this.quiet, glowLevel: 0.62, duration: 500, yoyo: true, hold: 600, ease: 'Sine.easeInOut' });
-        if (!this.capMotifShown) {
-          this.capMotifShown = true;
-          services.overlay.caption(VALLEY_TEXT.capMotif);
-        }
       }
     }
 

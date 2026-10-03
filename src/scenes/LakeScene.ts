@@ -12,12 +12,23 @@
  *              the sun glitter, the lake's own starfield (lake/lakeTextures.ts), the reflected
  *              star line that follows the stones, stone reflections and the traveller's own
  *              reflection, all under the lake's ripple shader (lake/LakeWaterPipeline.ts).
+ *   The older traveller (v2.2 §C) stands under the blossom tree just after the entry, before the
+ *              shore, and speaks his three lines as the traveller passes (the shore's stillness
+ *              waits until he has finished a line, so stopping to listen never starts the reveal).
  *   Mechanic:  moving near the shore stirs the water (`disturb`); ripples obscure the star
- *              line and the submerged stones. Stopping calms it visibly within a second.
+ *              line and the submerged stones. Stopping calms it visibly within a second, and
+ *              the faint star line begins to show (the anticipation).
  *              Discovery 'lake-settle': 3 s still in the shoreline zone, or Sit, or Show the
- *              way → the ripples settle over ~3 s, the star line sharpens star by star, the
- *              stones clear and rise to the surface. From then on movement never hides them
- *              (ripples are capped and stones / stars stay drawn).
+ *              way → the Revelation (core/Revelation.ts; docs/CHANGES-v2.2.md §D):
+ *                Hush    2 s     the traveller sits; the world goes quiet; the camera frames the
+ *                                shore and the whole line of stones
+ *                Unfold  ~7.6 s  the ripples calm (3.6 s), the reflected stars along the stones
+ *                                sharpen one by one from the shore outward (0.6–4.8 s), the stones
+ *                                rise slowly one after another (2.6–7.3 s)
+ *                peak            the line of stars brightens together; the tune (r.peak())
+ *                Wonder  2.6 s · Words "What you seek becomes visible" · "when you stop chasing it."
+ *                Release         the crossing opens; the warm light comes to the first stone and
+ *                                leads. From then on movement never hides the stones / stars.
  *   Crossing:  walk right, or tap the far bank / its glowing flowers, or the accessible "Cross
  *              the stepping stones": the feet follow the stone line automatically (small
  *              steps, no jumping, never stopping over open water).
@@ -27,8 +38,8 @@
  *              moves one stone ahead of the traveller across the lake, slipping away under
  *              the far bank; and on the stones the traveller's reflection stands among
  *              stars that are not in the sky.
- *   Reduced motion: no animated ripples (frozen shader, no ring sprites); a short dissolve
- *              to the settled state.
+ *   Reduced motion: no animated ripples (frozen shader, no ring sprites); the stars and stones
+ *              dissolve in one by one at the same pacing (no rise, no camera move).
  *
  * Walk (v2.1, 2200 px at 150 px/s): spawn 140 → standing rock 480 (shore zone 360–690)
  * → stones 800–1500 → landing 1690 → exit 2060; no beat more than ~5 s from the next.
@@ -36,9 +47,9 @@
 import Phaser from 'phaser';
 import { audio, type Material } from '../audio/AudioDirector';
 import { droplet, lakePad, settleSwell, starGlint } from '../audio/synths/lake';
-import { VISTA_ZOOM } from '../core/CameraRig';
 import { Discovery } from '../core/Discovery';
 import type { Zone } from '../core/Interactables';
+import type { RevelationRun } from '../core/Revelation';
 import { SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT } from '../core/Player';
 import { services } from '../core/services';
 import { settings } from '../core/Settings';
@@ -105,7 +116,6 @@ export class LakeScene extends WorldScene {
   private lightStart: Pt = { x: 1170, y: LIGHT_Y };
   private lightPos = { x: 1170, y: LIGHT_Y };
   private lightHome: Pt = { x: 875, y: 650 };
-  private lightLeading = false;
   private lightGone = false;
   private clueGlow!: Phaser.GameObjects.Image;
   private markerGlow: Phaser.GameObjects.Image | null = null;
@@ -125,8 +135,10 @@ export class LakeScene extends WorldScene {
   private uvFlip = true;
   /** 0..1 how much of the low sun shows above the land (the glitter fades with it) */
   private sunVis = 1;
-  /** the tune has played for the first glimpse of the light in the water */
-  private tunedGlimpse = false;
+  /** the faint star line held while each star sharpens (the revelation) */
+  private hintHold = { v: 0 };
+  /** 0..1 the whole star line brightening together at the peak */
+  private lineGlow = { v: 0 };
 
   constructor() {
     super('Lake');
@@ -142,9 +154,9 @@ export class LakeScene extends WorldScene {
     this.progress = 0;
     this.revealStarted = false;
     this.stonesUp = false;
-    this.lightLeading = false;
     this.lightGone = false;
-    this.tunedGlimpse = false;
+    this.hintHold = { v: 0 };
+    this.lineGlow = { v: 0 };
     this.water = null;
     this.markerGlow = null;
     this.sunVis = 1;
@@ -251,6 +263,9 @@ export class LakeScene extends WorldScene {
         .setAlpha(0);
     }
 
+    // ---------------- the older traveller, under the blossom tree before the shore (v2.2 §C)
+    this.addNpc(P.npc?.x ?? P.shore.x0 - 112, P.npc?.y ?? 568, LAKE_TEXT.npc);
+
     // ---------------- the discovery
     const verbX = st.x + 70;
     this.settle = new Discovery(this, {
@@ -263,10 +278,7 @@ export class LakeScene extends WorldScene {
       // the hint timer starts at the shore, not at the trailhead (spawn 140, shore 360)
       nearPad: 40,
       onProgress: (t) => (this.progress = t),
-      onStart: (how) => {
-        if (how !== 'still') this.player.sitting = true;
-        return this.settleReveal();
-      },
+      onStart: () => this.settleReveal(),
       restore: () => this.restoreSettled(),
     });
 
@@ -355,68 +367,81 @@ export class LakeScene extends WorldScene {
     return 'grass';
   }
 
-  // ------------------------------------------------------------------ the reveal
-  private settleReveal(): Promise<void> {
+  // ------------------------------------------------------------------ the revelation
+  /** Discovery onStart: Hush → Unfold (the water settles, stars, stones) → peak → Wonder → Words → Release. */
+  private settleReveal(): Promise<unknown> {
     this.revealStarted = true;
+    // the faint star line the stillness already showed stays while each star sharpens
+    this.hintHold.v = Math.max(this.hintHold.v, Math.min(0.85, this.progress * 0.85));
     services.overlay.hint(null);
-    const reduced = settings.data.reducedMotion;
-    services.overlay.caption(LAKE_TEXT.capWaterStill);
-    audio.play('sfx', settleSwell());
-    this.time.delayedCall(350, () => this.motif('soft', this.P.stones[0].x, { trigger: 'the water settles; the light comes to meet you (reveal)', wait: 5 }));
-    if (!reduced) this.rig.targetZ = VISTA_ZOOM;
-    const pan = (x: number) => Phaser.Math.Clamp((x - this.player.x) / 800, -1, 1);
-    let total: number;
-    if (reduced) {
-      // short dissolve to the settled state
-      total = 900;
-      this.tweens.addCounter({
-        from: 0,
-        to: 1,
-        duration: 700,
-        onUpdate: (tw) => {
-          const v = tw.getValue() ?? 0;
-          this.settled = v;
-          this.pathStars.forEach((s) => (s.clear = Math.max(s.clear, v)));
-          this.stones.forEach((s) => (s.clear = Math.max(s.clear, v)));
-        },
-      });
-      this.lightPos = { ...this.lightHome };
-    } else {
-      // ripples settle over ~3 s; the star line sharpens from the shore outward; the stones clear
-      this.tweens.add({ targets: this, settled: 1, duration: 3000, ease: 'Sine.easeOut' });
-      this.pathStars.forEach((s, i) =>
-        this.time.delayedCall(250 + i * 120, () => {
-          this.tweens.add({ targets: s, clear: 1, duration: 700, ease: 'Sine.easeOut' });
-          if (i % 2 === 0) audio.play('sfx', starGlint(i / 2, pan(s.x)));
-        }),
-      );
-      const t0 = 1300;
-      this.stones.forEach((st, i) =>
-        this.time.delayedCall(t0 + i * 240, () => {
-          this.tweens.add({ targets: st, clear: 1, duration: 950, ease: 'Sine.easeOut' });
-          this.addRing(st.x, st.y + 6, 0.55, 1.8, 40);
-          audio.stone(i, pan(st.x));
-        }),
-      );
-      // the light comes to meet the traveller at the first stone
-      this.tweens.add({ targets: this.lightPos, x: this.lightHome.x, y: this.lightHome.y, duration: 2600, delay: 400, ease: 'Sine.easeInOut' });
-      total = t0 + this.stones.length * 240 + 950;
-    }
-    this.time.delayedCall(total, () => this.openCrossing(true));
-    return new Promise((r) => this.time.delayedCall(total + 50, r));
+    const first = this.P.stones[0];
+    const last = this.P.stones[this.P.stones.length - 1];
+    const mid = (first.x + last.x) / 2;
+    return this.revelation.run({
+      id: 'lake-settle',
+      hush: 2,
+      sit: true,
+      // the traveller on the shore and the whole line of stones
+      frame: { x: (this.player.x + mid) / 2 + 40 },
+      sr: LAKE_TEXT.srSettle,
+      tune: { x: mid },
+      unfold: (r) => this.unfoldSettle(r),
+      wonder: 3,
+      words: LAKE_TEXT.words,
+      release: (r) => this.releaseSettle(r),
+    });
   }
 
-  private openCrossing(announce: boolean): void {
+  /** Unfold (~7.6 s to the peak): the ripples calm, the reflected stars sharpen one by one, the stones rise slowly. */
+  private async unfoldSettle(r: RevelationRun): Promise<void> {
+    const reduced = r.reduced;
+    const pan = (x: number) => Phaser.Math.Clamp((x - this.player.x) / 800, -1, 1);
+    audio.play('sfx', settleSwell(0.026));
+    // the ripples calm (~3.6 s)
+    this.tweens.add({ targets: this, settled: 1, duration: 3600, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: this.hintHold, v: 0.22, duration: 3000, ease: 'Sine.easeInOut' });
+    // the reflected stars along the stones sharpen one by one, from the shore outward
+    const starStep = Math.min(300, 4200 / Math.max(1, this.pathStars.length));
+    this.pathStars.forEach((s, i) =>
+      r.at(600 + i * starStep, () => {
+        this.tweens.add({ targets: s, clear: 1, duration: 1000, ease: 'Sine.easeOut' });
+        if (i % 3 === 0) audio.play('sfx', starGlint(i / 3, pan(s.x), 0.007));
+      }),
+    );
+    // the stones rise slowly, one after another
+    const t0 = 2600;
+    const stoneStep = 620;
+    this.stones.forEach((st, i) =>
+      r.at(t0 + i * stoneStep, () => {
+        this.tweens.add({ targets: st, clear: 1, duration: 1600, ease: 'Sine.easeInOut' });
+        if (!reduced) this.addRing(st.x, st.y + 6, 0.4, 2.2, 32);
+        audio.stone(i, pan(st.x));
+      }),
+    );
+    if (!(await r.wait(t0 + (this.stones.length - 1) * stoneStep + 1600))) return;
+    // the peak: the whole line of stars brightens together, the tune
+    this.tweens.add({ targets: this.lineGlow, v: 1, duration: 1400, ease: 'Sine.easeInOut', yoyo: true, hold: 1800 });
+    const first = this.P.stones[0];
+    const last = this.P.stones[this.P.stones.length - 1];
+    r.peak({ x: (first.x + last.x) / 2 });
+    await r.wait(500);
+  }
+
+  /** Release: the crossing opens; the warm light comes to the first stone and starts to lead. */
+  private releaseSettle(r: RevelationRun): void {
+    r.say(LAKE_TEXT.srRelease);
+    this.openCrossing(true);
+    // the light comes to meet the traveller at the first stone (it leads once they step onto the lake)
+    this.tweens.add({ targets: this.lightPos, x: this.lightHome.x, y: this.lightHome.y, duration: r.reduced ? 1600 : 2800, ease: 'Sine.easeInOut' });
+  }
+
+  private openCrossing(soft: boolean): void {
     this.stonesUp = true;
     this.exitOpen = true;
     this.touchZone.enabled = true;
     if (this.markerGlow) {
-      if (announce && !settings.data.reducedMotion) this.tweens.add({ targets: this.markerGlow, alpha: 0.5, duration: 1400 });
+      if (soft) this.tweens.add({ targets: this.markerGlow, alpha: 0.5, duration: 2200 });
       else this.markerGlow.setAlpha(0.5);
-    }
-    if (announce) {
-      services.overlay.caption(LAKE_TEXT.capStones);
-      void services.overlay.clue(LAKE_TEXT.clue);
     }
   }
 
@@ -439,7 +464,7 @@ export class LakeScene extends WorldScene {
     this.addRing(x, y, 1.0, 2.6, 46, true);
     this.time.delayedCall(260, () => this.addRing(x + 6, y + 2, 0.6, 2.2, 34, true));
     audio.play('sfx', droplet(0.2));
-    services.overlay.caption(LAKE_TEXT.capTouch);
+    services.overlay.announce(LAKE_TEXT.srTouch);
   }
 
   private addRing(x: number, y: number, amp: number, dur: number, speed: number, sprite = true): void {
@@ -518,7 +543,7 @@ export class LakeScene extends WorldScene {
     // the star line: hidden by ripples; shows faintly in calm water, sharpens with stillness on the
     // shore, and stays for good once revealed
     const nearShore = pl.x > P.shore.x0 - 300;
-    const hintA = this.revealStarted ? 0 : Math.max(this.progress * 0.85, nearShore ? 0.2 * calm * calm : 0);
+    const hintA = this.revealStarted ? (this.settled < 0.999 ? this.hintHold.v : 0) : Math.max(this.progress * 0.85, nearShore ? 0.2 * calm * calm : 0);
     for (const s of this.pathStars) {
       const target = Math.max(s.clear, hintA * calm);
       s.alpha += (target - s.alpha) * Math.min(1, dt * 3);
@@ -529,7 +554,7 @@ export class LakeScene extends WorldScene {
       const c = st.clear;
       const under = (0.12 + 0.2 * calm + 0.25 * this.progress) * (1 - c);
       const wob = reduced ? 0 : Math.sin(t * 2.6 + i * 1.7) * 3 * vis * (1 - c);
-      st.img.setPosition(st.x + wob, st.y + 6 * (1 - c));
+      st.img.setPosition(st.x + wob, st.y + (reduced ? 0 : 6 * (1 - c)));
       st.img.setAlpha(Math.min(1, under + c));
       const k = Phaser.Math.Linear(0.35, 1, c);
       const col = Phaser.Display.Color.GetColor(Math.round(92 + 163 * c), Math.round(104 + 151 * c), Math.round(184 + 71 * c));
@@ -543,7 +568,6 @@ export class LakeScene extends WorldScene {
     if (this.markerGlow && this.stonesUp && !reduced) this.markerGlow.setAlpha(0.45 + 0.07 * Math.sin(t * 1.3) + 0.03 * Math.sin(t * 2.9));
 
     this.updateLight(dt, vis);
-    this.glimpse();
     this.updateHop(dt);
     this.updateSun(dt);
     this.drawReflection(vis, calm);
@@ -568,10 +592,6 @@ export class LakeScene extends WorldScene {
     if (this.stonesUp && !this.lightGone) {
       const onLake = pl.x > this.P.shore.x1 - 30;
       if (onLake) {
-        if (!this.lightLeading) {
-          this.lightLeading = true;
-          services.overlay.caption(LAKE_TEXT.capLightAhead);
-        }
         const ahead = this.P.stones.find((s) => s.x > pl.x + 50);
         const tx = ahead ? ahead.x + 70 : this.farStep + 40;
         const ty = ahead ? ahead.y + 46 : 646;
@@ -600,20 +620,6 @@ export class LakeScene extends WorldScene {
       .setPosition(this.lightPos.x + jx * 0.6, this.lightPos.y + 12 + 10 * vis)
       .setScale((0.32 + 0.15 * vis) / this.Q, (0.75 + 1.3 * vis) / this.Q)
       .setAlpha((0.18 + 0.2 * vis) * L.intensity);
-  }
-
-  /** The first glimpse of the warm light in the water (on entry, as the veil lifts): the familiar tune, faintly. */
-  private glimpse(): void {
-    if (this.tunedGlimpse || !this.entered || this.transitioning || this.sceneTime < 1.6) return;
-    // the settle has its own tune (and a restored lake none)
-    if (this.revealStarted || this.lightGone) {
-      this.tunedGlimpse = true;
-      return;
-    }
-    const L = this.light;
-    if (L.intensity > 0.3 && this.inView(L.x, L.y) && audio.motifWait() === 0) {
-      this.tunedGlimpse = this.motif('faint', L.x, { trigger: 'the light in the lake (first glimpse)' });
-    }
   }
 
   /** Small steps between the stones; the traveller never comes to rest over open water. */
@@ -702,7 +708,7 @@ export class LakeScene extends WorldScene {
     for (const s of this.pathStars) {
       if (s.alpha < 0.01) continue;
       const tw = 0.82 + 0.18 * Math.sin(this.sceneTime * 2.1 + s.tw);
-      const sc = s.scale * (0.85 + 0.15 * s.alpha);
+      const sc = s.scale * (0.85 + 0.15 * s.alpha) * (1 + 0.3 * this.lineGlow.v);
       st.setAlpha(Math.min(1, s.alpha * tw)).setScale(sc);
       rt.batchDraw(st, (s.x - D - 20 * sc) * Q, (s.y - WT - 20 * sc) * Q);
     }

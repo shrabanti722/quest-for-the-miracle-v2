@@ -1,22 +1,25 @@
 /**
  * Procedural Web Audio graph.
  *
- *   beds/one-shots → bus (volume) → busDuck → tuneDuck (music, ambience) → master → soft low-pass → compressor → out
- *   the tune's swell → tuneMusic (music volume, never ducked) → master
+ *   beds/one-shots → bus (volume) → busDuck → hush → tuneDuck (music, ambience) → master → soft low-pass → compressor → out
+ *   the tune's swell + the Revelation pad → tuneMusic (music volume, never ducked or hushed) → master
  *
  * Buses: music, ambience, sfx (shown in the UI as Music / Ambience / Cues; the
  * settings keys stay music / ambience / sfx). Ambience also has a stillness gain,
  * so the ambience bed softens as the player becomes still.
  * Audio starts only after `unlock()` is called from a user gesture.
  *
- * Shared v2 API:
- *   audio.motif('faint' | 'soft' | 'full', pan?, info?)  the recurring tune G5 → D6 → B5 (synths/motif.ts):
- *                                 ducks the music + ambience beds to 0.5 for ~3 s, 'full' adds the swell;
- *                                 never stacks (a request within MOTIF_GAP s of the last is dropped: false);
- *                                 silent with the Cues volume at 0. Scenes call WorldScene.motif().
+ * Shared v2.2 API:
+ *   audio.motif(level, pan?, info?, variant?)  the recurring tune G4 → D5 → B4 on a soft flute
+ *                                 (synths/motif.ts). Only `Revelation` calls it (r.peak()): six times
+ *                                 in the journey. Ducks the music + ambience beds to 0.5 for ~3 s;
+ *                                 'full' adds the low swell; never stacks (a request within MOTIF_GAP s
+ *                                 of the last is dropped: false); silent with the Cues volume at 0.
  *   audio.motifWait()             seconds until the tune may play again (0 = now)
  *   audio.motifLog                every request {t, world, trigger, level, played, audible} (checks)
- *   audio.tone(level?, pan?)      one soft G5 (the light's single tone; not the tune, not rate-limited)
+ *   audio.hush(level, seconds)    the Revelation's own stage on the music + ambience beds (1 = open);
+ *                                 independent of the scenes' duck() levels
+ *   audio.revelationPad()         the low swell under a Revelation's Unfold (null before unlock)
  *   audio.pause() / audio.resume()                pause menu + background (the game decides when to resume)
  *
  * Key: G major / E minor everywhere (no G♯), so nothing clashes with the tune's G–D–B.
@@ -26,9 +29,9 @@ import { makeNoise, rand, type NoiseBank } from './synths/noise';
 import { pad, rustle, water, wind, type Bed } from './synths/beds';
 export type { Bed, NoiseBank };
 import { birdPhrase, distantBell, footstep, softTick, stoneRise, windChime, type Material } from './synths/oneshots';
-import { motif, swell, tone, type MotifLevel } from './synths/motif';
+import { motif, revelationPad, swell, type MotifLevel, type RevelationPad, type TuneVariant } from './synths/motif';
 import { valleyPad, valleyWind } from './synths/valley';
-export type { MotifLevel };
+export type { MotifLevel, RevelationPad, TuneVariant };
 
 /** 'sfx' is labelled "Cues" in the UI. */
 export type Bus = 'music' | 'ambience' | 'sfx';
@@ -64,6 +67,8 @@ class AudioDirectorImpl {
   private busDuck = {} as Record<Bus, GainNode>;
   /** the tune's own dip on the music and ambience beds (separate from the scenes' duck()) */
   private tuneDuck = {} as Record<'music' | 'ambience', GainNode>;
+  /** the Revelation's hush on the music and ambience beds (separate from duck() and the tune's dip) */
+  private hushGain = {} as Record<'music' | 'ambience', GainNode>;
   /** the full tune's swell: music volume, after the ducks */
   private tuneMusic!: GainNode;
   /** performance.now() (ms) before which a new tune is dropped */
@@ -122,8 +127,11 @@ class AudioDirectorImpl {
         else {
           const td = ctx.createGain();
           td.connect(this.master);
-          duck.connect(td);
+          const hush = ctx.createGain();
+          hush.connect(td);
+          duck.connect(hush);
           this.tuneDuck[b] = td;
+          this.hushGain[b] = hush;
         }
         const g = ctx.createGain();
         g.connect(duck);
@@ -165,6 +173,26 @@ class AudioDirectorImpl {
   duck(bus: Bus, amount: number, seconds = 1.5): void {
     if (!this.ctx) return;
     this.busDuck[bus].gain.setTargetAtTime(Math.max(0, amount), this.ctx.currentTime, Math.max(0.01, seconds / 3));
+  }
+
+  /**
+   * The Revelation's hush: move the music and ambience beds toward `level` (1 = open) over
+   * `seconds`. Its own gain stage, so the scenes' duck() levels and the tune's dip are kept.
+   */
+  hush(level: number, seconds = 1.5): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const b of ['music', 'ambience'] as const) {
+      const g = this.hushGain[b].gain;
+      g.cancelScheduledValues(t);
+      g.setTargetAtTime(Math.max(0, Math.min(1, level)), t, Math.max(0.01, seconds / 3));
+    }
+  }
+
+  /** The low swell under a Revelation's Unfold (music volume, never ducked or hushed); null before unlock. */
+  revelationPad(): RevelationPad | null {
+    if (!this.ready) return null;
+    return revelationPad(this.ctx!, this.tuneMusic);
   }
 
   /** Stillness progress 0..1 softens the ambience (×(1−0.6t)). */
@@ -315,12 +343,13 @@ class AudioDirectorImpl {
     if (this.ready) windChime(this.ctx!, this.dest('sfx'), 0.07, pan, 9);
   }
   /**
-   * The recurring tune (synths/motif.ts) on the Cues bus. One at a time: a request within
-   * MOTIF_GAP seconds of the last tune is dropped (returns false). While it plays the music and
-   * ambience beds dip to 0.5 for ~3 s; 'full' adds the swell underneath. Silent (but still
-   * counted) with the Cues volume at 0, before unlock, or while paused.
+   * The recurring tune (synths/motif.ts) on the Cues bus: only `Revelation` (r.peak()) calls it.
+   * One at a time: a request within MOTIF_GAP seconds of the last tune is dropped (returns false).
+   * While it plays the music and ambience beds dip to 0.5 for ~3 s; the low swell rises under it
+   * ('full' a little more). Silent (but still counted) with the Cues volume at 0, before unlock,
+   * or while paused.
    */
-  motif(level: MotifLevel, pan = 0, info: { world?: string; trigger?: string } = {}): boolean {
+  motif(level: MotifLevel, pan = 0, info: { world?: string; trigger?: string } = {}, variant: TuneVariant = 'default'): boolean {
     const now = performance.now();
     const played = now >= this.motifUntil;
     let audible = false;
@@ -329,8 +358,8 @@ class AudioDirectorImpl {
       audible = this.ready && !this.paused && settings.data.sfx > 0;
       if (audible) {
         const ctx = this.ctx!;
-        motif(ctx, this.dest('sfx'), level, Math.max(-0.6, Math.min(0.6, pan)));
-        if (level === 'full') swell(ctx, this.tuneMusic, 1);
+        motif(ctx, this.dest('sfx'), this.noise, level, Math.max(-0.6, Math.min(0.6, pan)), variant);
+        swell(ctx, this.tuneMusic, level === 'full' ? 1 : 0.7);
         this.duckForTune();
       }
     }
@@ -358,14 +387,6 @@ class AudioDirectorImpl {
     }
   }
 
-  /** One soft G5 with its octave (v3's tone): the light's single tone, not the tune. */
-  tone(level = 1, pan = 0): void {
-    if (this.ready && settings.data.sfx > 0) tone(this.ctx!, this.dest('sfx'), level, pan);
-  }
-  /** v1 name, kept for old call sites: now the shared tune. */
-  signature(mode: 'faint' | 'full'): void {
-    this.motif(mode);
-  }
   stone(i: number, pan: number): void {
     if (this.ready) stoneRise(this.ctx!, this.dest('sfx'), i, pan);
   }

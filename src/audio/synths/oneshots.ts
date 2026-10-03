@@ -1,4 +1,4 @@
-/** Short procedural sounds: birds, bells, chimes, footsteps, the signature tone. */
+/** Short procedural sounds: birds, bells, chimes, footsteps (v1's signature tone is unused). */
 import { rand, type NoiseBank } from './noise';
 
 export type Material = 'grass' | 'dirt' | 'stone' | 'water' | 'sand';
@@ -239,7 +239,7 @@ export function stoneRise(ctx: AudioContext, dest: AudioNode, i: number, pan: nu
   bell(ctx, dest, PENTA[i % PENTA.length] / 2, 0.025, pan, 3, 3000, 0.05);
 }
 
-/** Tiny UI tick for the interact prompt (A6). */
+/** Tiny UI tick for the interact prompt (A5, dark and short: never mistaken for the tune). */
 export function softTick(ctx: AudioContext, dest: AudioNode): void {
-  bell(ctx, dest, 1760, 0.012, 0, 0.8, 3000);
+  bell(ctx, dest, 880, 0.008, 0, 0.6, 1800);
 }

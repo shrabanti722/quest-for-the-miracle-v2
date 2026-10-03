@@ -14,9 +14,9 @@
  * 'mountain-summit'. The frame widens slightly (the traveller on the left third, the vista
  * opening to the right), the traveller's long shadow deepens, and a faint warm light appears
  * beside that shadow (close, not yet inside them). A small badge-like constellation shows
- * above the ridge (brighter than the painted stars, cyan-white, fine lines), then fades. The
- * familiar tune plays softly (it played faintly too at the first glimpse of the light above the
- * summit, on entry). Then the small blossom tree at the top of the descent lets its petals
+ * above the ridge (brighter than the painted stars, cyan-white, fine lines), then fades. (v2.2:
+ * the tune plays only at this revelation's peak, through `this.revelation`; no first-glimpse
+ * tune.) Then the small blossom tree at the top of the descent lets its petals
  * swing round against the wind: warm and luminous they flow down the trail toward the valley
  * along a faint wisp of light, and keep flowing (the descent marker); the cloud on the
  * descent parts. The light keeps them company down the far side.
@@ -157,7 +157,6 @@ export class MountainScene extends WorldScene {
   // the light: far ahead during the climb, then beside the shadow
   private glimmer: WarmLight | null = null;
   /** the tune has played for the first glimpse of the light waiting above the summit */
-  private tunedGlimpse = false;
   private light: WarmLight | null = null;
   private lightMode: 'none' | 'waiting' | 'follow' = 'none';
   private lightPos = { x: 0, y: 0 };
@@ -190,7 +189,6 @@ export class MountainScene extends WorldScene {
     this.seatGlowA = 0;
     this.descentMist = [];
     this.glimmer = null;
-    this.tunedGlimpse = false;
     this.light = null;
     this.lightMode = 'none';
     this.lightK = { v: 0 };
@@ -447,7 +445,6 @@ export class MountainScene extends WorldScene {
       this.tweens.add({ targets: m, baseAlpha: a, alpha: a, duration: reduced ? 400 : 2400, ease: 'Sine.easeInOut' });
     }
     const sit = how === 'assist' || (how === 'verb' && this.via === 'sit');
-    if (how === 'verb' && this.via === 'examine') services.overlay.caption(MOUNTAIN_TEXT.capExamine, 3200);
     this.via = 'sit';
     if (sit) await this.sitOnRock();
     if (!this.sys.isActive()) return;
@@ -461,8 +458,8 @@ export class MountainScene extends WorldScene {
     this.lightK.v = 0;
     this.tweens.add({ targets: this.lightK, v: 0.9, duration: reduced ? 700 : 2200, ease: 'Sine.easeOut' });
     audio.play('sfx', lightAppears);
-    this.motif('soft', this.lightPos.x, { trigger: 'the light beside your shadow (summit reveal)', wait: 4 });
-    this.time.delayedCall(500, () => services.overlay.caption(MOUNTAIN_TEXT.capLightNear, 4800));
+    // v2.2: the tune plays only at the revelation's peak (r.peak(), wired by the mountain agent)
+    this.time.delayedCall(500, () => services.overlay.announce(MOUNTAIN_TEXT.srLightNear));
     this.tweens.add({ targets: this.threads, boost: 1, duration: 1400, yoyo: true, hold: 2600, ease: 'Sine.easeInOut' });
     await this.wait(2400);
     if (!this.sys.isActive()) return;
@@ -478,7 +475,7 @@ export class MountainScene extends WorldScene {
 
     // the petals turn toward the valley; the cloud on the descent parts
     audio.play('sfx', petalsTurn);
-    services.overlay.caption(MOUNTAIN_TEXT.capPetals, 4200);
+    services.overlay.announce(MOUNTAIN_TEXT.srPetals);
     this.tweens.add({ targets: this.petals, turn: 1, duration: reduced ? 600 : 3200, ease: 'Sine.easeInOut' });
     this.partMist(reduced);
     this.exitOpen = true;
@@ -530,13 +527,6 @@ export class MountainScene extends WorldScene {
       const want = this.summitFound.resolved || this.phase !== 'climb' ? 0 : 0.85 * fade;
       this.glimmer.intensity += (want - this.glimmer.intensity) * Math.min(1, dt * 1.5);
       this.glimmer.setPosition(p.x, p.y);
-      // its first glimpse (as the veil lifts): the familiar tune, faintly; the summit has its own
-      if (!this.tunedGlimpse && this.entered && !this.transitioning && this.sceneTime > 1.6) {
-        if (this.summitFound.resolved) this.tunedGlimpse = true;
-        else if (this.glimmer.intensity > 0.4 && this.inView(p.x, p.y) && audio.motifWait() === 0) {
-          this.tunedGlimpse = this.motif('faint', p.x, { trigger: 'the light waiting above the summit (first glimpse)' });
-        }
-      }
     }
     // the river glints far below
     const atView = this.overlook >= 0 || this.phase === 'reveal' || this.phase === 'done' || (this.phase === 'summit' && px < this.P.gateX);
@@ -626,7 +616,6 @@ export class MountainScene extends WorldScene {
       if (this.summitFound.resolved) this.phase = 'done';
       else {
         this.phase = 'summit';
-        services.overlay.caption(MOUNTAIN_TEXT.capSummitQuiet, 4000);
         audio.duck('ambience', 0.45, 2.5);
         audio.duck('music', 0.6, 2.5);
       }
@@ -640,10 +629,7 @@ export class MountainScene extends WorldScene {
     if (this.overlook < 0 && at >= 0 && still >= 2 && this.phase === 'climb') {
       this.overlook = at;
       if (!reduced) this.rig.targetZ = OVERLOOK_ZOOM;
-      if (!this.overlookSeen[at]) {
-        this.overlookSeen[at] = true;
-        services.overlay.caption(at === 0 ? MOUNTAIN_TEXT.capOverlook1 : MOUNTAIN_TEXT.capOverlook2, 4200);
-      }
+      if (!this.overlookSeen[at]) this.overlookSeen[at] = true;
     } else if (this.overlook >= 0 && (at !== this.overlook || still < 0.05)) {
       this.overlook = -1;
       if (this.phase === 'climb') this.rig.targetZ = BASE_ZOOM;

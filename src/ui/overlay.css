@@ -239,7 +239,8 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   max-width: min(700px, 88vw);
   text-align: center;
   opacity: 0;
-  transition: opacity 2s ease;
+  filter: blur(3px);
+  transition: opacity 2.2s ease, filter 2.4s ease;
 }
 #clue .text {
   font-style: italic;
@@ -248,7 +249,7 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   text-wrap: balance;
 }
 #clue svg.orn { width: 170px; margin-top: 0.6rem; }
-#clue.show { opacity: 1; }
+#clue.show { opacity: 1; filter: blur(0); }
 /* soft dark backdrop for legibility over bright skies */
 #clue::before, #hint-wrap::before, #choice::before {
   content: '';
@@ -272,9 +273,12 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   text-align: center;
   text-wrap: balance;
   opacity: 0;
-  transition: opacity 1.2s ease;
+  /* v2.2: every line arrives softly (a little blur and rise), never pops */
+  filter: blur(2.5px);
+  margin-top: 7px;
+  transition: opacity 1.4s ease, filter 1.6s ease, margin-top 1.9s cubic-bezier(0.3, 0, 0.2, 1);
 }
-#line.show { opacity: 1; }
+#line.show { opacity: 1; filter: blur(0); margin-top: 0; }
 
 /* ---------- hint line + Show the way ---------- */
 #hint-wrap {
@@ -292,11 +296,12 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   font-style: italic;
   font-size: clamp(1.1rem, 2.1vw, 1.4rem);
   opacity: 0;
-  transition: opacity 2.2s ease;
+  filter: blur(2px);
+  transition: opacity 2.2s ease, filter 2.4s ease;
   text-align: center;
   max-width: 80vw;
 }
-#hint.show { opacity: 0.95; }
+#hint.show { opacity: 0.95; filter: blur(0); }
 #way {
   font-size: 1.02rem;
   min-height: 40px;
@@ -320,7 +325,7 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   color: var(--ivory);
   text-shadow: var(--halo);
   opacity: 0;
-  transition: opacity 0.5s ease;
+  transition: opacity 0.9s ease;
   white-space: nowrap;
 }
 #prompt.show { opacity: 1; }
@@ -359,7 +364,7 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   padding: 0.12em 0.7em;
   border-radius: 0 8px 8px 0;
   opacity: 0;
-  transition: opacity 1s ease;
+  transition: opacity 1.6s ease;
 }
 #captions .cap.show { opacity: 1; }
 
@@ -478,7 +483,9 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   transition: opacity 2.4s ease, visibility 2.4s;
   isolation: isolate;
 }
+#held .text { filter: blur(3px); transition: filter 2.6s ease; }
 #held.show { opacity: 1; visibility: visible; }
+#held.show .text { filter: blur(0); }
 /* in the upper sky (like a clue), keeping the lower half of the picture free */
 #held.high { bottom: auto; top: max(17%, calc(env(safe-area-inset-top) + 64px)); }
 #held.instant { transition: none; }
@@ -547,6 +554,54 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
 }
 #final .final-line.show { opacity: 1; }
 
+/* ---------- revelation words (v2.2, overlay.reveal) ---------- */
+#reveal {
+  position: absolute;
+  left: 50%;
+  top: max(14%, calc(env(safe-area-inset-top) + 50px));
+  transform: translateX(-50%);
+  width: min(860px, 92vw);
+  padding: 0.4rem 0;
+  text-align: center;
+  visibility: hidden;
+  isolation: isolate;
+}
+#reveal.on { visibility: visible; }
+#reveal.centre { top: 50%; transform: translate(-50%, -50%); }
+#reveal .backdrop {
+  position: absolute;
+  inset: -50% -10%;
+  z-index: -1;
+  opacity: 0;
+  background: radial-gradient(closest-side, rgba(12, 10, 26, 0.36), rgba(12, 10, 26, 0.14) 58%, transparent);
+  pointer-events: none;
+}
+#reveal .beat {
+  display: block;
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--ivory);
+  text-shadow: var(--halo);
+  font-size: clamp(1.45rem, min(3.3vw, 6.4vh), 2.45rem);
+  line-height: 1.34;
+  letter-spacing: 0.045em;
+  text-wrap: balance;
+  opacity: 0;
+  will-change: opacity, filter, transform;
+}
+#reveal svg.orn { width: min(230px, 48vw); margin-top: 0.75rem; opacity: 0; }
+
+/* ---------- the Revelation's hush (overlay.hush) and the anticipation before it (setQuiet) ---------- */
+#hud { --quiet: 0; }
+#prompt, #chapter, #hint-wrap, #captions { filter: opacity(calc(1 - var(--quiet) * 0.75)); }
+#hud.hushed #prompt, #hud.hushed #hint-wrap, #hud.hushed #captions, #hud.hushed #chapter,
+#hud.hushed #line, #hud.hushed #clue, #hud.hushed #held {
+  opacity: 0 !important;
+  transition: opacity 1.8s ease !important;
+}
+#hud.hushed #pause-btn { opacity: 0.4; }
+#hud.hushed #pause-btn:hover, #hud.hushed #pause-btn:focus-visible { opacity: 1; }
+
 /* ---------- touch controls ---------- */
 #touch-stick {
   position: absolute;
@@ -600,6 +655,7 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
 
 @media (prefers-reduced-motion: reduce) {
   #clue, #hint, #hint-wrap::before, #veil, #choice, #chapter, #held { transition-duration: 0.8s !important; }
+  #line, #clue, #hint, #held .text { filter: none !important; margin-top: 0 !important; }
   #chapter { transform: none; }
   #start .tw { animation: none; }
 }
@@ -607,4 +663,5 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
 /* the in-game Reduce motion setting (html.reduce-motion) mirrors the media query */
 .reduce-motion #clue, .reduce-motion #hint, .reduce-motion #hint-wrap::before, .reduce-motion #veil, .reduce-motion #choice, .reduce-motion #chapter, .reduce-motion #held { transition-duration: 0.8s !important; }
 .reduce-motion #chapter { transform: none; }
+.reduce-motion #line, .reduce-motion #clue, .reduce-motion #hint, .reduce-motion #held .text { filter: none !important; margin-top: 0 !important; }
 .reduce-motion #start .tw { animation: none; }

@@ -6,10 +6,14 @@
  * Shared v2 systems (Phase 1) used by every world:
  *   next                         from data/chapters.ts (never set it in a scene)
  *   new Discovery(this, {...})   reveals with stillness / verb / Show the way (core/Discovery.ts)
+ *   revelation                   v2.2: every world's main moment (core/Revelation.ts): Hush → Unfold
+ *                                (r.peak() = the tune, the only place it plays) → Wonder → Words →
+ *                                Release; `await this.revelation.run({...})` (docs/CHANGES-v2.2.md §D)
+ *   addNpc(x, y, lines, opts?)   the older traveller (v2.2 §C): stands or sits, faces the traveller,
+ *                                speaks his lines in order as they come near (each fades in above
+ *                                him, ~4.5 s, a short pause between), stops if they walk away and
+ *                                resumes later; Talk says them again
  *   warmLight(x, y, opts)        the recurring ivory light (core/WarmLight.ts)
- *   motif(level, atX?, opts?)    the recurring tune (G5 → D6 → B5), panned toward atX, captioned
- *                                "the familiar tune"; one per sighting (dropped within 6 s of the last,
- *                                or waits up to `opts.wait` s for a reveal); returns false if dropped
  *   autoWalkTo(x, y?)            walk the traveller under control; resolves true on arrival
  *   registerA11y([{label, run, when?}])  the accessible action route (default: discoveries + Continue)
  *   help()                       Help: assist the nearest unresolved discovery
@@ -26,7 +30,7 @@
  * darken the land into night (docs/CHANGES-v2.1.md §C).
  */
 import Phaser from 'phaser';
-import { audio, type Material, type MotifLevel, type Soundscape } from '../audio/AudioDirector';
+import { audio, type Material, type Soundscape } from '../audio/AudioDirector';
 import { CHAPTERS, JOURNEY, nextWorld } from '../data/chapters';
 import { LINES } from '../data/lines';
 import type { WorldLayout } from '../data/worlds';
@@ -41,38 +45,61 @@ import { Interactables, type Zone } from './Interactables';
 import { Parallax } from './Parallax';
 import { Particles } from './Particles';
 import { Player, SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT } from './Player';
+import { Revelation } from './Revelation';
 import { save } from './Save';
 import { services } from './services';
 import { settings } from './Settings';
 import { Stillness } from './Stillness';
 import { WarmLight, type WarmLightOpts } from './WarmLight';
 
-export interface MotifOpts {
-  /** what the traveller sees (the ?debug=1 log and audio.motifLog) */
-  trigger?: string;
-  /** show the caption "the familiar tune" (default true; respects the Captions setting) */
-  caption?: boolean;
-  /** a reveal: if the last tune is still within its gap, wait up to this many seconds instead of dropping */
-  wait?: number;
-}
-
 export interface WorldSceneData {
   warm?: boolean;
 }
 
-/** NPC lines sit this far above the speaker's feet: above the Talk prompt (promptY = y − 62). */
-const NPC_LINE_DY = 92;
+/** NPC lines sit this far above the speaker's feet: above the Talk prompt (promptY = y − 62 / − 50). */
+const NPC_LINE_DY = { stand: 92, sit: 72 } as const;
+
+export interface NpcOpts {
+  /** 'stand' (default) or 'sit' (cross-legged on the ground, gazing up: the Silent Sky's cliff) */
+  pose?: 'stand' | 'sit';
+  /** accessible route: "Talk to <name>" (default LINES.olderTraveller) */
+  name?: string;
+  /** he begins to speak when the traveller comes this close (design px, default 190) */
+  near?: number;
+  /** ... and falls silent (to resume later) when they go this far (default 340) */
+  far?: number;
+  /** seconds each line stays (default 4.5) and the pause between lines (default 1.5) */
+  lineSeconds?: number;
+  gapSeconds?: number;
+  /** he waits this long into the chapter before speaking on his own (default 2.5 s: the title first) */
+  after?: number;
+  /** which way he faces before the traveller is near (default true: left, toward the trail start) */
+  faceLeft?: boolean;
+}
 
 export interface Npc {
   img: Phaser.GameObjects.Image;
   x: number;
   y: number;
   lines: string[];
-  idx: number;
   zone: Zone;
-  talking: number;
   /** for the accessible route ("Talk to the older traveller") */
-  name?: string;
+  name: string;
+  pose: 'stand' | 'sit';
+  opts: { near: number; far: number; lineSeconds: number; gapSeconds: number; after: number };
+  /** the next line he will say */
+  next: number;
+  /** seconds left on the line he is saying (0 = silent) */
+  speaking: number;
+  /** seconds until he may say the next line */
+  pause: number;
+  /** he is in the middle of saying his lines (keeps going while the traveller is within `far`) */
+  inSequence: boolean;
+  /** he has said every line once on his own */
+  told: boolean;
+  /** Talk asked for the lines again */
+  repeating: boolean;
+  facing: 1 | -1;
 }
 
 interface AutoWalk {
@@ -114,7 +141,11 @@ export abstract class WorldScene extends Phaser.Scene {
   inputState!: InputState;
   interact = new Interactables();
   npcs: Npc[] = [];
+  /** seconds since no NPC line was showing (Discovery's stillness waits for him) */
+  npcQuietFor = 99;
   discoveries: Discovery[] = [];
+  /** v2.2: the five-phase Revelation (core/Revelation.ts) */
+  revelation!: Revelation;
   ready = false;
   /** gameplay has started in this scene (after Begin / the transition) */
   entered = false;
@@ -123,7 +154,8 @@ export abstract class WorldScene extends Phaser.Scene {
   sceneTime = 0;
   data_: WorldSceneData = {};
   protected wash!: Phaser.GameObjects.Image;
-  protected vignette!: Phaser.GameObjects.Image;
+  /** the light violet vignette (the Revelation deepens it a little) */
+  vignette!: Phaser.GameObjects.Image;
   protected vistaAllowed = true;
   private preloaded = false;
   private stuckTime = 0;
@@ -143,7 +175,9 @@ export abstract class WorldScene extends Phaser.Scene {
     this.ready = false;
     this.transitioning = false;
     this.npcs = [];
+    this.npcQuietFor = 99;
     this.discoveries = [];
+    this.revelation = new Revelation(this);
     this.interact = new Interactables();
     this.entered = false;
     this.walk = null;
@@ -307,6 +341,8 @@ export abstract class WorldScene extends Phaser.Scene {
 
     if (this.vistaAllowed && this.stillness.stillFor > 3 && !settings.data.reducedMotion) this.rig.targetZ = VISTA_ZOOM;
     if (this.stillness.stillFor > 4.5) this.player.sitting = true;
+    // anticipation, hush, framing (after the stillness response, before the camera)
+    this.revelation.update(dt);
 
     this.rig.update(dt, this.player.x, this.player.y, this.player.vx, this.player.facing);
     this.parallax.update(this.rig.D);
@@ -316,8 +352,8 @@ export abstract class WorldScene extends Phaser.Scene {
     this.pin(this.vignette, view);
     this.particles.update(dt, view, this.player);
 
-    // prompts
-    const z = this.interact.update(this.player.x, this.player.y);
+    // prompts (held while a revelation is hushed)
+    const z = this.revelation.quiet ? null : this.interact.update(this.player.x, this.player.y);
     if (z) {
       const p = this.rig.worldToScreen(z.x, z.promptY ?? z.y - 70, canvas);
       services.overlay.prompt(z.label, p.x, p.y);
@@ -327,15 +363,8 @@ export abstract class WorldScene extends Phaser.Scene {
     services.touch.showAction(z ? z.label : null);
     if (inp.interact && z) z.onInteract();
 
-    // NPC lines follow the speaker
-    for (const n of this.npcs) {
-      n.img.setScale(n.img.scaleX, Math.abs(n.img.scaleX) * (1 + Math.sin(this.sceneTime * 1.4 + n.x) * 0.01));
-      if (n.talking > 0) {
-        n.talking -= dt;
-        const p = this.rig.worldToScreen(n.x, n.y - NPC_LINE_DY, canvas);
-        services.overlay.placeLine(p.x, p.y);
-      }
-    }
+    // the older traveller: faces the traveller, speaks as they come near
+    this.updateNpcs(dt);
 
     // first-time movement hint (the opening chapter only)
     if (inp.active) {
@@ -348,7 +377,7 @@ export abstract class WorldScene extends Phaser.Scene {
     }
 
     // discoveries: triggers, hints, Show the way
-    if (this.entered && !this.transitioning) {
+    if (this.entered && !this.transitioning && !this.revelation.active) {
       for (const d of this.discoveries) d.update(dt);
       const want = this.discoveries.find((d) => d.wantsWay) ?? null;
       if (want !== this.wayOwner) {
@@ -395,25 +424,60 @@ export abstract class WorldScene extends Phaser.Scene {
     img.setDisplaySize(view.w + 4, view.h + 4);
   }
 
-  // ---------------------------------------------------------------- helpers
-  addNpc(x: number, y: number, lines: string[], faceLeft = true, name?: string): Npc {
+  // ---------------------------------------------------------------- the older traveller (v2.2 §C)
+  /**
+   * The older traveller at (x, y): stands (or sits, `pose: 'sit'`) aside, faces the traveller, and
+   * speaks `lines` in order as they come near (each fades in above him for ~4.5 s, a short pause
+   * between); if they walk away he falls silent and resumes later from the interrupted line. After
+   * he has said them all (or once a revelation has begun here) he speaks only when asked: Talk says
+   * the next line, or all of them again. Lines live in data/text/<world>.ts (`npc: [...]`).
+   */
+  addNpc(x: number, y: number, lines: string[], opts: NpcOpts = {}): Npc {
+    const pose = opts.pose ?? 'stand';
     const scale = (TRAVELLER_HEIGHT * 1.02) / (96 * this.Q * SPRITE_OVERSAMPLE);
     const img = this.add
-      .image(x, y, 'common:npc')
+      .image(x, y, pose === 'sit' ? 'common:npc-sit' : 'common:npc')
       .setOrigin(0.5, 92 / 96)
       .setScale(scale)
       .setDepth(50 + (y - 540) / 1000);
-    // the contract draws characters facing right; the old traveller faces the path
+    // the contract draws characters facing right
+    const faceLeft = opts.faceLeft ?? true;
     img.setFlipX(faceLeft);
-    this.add.image(x, y, 'engine:shadow').setScale(0.55 / this.Q).setAlpha(0.6).setDepth(49);
-    const npc: Npc = { img, x, y, lines, idx: 0, zone: null as unknown as Zone, talking: 0, name };
+    this.add
+      .image(x, y, 'engine:shadow')
+      .setScale((pose === 'sit' ? 0.78 : 0.55) / this.Q, 0.55 / this.Q)
+      .setAlpha(0.6)
+      .setDepth(49);
+    const npc: Npc = {
+      img,
+      x,
+      y,
+      lines,
+      zone: null as unknown as Zone,
+      name: opts.name ?? LINES.olderTraveller,
+      pose,
+      opts: {
+        near: opts.near ?? 190,
+        far: opts.far ?? 340,
+        lineSeconds: opts.lineSeconds ?? 4.5,
+        gapSeconds: opts.gapSeconds ?? 1.5,
+        after: opts.after ?? 2.5,
+      },
+      next: 0,
+      speaking: 0,
+      pause: 0,
+      inSequence: false,
+      told: false,
+      repeating: false,
+      facing: faceLeft ? -1 : 1,
+    };
     npc.zone = this.interact.add({
       id: `npc-${x}`,
       x,
       y,
       r: 80,
       label: LINES.verbs.talk,
-      promptY: y - 62,
+      promptY: y - (pose === 'sit' ? 50 : 62),
       enabled: true,
       onInteract: () => this.talk(npc),
     });
@@ -421,15 +485,77 @@ export abstract class WorldScene extends Phaser.Scene {
     return npc;
   }
 
-  /** Say the NPC's next line above them. */
+  /** Talk: the next line now, or (when he is silent or has finished) his lines again from the first. */
   talk(npc: Npc): void {
-    const line = npc.lines[npc.idx % npc.lines.length];
-    npc.idx++;
-    npc.talking = 5;
-    const p = this.rig.worldToScreen(npc.x, npc.y - NPC_LINE_DY, this.game.canvas);
+    if (this.revelation.quiet) return;
+    const resume = npc.speaking <= 0 && npc.inSequence && npc.next < npc.lines.length;
+    if (!resume && (npc.speaking <= 0 || npc.next >= npc.lines.length)) npc.next = 0;
+    npc.repeating = true;
+    this.npcSay(npc);
+  }
+
+  private npcSay(npc: Npc): void {
+    const line = npc.lines[npc.next % npc.lines.length];
+    npc.next++;
+    npc.speaking = npc.opts.lineSeconds;
+    npc.inSequence = true;
+    const p = this.rig.worldToScreen(npc.x, npc.y - NPC_LINE_DY[npc.pose], this.game.canvas);
     services.overlay.placeLine(p.x, p.y);
-    services.overlay.npcLine(line, 4800);
-    this.events.emit('npc:talk', npc);
+    services.overlay.npcLine(line, npc.opts.lineSeconds * 1000);
+    this.events.emit('npc:talk', npc, line);
+  }
+
+  private updateNpcs(dt: number): void {
+    let any = false;
+    const pl = this.player;
+    const canvas = this.game.canvas;
+    for (const n of this.npcs) {
+      const sit = n.pose === 'sit';
+      n.img.setScale(n.img.scaleX, Math.abs(n.img.scaleX) * (1 + Math.sin(this.sceneTime * (sit ? 0.9 : 1.4) + n.x) * (sit ? 0.008 : 0.01)));
+      // he turns to face the traveller (not while a revelation holds the world)
+      const dx = pl.x - n.x;
+      if (!this.revelation.quiet && Math.abs(dx) > 16 && Math.abs(dx) < 900) {
+        const f = dx > 0 ? 1 : -1;
+        if (f !== n.facing) {
+          n.facing = f;
+          n.img.setFlipX(f < 0);
+        }
+      }
+      const d = Math.abs(dx) + Math.abs(pl.y - n.y) * 0.5;
+      const o = n.opts;
+      const allowed = this.entered && !this.transitioning && !this.revelation.active && this.sceneTime > o.after;
+      if (n.speaking > 0) {
+        n.speaking -= dt;
+        if (!allowed || d > o.far) {
+          // the traveller walked away (or the world hushed): fall silent, resume that line later
+          if (n.speaking > o.lineSeconds * 0.4) n.next = Math.max(0, n.next - 1);
+          n.speaking = 0;
+          n.pause = 0.6;
+          if (d > o.far) n.inSequence = false;
+          services.overlay.hideLine();
+          continue;
+        }
+        any = true;
+        const p = this.rig.worldToScreen(n.x, n.y - NPC_LINE_DY[n.pose], canvas);
+        services.overlay.placeLine(p.x, p.y);
+        if (n.speaking <= 0) {
+          n.speaking = 0;
+          n.pause = o.gapSeconds;
+          if (n.next >= n.lines.length) {
+            n.told = true;
+            n.repeating = false;
+            n.inSequence = false;
+          }
+        }
+        continue;
+      }
+      n.pause -= dt;
+      if (!allowed || n.pause > 0 || n.next >= n.lines.length) continue;
+      // on his own only until he has said everything (or a revelation has happened here); Talk repeats
+      const wants = n.repeating || (!n.told && !this.revelation.happened);
+      if (wants && d < (n.inSequence ? o.far : o.near)) this.npcSay(n);
+    }
+    this.npcQuietFor = any ? 0 : this.npcQuietFor + dt;
   }
 
   // ---------------------------------------------------------------- v2 shared systems
@@ -447,33 +573,6 @@ export abstract class WorldScene extends Phaser.Scene {
   /** The recurring warm ivory light (see core/WarmLight.ts). */
   warmLight(x: number, y: number, opts: WarmLightOpts = {}): WarmLight {
     return new WarmLight(this, x, y, this.Q, opts);
-  }
-
-  /**
-   * The recurring tune (audio/synths/motif.ts), panned toward world x (default: centred): play it
-   * once per sighting of something that recalls the star / the Miracle. A request within 6 s of
-   * the last tune is dropped (returns false) unless `opts.wait` covers the rest of the gap, in
-   * which case it plays as soon as the gap ends. Captioned "the familiar tune" unless
-   * `opts.caption === false`. With ?debug=1 every request is logged to the console.
-   */
-  motif(level: MotifLevel, atX?: number, opts: MotifOpts = {}): boolean {
-    const trigger = opts.trigger ?? level;
-    const gap = audio.motifWait();
-    if (gap > 0 && opts.wait && gap <= opts.wait) {
-      if (gameState.debug) console.info(`[motif] ${this.world} · ${trigger} · ${level} · waits ${gap.toFixed(1)} s for the gap`);
-      this.time.delayedCall(gap * 1000 + 80, () => {
-        if (this.sys.isActive() || this.sys.isPaused()) this.motif(level, atX, { ...opts, wait: 0 });
-      });
-      return true;
-    }
-    const pan = atX === undefined || !this.player ? 0 : Phaser.Math.Clamp((atX - this.player.x) / 700, -0.8, 0.8);
-    const played = audio.motif(level, pan, { world: this.world, trigger });
-    if (gameState.debug) {
-      const t = (performance.now() / 1000).toFixed(1);
-      console.info(`[motif] ${this.world} · ${trigger} · ${level} · ${played ? 'played' : 'dropped (gap)'} · t ${t} s`);
-    }
-    if (played && opts.caption !== false) services.overlay.caption(LINES.familiarTune, 3800);
-    return played;
   }
 
   /** Is the world point on screen right now (inside the view by `margin` of its width / height)? */
@@ -528,6 +627,18 @@ export abstract class WorldScene extends Phaser.Scene {
     return !!this.walk;
   }
 
+  /** Stop an auto-walk (a revelation holds the traveller). */
+  cancelAutoWalk(): void {
+    const w = this.walk;
+    this.walk = null;
+    w?.resolve(false);
+  }
+
+  /** After a revelation released the HUD: offer Show the way again if a discovery wants it. */
+  reofferWay(): void {
+    this.wayOwner = null;
+  }
+
   private updateAutoWalk(dt: number): void {
     const w = this.walk;
     const inp = this.inputState;
@@ -565,11 +676,10 @@ export abstract class WorldScene extends Phaser.Scene {
     const out: A11yAction[] = [];
     for (const d of this.discoveries) out.push(...d.a11yActions());
     for (const n of this.npcs) {
-      if (!n.name) continue;
       out.push({
         label: LINES.talkTo(n.name),
         run: async () => {
-          if (Math.abs(this.player.x - n.x) > 70) await this.autoWalkTo(n.x + (n.img.flipX ? -50 : 50), n.y);
+          if (Math.abs(this.player.x - n.x) > 70) await this.autoWalkTo(n.x + (this.player.x < n.x ? -50 : 50), n.y);
           this.talk(n);
         },
       });
@@ -673,6 +783,8 @@ export abstract class WorldScene extends Phaser.Scene {
   private cleanup(): void {
     this.walk?.resolve(false);
     this.walk = null;
+    this.revelation?.abort();
+    services.overlay.hideLine();
     services.overlay.showWay(null);
     services.overlay.clueClear();
     services.overlay.setA11yActions([]);

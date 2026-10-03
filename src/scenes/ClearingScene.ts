@@ -10,7 +10,7 @@
  *
  * Discovery `clearing-light`: **Sit** at the stone (or 3 s of stillness there, Show the
  * way, or the accessible Continue) starts the ending. Beats (design targets):
- *   Settle     0–3 s     the seated traveller stays visible; leaves settle; one soft, familiar tone
+ *   Settle     0–3 s     the seated traveller stays visible; leaves settle (v2.2: no tone)
  *   Remember   3–7 s     the pool reflects a few stars; some veins glow faint cyan; for a
  *                        moment the reflected stars trace the Silent Sky's journey (the quiet surprise)
  *   Recognize  7–9.9 s   a warm point becomes visible within the traveller; small ivory lights from
@@ -24,7 +24,7 @@
  *   Meaning    13.3 s   "The Miracle was never somewhere else." while the glow settles
  *   Invitation 18.8 s   "You have travelled far. Rest here a while." Begin meditation /
  *                        Stay in the clearing (player paced; the line stays until a choice)
- * Skip reveal goes straight to the invitation (the settled glow; the tune if it has not played).
+ * Skip reveal goes straight to the invitation (the settled glow; v2.2: no tune on Skip).
  * Reduced motion: settled images through short fades (no zoom, no drifting leaves, no gathering
  * lights, rings or turning rays): a short dissolve to the bright moment, then to the settled glow.
  * The traveller never disappears and the world stays intact (every glow is behind the traveller
@@ -116,8 +116,6 @@ export class ClearingScene extends WorldScene {
   private zones: Zone[] = [];
   /** the light of awakening (halo, rays, rings, gathering lights, crown, wash) */
   private awake!: Awakening;
-  /** the tune has played in this ending */
-  private tuned = false;
 
   constructor() {
     super('Clearing');
@@ -142,7 +140,6 @@ export class ClearingScene extends WorldScene {
     this.skyStars = [];
     this.leaves = [];
     this.zones = [];
-    this.tuned = false;
   }
 
   private get reduced(): boolean {
@@ -322,16 +319,14 @@ export class ClearingScene extends WorldScene {
     services.overlay.skip(CLEARING_TEXT.skipReveal, () => this.toInvitation());
     this.tw(this.seatGlow, { alpha: 0 }, 2000);
 
-    // Settle (0–3 s): one soft, familiar tone (the tune itself waits for the awakening); leaves settle
+    // Settle (0–3 s): leaves settle (v2.2: no tone here; the tune waits for the awakening's peak)
     audio.duck('ambience', 0.55, 4);
-    audio.tone(0.8, -0.15);
-    services.overlay.caption(CLEARING_TEXT.capChime, 4500);
     this.dropLeaves();
     audio.play('sfx', leafSettle(-0.2, 0.008));
     if (!(await this.wait(3000, token))) return done;
 
     // Remember (3–7 s): stars in the pool; the veins glow faint cyan
-    services.overlay.caption(CLEARING_TEXT.capRemember, 5000);
+    services.overlay.announce(CLEARING_TEXT.srRemember);
     this.poolStars.forEach((s, i) =>
       this.time.delayedCall(i * 260, () => {
         if (token !== this.token) return;
@@ -348,7 +343,7 @@ export class ClearingScene extends WorldScene {
     // Recognize (7 s): a warm point within the traveller; small lights gather to it
     const reduced = this.reduced;
     audio.play('music', warmBloom);
-    services.overlay.caption(CLEARING_TEXT.capLight, 3000);
+    services.overlay.announce(CLEARING_TEXT.srLight);
     this.tw(this.inner, { intensity: 0.8 }, reduced ? 700 : 2600, 'Sine.easeOut');
     this.tw(this.share, { v: 0.6 }, 2600);
     let bloomAt = 1200;
@@ -358,11 +353,9 @@ export class ClearingScene extends WorldScene {
     }
     if (!(await this.wait(bloomAt, token))) return done;
 
-    // the light of awakening: the warm point blooms; the tune, in full
-    this.tuned = true;
-    this.motif('full', this.player.x, { trigger: 'the light within: the awakening', wait: 3, caption: false });
-    services.overlay.caption(CLEARING_TEXT.capBloom, 5200);
-    this.time.delayedCall(1400, () => token === this.token && services.overlay.caption(LINES.familiarTune, 3800));
+    // the light of awakening: the warm point blooms (v2.2: the tune, in full, is this revelation's
+    // peak: r.peak({ level: 'full', variant: 'clearing' }), wired by the clearing agent)
+    services.overlay.announce(CLEARING_TEXT.srBloom);
     this.awake.bloom(reduced);
     this.tw(this.inner, { intensity: 1.25 }, 1200, 'Sine.easeOut');
     this.tw(this.share, { v: 1 }, 1600);
@@ -397,7 +390,7 @@ export class ClearingScene extends WorldScene {
       lineAlpha: 0.5,
       starTint: 0xf2f6ff,
     });
-    services.overlay.caption(CLEARING_TEXT.capEcho, 4000);
+    services.overlay.announce(CLEARING_TEXT.srEcho);
     this.tw(this.pool, { v: 1 }, 900);
     await this.echo.play({ segDur: 0.08, reduced: this.reduced });
     if (!(await this.wait(1800, token))) return;
@@ -413,11 +406,7 @@ export class ClearingScene extends WorldScene {
     this.token++;
     services.overlay.hideSkip();
     this.settled(false);
-    // skipped before the awakening: the settled glow, with the tune once
-    if (!this.tuned) {
-      this.tuned = true;
-      this.motif('full', this.player.x, { trigger: 'the light within (skip reveal)' });
-    }
+    // skipped before the awakening: the settled glow (v2.2: no tune on Skip)
     if (!services.overlay.choiceOpen) void services.overlay.finalLineShow(CLEARING_TEXT.reveal);
     save.setFinaleSeen();
     this.invite();

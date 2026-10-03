@@ -6,8 +6,14 @@
  *   Start:    `stillSeconds` (3 s) of stillness inside `zone`, or the `verb` (E / Space /
  *             the touch button / the accessible route), or `assist()` (Show the way,
  *             or Help in the pause menu).
+ *             While the older traveller is speaking nearby the stillness waits for him to finish
+ *             (it counts from the end of his line), so stopping to listen never starts a reveal.
+ *   Progress: `progress` (0..1) is the stillness build-up in the zone; the Revelation turns it
+ *             into the shared anticipation (the world quiets progressively), onProgress adds
+ *             the scene's own early response.
  *   onStart:  the scene must give a visible response within about one second. It may
  *             return a Promise; when it resolves the discovery is complete (onComplete).
+ *             v2.2: a world's main reveal returns `this.revelation.run({...})` (core/Revelation.ts).
  *             The save is written when the reveal STARTS: once begun, it always completes
  *             and stays, even across a reload.
  *   restore:  if the save already has `id`, `restore()` is called right after the scene's
@@ -89,6 +95,11 @@ export class Discovery {
   private hintUpFor = 0;
   private verbZone: Zone | null = null;
   private progressT = 0;
+
+  /** 0..1 stillness build-up in the zone before the start (0 once resolved) */
+  get progress(): number {
+    return this.state === 'idle' ? this.progressT : 0;
+  }
 
   constructor(scene: WorldScene, opts: DiscoveryOpts) {
     this.scene = scene;
@@ -217,7 +228,8 @@ export class Discovery {
     const inZone = this.inZone(pl.x, pl.y);
     const need = this.opts.stillSeconds ?? 3;
     if (need > 0 && ready && inZone) {
-      const t = Math.min(1, sc.stillness.stillFor / need);
+      // while the older traveller speaks, stillness counts from the end of his line
+      const t = Math.min(1, Math.min(sc.stillness.stillFor, sc.npcQuietFor) / need);
       if (t !== this.progressT) this.opts.onProgress?.(t);
       this.progressT = t;
       if (t >= 1) {

@@ -4,6 +4,11 @@
  * is a very short caption, an optional observation or an accessible label.
  */
 export const VALLEY_TEXT = {
+  /** the older traveller at the entrance, before the fog (v2.2 §C; place him with addNpc, docs/CHANGES-v2.2.md §D) */
+  npc: ['Careful. The mist here has a way of bringing you back.', 'Every path looks like the way.', 'When you tire of walking, sit with the one who is still.'],
+  /** the revelation's words (one beat, after a 2–3 s pause following the light; v2.2 §A) */
+  words: ['Not every thought is a path.'],
+
   // the three essential lines
   loop: 'This stone again.',
   sitBeside: 'Sit beside the traveller.',
@@ -12,13 +17,6 @@ export const VALLEY_TEXT = {
   // accessible route (screen readers / keyboard)
   approachStone: 'Approach the stone',
   quietName: 'the quiet traveller',
-
-  // captions (sound cues, shown only with Captions on)
-  capDoubles: 'a soft breath; footsteps that are not yours',
-  capWhoosh: 'a rush of air; the fog closes in',
-  capMotif: 'a familiar tune, near the stone',
-  capMerge: 'the familiar tune, very close',
-  capFogLifts: 'the fog lifts',
 
   // optional observations when a moving figure is tapped (never required)
   obsHurried: 'Always a little ahead.',

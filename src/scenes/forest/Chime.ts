@@ -4,7 +4,8 @@
  * striker, paper slip) and, once the chime has been heard, a long pale ribbon that
  * streams east toward the exit (the muted / visual direction cue; it stays).
  *
- *   swing        0..1 extra sway (decays), set to 1 when it rings
+ *   swing        0..1 extra sway (decays; tween it up so the chime begins to sway slowly)
+ *   glowTo(a, ms) / setGlow(a)  its soft glow
  *   stir(k)      a small nudge (stillness building)
  *   ribbon(on, instant)  show / hide the streaming ribbon
  *   tipX/tipY    world position of the paper slip's lower end (for rings)
@@ -74,6 +75,11 @@ export class Chime {
     return { x: this.x - Math.sin(this.root.rotation) * L, y: this.y + Math.cos(this.root.rotation) * L };
   }
 
+  /** Centre of the tubes at rest (no sway). */
+  get rest(): { x: number; y: number } {
+    return { x: this.x, y: this.y + CORD + CHIME_H * 0.35 };
+  }
+
   /** Centre of the tubes (rings, fireflies). */
   get centre(): { x: number; y: number } {
     const L = CORD + CHIME_H * 0.35;
@@ -85,7 +91,14 @@ export class Chime {
   }
 
   setGlow(a: number): void {
+    this.scene.tweens.killTweensOf(this.glow);
     this.glow.setAlpha(a);
+  }
+
+  /** Ease the chime's soft glow to `a` over `ms`. */
+  glowTo(a: number, ms: number): void {
+    this.scene.tweens.killTweensOf(this.glow);
+    this.scene.tweens.add({ targets: this.glow, alpha: a, duration: ms, ease: 'Sine.easeInOut' });
   }
 
   ribbon(on: boolean, instant = false): void {

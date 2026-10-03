@@ -235,7 +235,7 @@ export class SkyScene extends WorldScene {
     // the trail stays open, but the way on waits a moment at the edge so the sky event is not cut
     this.exitOpen = false;
     if (!small && !reduced) this.rig.targetZ = VISTA_ZOOM;
-    services.overlay.caption(SKY_TEXT.capStars, 4000);
+    services.overlay.announce(SKY_TEXT.srStars);
     this.drone = audio.addBed('music', skyDrone);
     this.drone?.setLevel?.(small ? 0.012 : 0.02);
     let n = 0;
@@ -263,16 +263,13 @@ export class SkyScene extends WorldScene {
       if (how !== 'still') this.full.lure(0, 1);
       // a visible response within a second: the first star brightens, the drone breathes in
       await this.wait(reduced ? 200 : 500);
-      services.overlay.caption(SKY_TEXT.capConstellation, 5000);
+      services.overlay.announce(SKY_TEXT.srConstellation);
       await this.full.play({ segDur: 0.36, reduced, onStar });
     }
     if (!this.sys.isActive()) return;
     // the warm star, where the lines end
-    this.motif(small ? 'faint' : 'soft', undefined, {
-      trigger: small ? 'the warm star (walk-past constellation)' : 'the warm star at the end of the constellation',
-      wait: 3,
-    });
-    services.overlay.caption(SKY_TEXT.capWarmStar, 4000);
+    // v2.2: the recurring tune plays only at the revelation's peak (r.peak(), wired by the sky agent)
+    services.overlay.announce(SKY_TEXT.srWarmStar);
     this.tweens.add({ targets: this.warmStar, intensity: 1, duration: reduced ? 600 : 1800, ease: 'Sine.easeOut' });
     if (!reduced && !small) this.lightRing(this.D + this.P.warmStar.x, this.P.warmStar.y, 1.6, 2600, 3.6, 0xfff1cf);
     await this.wait(small ? 700 : 1400);
@@ -280,7 +277,7 @@ export class SkyScene extends WorldScene {
     await this.wait(small ? 500 : 1600);
     // the final tree appears on the horizon beneath it
     audio.play('music', dawnSwell);
-    services.overlay.caption(SKY_TEXT.capTree, 4500);
+    services.overlay.announce(SKY_TEXT.srTree);
     await new Promise<void>((r) =>
       this.tweens.add({ targets: this.treeLevel, v: 1, duration: reduced ? 900 : small ? 1800 : 3200, ease: 'Sine.easeInOut', onComplete: () => r() }),
     );
@@ -336,7 +333,6 @@ export class SkyScene extends WorldScene {
       .setDepth(2.5);
     this.streaks.push({ img, x0, y0, x1, y1, t: 0, dur: 1.2 });
     audio.play('sfx', shootingHush((x0 - 640) / 640, (x1 - 640) / 640));
-    services.overlay.caption(SKY_TEXT.capShooting, 3000);
   }
 
   private updateStreaks(dt: number, D: number): void {

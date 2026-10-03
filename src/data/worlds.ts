@@ -48,7 +48,7 @@ export interface Span {
 }
 
 export interface ForestPoints {
-  /** the older traveller at the trailhead (v1's lines) */
+  /** the older traveller at the trailhead (v2.2 §C lines in text/forest.ts) */
   npc: Pt;
   /** where the chime's cord meets the old pine's low branch */
   chime: Pt;
@@ -92,6 +92,8 @@ export interface LakePoints {
   landing: Pt;
   /** the low sun's sky-layer x (the glitter on the water sits under it) */
   sunX: number;
+  /** v2.2: the older traveller, just after the entry, before the shore (under the blossom tree) */
+  npc?: Pt;
 }
 export const LAKE_POINTS: LakePoints = {
   shore: { x0: 360, x1: 690 },

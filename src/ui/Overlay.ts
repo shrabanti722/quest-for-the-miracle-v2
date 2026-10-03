@@ -11,9 +11,20 @@
  *                                  player dismisses it (tap / its × button); clueHeld tells
  *   skip(label, onClick) / hideSkip()  a quiet "Skip …" pill bottom right (e.g. Skip reveal);
  *                                  it hides itself when clicked and whenever a choice() opens
- *   npcLine(text, holdMs?) / placeLine(x, y)
- *   hint(text | null)              bottom line; showWay(onClick | null) adds the "Show the way" pill
- *   caption(text, ms?)             sound / cue caption (respects the Captions setting)
+ *   reveal(lines, opts?)           v2.2 revelation words (one entry per beat): each beat fades in slowly
+ *                                  (~2.5 s: opacity, blur 6 px → 0, a small rise, letter-spacing easing in),
+ *                                  ~1.5 s between beats, a long hold, a slow fade-out; pause-aware;
+ *                                  `until` keeps them up after the hold (e.g. until the traveller moves).
+ *                                  Resolves when they are gone. revealClear(now?) drops them.
+ *                                  (Used by core/Revelation.ts; scenes call revelation.run({ words }).)
+ *   hush(on) / setQuiet(t)         the Revelation's hush (prompts, hints, Show the way, captions, NPC line,
+ *                                  clue and title fade; captions go to screen readers only) / the
+ *                                  anticipation while the traveller is still (0..1: the HUD text recedes)
+ *   npcLine(text, holdMs?) / placeLine(x, y)   a short line above a speaker; a new line cross-fades
+ *   hint(text | null)              bottom line (cross-fades); showWay(onClick | null) adds the "Show the way" pill
+ *   caption(text, ms?)             a caption with gameplay meaning only (respects the Captions setting;
+ *                                  screen readers only while hushed). No decorative captions (v2.2).
+ *   announce(text)                 screen readers only (aria-live), nothing on screen
  *   choice(prompt, options)        ending-style pill buttons → returns a close() function
  *   describe(text)                 screen-reader description (aria-live, not shown)
  *   setHudVisible(v)               fade hints / prompts / captions / title (pause stays)
@@ -77,6 +88,24 @@ export interface A11yAction {
   when?: () => boolean;
 }
 
+/** Options for `overlay.reveal()` (the revelation words). Times in ms. */
+export interface RevealOpts {
+  /** each beat's fade-in (default 2500) */
+  fadeIn?: number;
+  /** from one beat being fully in to the next one starting (default 1500) */
+  gap?: number;
+  /** how long the words stay after the last beat is fully in (default 6500) */
+  hold?: number;
+  /** the fade-out (default 2200) */
+  fadeOut?: number;
+  /** after the hold, keep the words until this returns true (polled), e.g. "the traveller moved" */
+  until?: () => boolean;
+  /** called once when the words begin to fade out */
+  onFade?: () => void;
+  /** 'high' (the upper sky, default: keeps the picture free) or 'centre' */
+  at?: 'high' | 'centre';
+}
+
 /** Callbacks wired by main.ts. */
 export interface OverlayHooks {
   pauseChanged(paused: boolean): void;
@@ -136,6 +165,17 @@ export class Overlay {
   private skipBtn: HTMLButtonElement;
   private skipCb: (() => void) | null = null;
   private finalLine: HTMLElement;
+  private revealEl: HTMLElement;
+  private revealBack: HTMLElement;
+  private revealBeats: HTMLElement;
+  private revealOrn: SVGElement;
+  /** bumped by every reveal() / revealClear(): a superseded reveal stops */
+  private revealToken = 0;
+  private revealOn = false;
+  private hushed = false;
+  private hintWant: string | null = null;
+  private hintSwap = 0;
+  private lineSwap = 0;
   private debugEl: HTMLElement | null = null;
   private clueQueue: Promise<void> = Promise.resolve();
   /** bumped by clueClear(): queued / showing clue lines of an ended chapter do nothing */
@@ -183,6 +223,13 @@ export class Overlay {
 
     this.finalEl = el('div', { id: 'final' }, this.hud);
     this.finalLine = el('div', { class: 'final-line ivory' }, this.finalEl);
+
+    // the revelation words (v2.2): announced line by line through the live region
+    this.revealEl = el('div', { id: 'reveal', 'aria-hidden': 'true' }, this.hud);
+    this.revealBack = el('div', { class: 'backdrop' }, this.revealEl);
+    this.revealBeats = el('div', { class: 'beats' }, this.revealEl);
+    this.revealEl.insertAdjacentHTML('beforeend', ORNAMENT);
+    this.revealOrn = this.revealEl.querySelector('svg.orn') as SVGElement;
 
     // the held line (valley: "Not every thought is a path.") — tap or × dismisses it
     this.heldEl = el('div', { id: 'held', class: 'ivory', role: 'status' }, this.hud);
@@ -250,6 +297,8 @@ export class Overlay {
     this.veilBtn.style.display = 'none';
 
     window.addEventListener('keydown', (e) => this.onKey(e));
+    // the revelation words hold still while the tab is hidden (and until Resume)
+    document.addEventListener('visibilitychange', () => this.syncFreeze());
     // Keep Space / Enter / slider arrows on focused UI controls away from the game's key capture.
     document.addEventListener(
       'keydown',
@@ -538,13 +587,24 @@ export class Overlay {
     return this.skipBtn.classList.contains('show');
   }
 
-  /** A short NPC line above a screen point (CSS px; see placeLine). */
+  /**
+   * A short line above a screen point (CSS px; see placeLine): fades in softly, holds, fades out.
+   * A new line while one is showing cross-fades (the old one fades out first); nothing pops.
+   */
   npcLine(text: string, holdMs = 4500): void {
-    this.lineEl.textContent = text;
-    this.announce(text);
-    this.lineEl.classList.add('show');
     window.clearTimeout(this.lineTimer);
-    this.lineTimer = window.setTimeout(() => this.lineEl.classList.remove('show'), holdMs);
+    window.clearTimeout(this.lineSwap);
+    const show = () => {
+      this.lineEl.textContent = text;
+      this.announce(text);
+      void this.lineEl.offsetWidth;
+      this.lineEl.classList.add('show');
+      this.lineTimer = window.setTimeout(() => this.lineEl.classList.remove('show'), holdMs);
+    };
+    if (this.lineEl.classList.contains('show') && this.lineEl.textContent !== text) {
+      this.lineEl.classList.remove('show');
+      this.lineSwap = window.setTimeout(show, 1000);
+    } else show();
   }
 
   placeLine(x: number, y: number): void {
@@ -553,15 +613,31 @@ export class Overlay {
   }
 
   hideLine(): void {
+    window.clearTimeout(this.lineSwap);
+    window.clearTimeout(this.lineTimer);
     this.lineEl.classList.remove('show');
   }
 
+  /** The hint line (null hides it). A different hint while one is showing cross-fades. */
   hint(text: string | null): void {
-    if (text && this.hudVisible) {
-      if (this.hintEl.textContent !== text || !this.hintEl.classList.contains('show')) this.announce(text);
-      this.hintEl.textContent = text;
-      this.hintEl.classList.add('show');
-    } else this.hintEl.classList.remove('show');
+    const want = text && this.hudVisible && !this.hushed ? text : null;
+    window.clearTimeout(this.hintSwap);
+    this.hintWant = want;
+    const showing = this.hintEl.classList.contains('show');
+    if (!want) this.hintEl.classList.remove('show');
+    else if (showing && this.hintEl.textContent !== want) {
+      this.hintEl.classList.remove('show');
+      this.hintSwap = window.setTimeout(() => this.showHint(want), 1400);
+    } else if (!showing) this.showHint(want);
+    this.syncHintWrap();
+  }
+
+  private showHint(text: string): void {
+    if (this.hintWant !== text) return;
+    this.hintEl.textContent = text;
+    this.announce(text);
+    void this.hintEl.offsetWidth;
+    this.hintEl.classList.add('show');
     this.syncHintWrap();
   }
 
@@ -571,13 +647,13 @@ export class Overlay {
   }
 
   get hintText(): string | null {
-    return this.hintEl.classList.contains('show') ? this.hintEl.textContent : null;
+    return this.hintWant;
   }
 
   /** The "Show the way" pill under the hint line (null hides it). */
   showWay(onClick: (() => void) | null): void {
     this.wayCb = onClick;
-    const on = !!onClick && this.hudVisible;
+    const on = !!onClick && this.hudVisible && !this.hushed;
     this.wayBtn.classList.toggle('show', on);
     this.syncHintWrap();
   }
@@ -588,7 +664,7 @@ export class Overlay {
 
   /** Verb prompt near an object: desktop shows key + verb; touch uses the action button instead. */
   prompt(label: string | null, x = 0, y = 0): void {
-    if (!label || !this.hudVisible || this.isTouch) {
+    if (!label || !this.hudVisible || this.hushed || this.isTouch) {
       this.promptEl.classList.remove('show');
       return;
     }
@@ -598,8 +674,16 @@ export class Overlay {
     this.promptEl.classList.add('show');
   }
 
+  /**
+   * A caption for a sound with gameplay meaning (e.g. "a faint chime, somewhere ahead"). Never
+   * decorative, never the tune (v2.2). While a Revelation hushes the HUD it goes to screen readers only.
+   */
   caption(text: string, ms = 4500): void {
-    if (!settings.data.captions || !this.hudVisible) return;
+    if (!settings.data.captions) return;
+    if (!this.hudVisible || this.hushed) {
+      this.announce(text);
+      return;
+    }
     const c = el('div', { class: 'cap', text }, this.captions);
     requestAnimationFrame(() => c.classList.add('show'));
     this.announce(text);
@@ -609,8 +693,10 @@ export class Overlay {
     }, ms);
   }
 
-  private announce(text: string): void {
-    this.live.textContent = text;
+  /** Screen readers only (aria-live): nothing on screen. */
+  announce(text: string): void {
+    this.live.textContent = '';
+    window.setTimeout(() => (this.live.textContent = text), 30);
   }
 
   /** Screen-reader description (not shown on screen). */
@@ -630,6 +716,151 @@ export class Overlay {
       this.showWay(null);
       this.prompt(null);
       this.hideLine();
+    }
+  }
+
+  // ------------------------------------------------------------ revelation (v2.2)
+  /**
+   * The Revelation's hush: prompts, hints, Show the way, captions, the NPC line, the clue and the
+   * chapter title fade away (captions then reach screen readers only); the pause button dims.
+   * `hush(false)` brings them back (the scene re-offers Show the way).
+   */
+  hush(on: boolean): void {
+    if (on === this.hushed) return;
+    this.hushed = on;
+    this.hud.classList.toggle('hushed', on);
+    if (on) {
+      this.hint(null);
+      this.showWay(null);
+      this.prompt(null);
+      this.hideLine();
+      window.clearTimeout(this.chapterTimer);
+      this.chapterEl.classList.remove('show');
+      this.setQuiet(0);
+    }
+  }
+
+  get isHushed(): boolean {
+    return this.hushed;
+  }
+
+  /** Anticipation (0..1) while the traveller is still near a discovery: the HUD text recedes. */
+  setQuiet(t: number): void {
+    const v = Math.max(0, Math.min(1, t));
+    this.hud.style.setProperty('--quiet', v.toFixed(3));
+  }
+
+  /**
+   * The revelation words: one entry per beat, e.g. ['Some things are heard only', 'when everything
+   * else becomes quiet.']. Each beat fades in slowly (opacity, blur 6 px → 0, a small rise,
+   * letter-spacing easing in; opacity only with reduced motion, same pacing) and is announced to
+   * screen readers; the ornament follows the last beat. Then the hold, `until` (if given), and a
+   * slow fade-out. Pause / the background freeze it. Resolves when the words are gone (or replaced).
+   */
+  async reveal(lines: string[], o: RevealOpts = {}): Promise<void> {
+    const token = ++this.revealToken;
+    const fadeIn = o.fadeIn ?? 2500;
+    const gap = o.gap ?? 1500;
+    const hold = o.hold ?? 6500;
+    const fadeOut = o.fadeOut ?? 2200;
+    const reduced = this.reducedMotion;
+    this.cancelReveal();
+    this.revealBeats.innerHTML = '';
+    this.revealEl.classList.toggle('centre', o.at === 'centre');
+    this.revealEl.classList.add('on');
+    this.revealOn = true;
+    const beats = lines.map((t) => el('span', { class: 'beat', text: t }, this.revealBeats));
+    const easeIn = 'cubic-bezier(0.32, 0.02, 0.24, 1)';
+    const kIn: Keyframe[] = reduced
+      ? [{ opacity: 0 }, { opacity: 1 }]
+      : [
+          { opacity: 0, filter: 'blur(6px)', transform: 'translateY(0.42em)', letterSpacing: '0.13em' },
+          { opacity: 0.55, filter: 'blur(2.2px)', transform: 'translateY(0.12em)', letterSpacing: '0.07em', offset: 0.5 },
+          { opacity: 1, filter: 'blur(0px)', transform: 'translateY(0)', letterSpacing: '0.045em' },
+        ];
+    this.revealBack.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fadeIn * 1.3, easing: 'ease-out', fill: 'forwards' });
+    this.syncFreeze();
+    for (let i = 0; i < beats.length; i++) {
+      if (token !== this.revealToken) return;
+      const last = i === beats.length - 1;
+      this.announce(lines[i]);
+      beats[i].animate(kIn, { duration: fadeIn, easing: easeIn, fill: 'forwards' });
+      if (last) this.revealOrn.animate([{ opacity: 0 }, { opacity: 0.9 }], { duration: fadeIn * 1.4, delay: fadeIn * 0.35, easing: 'ease-out', fill: 'forwards' });
+      this.syncFreeze();
+      if (!(await this.revealWait(fadeIn + (last ? 0 : gap), token))) return;
+    }
+    if (!(await this.revealWait(hold, token))) return;
+    if (o.until) {
+      while (!o.until()) if (!(await this.revealWait(100, token))) return;
+    }
+    o.onFade?.();
+    this.fadeReveal(fadeOut, reduced);
+    if (!(await this.revealWait(fadeOut + 60, token))) return;
+    this.endReveal();
+  }
+
+  /** Drop the revelation words: a soft fade (default) or at once (`now`, e.g. scene shutdown). */
+  revealClear(now = false): void {
+    if (!this.revealOn) return;
+    const token = ++this.revealToken;
+    if (now) {
+      this.endReveal();
+      return;
+    }
+    this.fadeReveal(1200, this.reducedMotion);
+    window.setTimeout(() => token === this.revealToken && this.endReveal(), 1300);
+  }
+
+  get revealVisible(): boolean {
+    return this.revealOn;
+  }
+
+  private get reducedMotion(): boolean {
+    return settings.data.reducedMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  private fadeReveal(ms: number, reduced: boolean): void {
+    const out: Keyframe[] = reduced ? [{ opacity: 0 }] : [{ opacity: 0, filter: 'blur(2.5px)' }];
+    for (const b of Array.from(this.revealBeats.children) as HTMLElement[]) b.animate(out, { duration: ms, easing: 'ease-in-out', fill: 'forwards' });
+    this.revealOrn.animate([{ opacity: 0 }], { duration: ms * 0.8, easing: 'ease-in-out', fill: 'forwards' });
+    this.revealBack.animate([{ opacity: 0 }], { duration: ms * 1.1, easing: 'ease-in-out', fill: 'forwards' });
+    this.syncFreeze();
+  }
+
+  private cancelReveal(): void {
+    for (const a of this.revealEl.getAnimations({ subtree: true })) a.cancel();
+  }
+
+  private endReveal(): void {
+    this.cancelReveal();
+    this.revealBeats.innerHTML = '';
+    this.revealEl.classList.remove('on');
+    this.revealOn = false;
+  }
+
+  /** Waits `ms` of unpaused time (pause menu, background and the Resume screen stop the clock). */
+  private async revealWait(ms: number, token: number): Promise<boolean> {
+    let left = ms;
+    while (left > 0) {
+      const step = Math.min(left, 100);
+      await wait(step);
+      if (token !== this.revealToken) return false;
+      if (!this.frozen) left -= step;
+    }
+    return token === this.revealToken;
+  }
+
+  private get frozen(): boolean {
+    return this.pausedNow || this.bgWaiting || document.hidden;
+  }
+
+  /** Pause or play the revelation words' animations with the game. */
+  private syncFreeze(): void {
+    if (!this.revealOn) return;
+    const f = this.frozen;
+    for (const a of this.revealEl.getAnimations({ subtree: true })) {
+      if (f && a.playState === 'running') a.pause();
+      else if (!f && a.playState === 'paused') a.play();
     }
   }
 
@@ -801,6 +1032,7 @@ export class Overlay {
       (back ?? this.pauseBtn).focus?.({ preventScroll: true });
     }
     this.hooks?.pauseChanged(on);
+    this.syncFreeze();
   }
 
   private confirmRestart(): void {
@@ -837,6 +1069,7 @@ export class Overlay {
     this.hud.inert = true;
     this.resumeEl.classList.remove('hidden');
     (this.resumeEl.querySelector('button') as HTMLElement).focus({ preventScroll: true });
+    this.syncFreeze();
   }
 
   get resumeVisible(): boolean {
@@ -849,6 +1082,7 @@ export class Overlay {
     this.resumeEl.classList.add('hidden');
     this.hud.inert = this.pausedNow;
     this.hooks?.resumeFromBackground();
+    this.syncFreeze();
   }
 
   private onKey(e: KeyboardEvent): void {
