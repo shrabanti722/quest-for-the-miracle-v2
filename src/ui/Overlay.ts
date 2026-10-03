@@ -6,7 +6,7 @@
  * route, screen-reader descriptions, debug.
  *
  * Shared API for world scenes (via `services.overlay`):
- *   clue(text, holdMs?)            centred line with the ornament (queued)
+ *   clue(text, holdMs?)            centred line with the ornament (queued; clueClear() drops it)
  *   clue(text, { hold: true })     a held line low in the frame (`high: true`: in the upper sky): stays until clueHide() or the
  *                                  player dismisses it (tap / its × button); clueHeld tells
  *   skip(label, onClick) / hideSkip()  a quiet "Skip …" pill bottom right (e.g. Skip reveal);
@@ -138,6 +138,8 @@ export class Overlay {
   private finalLine: HTMLElement;
   private debugEl: HTMLElement | null = null;
   private clueQueue: Promise<void> = Promise.resolve();
+  /** bumped by clueClear(): queued / showing clue lines of an ended chapter do nothing */
+  private clueGen = 0;
   private lineTimer = 0;
   private hudVisible = true;
   private pausedNow = false;
@@ -466,15 +468,25 @@ export class Overlay {
   clue(text: string, hold: number | { hold: true; high?: boolean } = 6500): Promise<void> {
     if (typeof hold === 'object') return this.clueHold(text, !!hold.high);
     const holdMs = hold;
+    const gen = this.clueGen;
     this.clueQueue = this.clueQueue.then(async () => {
+      if (gen !== this.clueGen) return;
       this.clueText.textContent = text;
       this.announce(text);
       this.clueEl.classList.add('show');
       await wait(2000 + holdMs);
+      if (gen !== this.clueGen) return;
       this.clueEl.classList.remove('show');
       await wait(2100);
     });
     return this.clueQueue;
+  }
+
+  /** A chapter is ending: the showing clue line fades out and queued ones are dropped. */
+  clueClear(): void {
+    this.clueGen++;
+    this.clueQueue = Promise.resolve();
+    this.clueEl.classList.remove('show');
   }
 
   private clueHold(text: string, high = false): Promise<void> {

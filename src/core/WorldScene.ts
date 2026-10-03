@@ -623,6 +623,8 @@ export abstract class WorldScene extends Phaser.Scene {
     services.overlay.prompt(null);
     services.overlay.hint(null);
     services.overlay.showWay(null);
+    // this chapter's clue line must not carry over into the next one
+    services.overlay.clueClear();
     audio.setSoundscape('silence');
     void services.overlay.veilIn(2000).then(() => {
       this.scene.start(SCENE_FOR_WORLD[next], data);
@@ -633,6 +635,7 @@ export abstract class WorldScene extends Phaser.Scene {
     this.walk?.resolve(false);
     this.walk = null;
     services.overlay.showWay(null);
+    services.overlay.clueClear();
     services.overlay.setA11yActions([]);
     this.particles?.destroy();
     this.cosmicSky?.destroy();
