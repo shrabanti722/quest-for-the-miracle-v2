@@ -2,7 +2,7 @@
  * Valley of Thoughts sounds: muffled, intimate, never scary, never triumphant.
  *   valleyPad     a slow, open pad that sits under the shared chime motif (E / A colours)
  *   valleyWind    low misty air
- *   streamBed     the small stream by the bridge (level follows distance)
+ *   streamBed     the small stream by the stepping stones (level follows distance)
  *   echoStep      the subtle echo of the traveller's own footsteps (GDD §10: "the valley adds subtle footstep echoes")
  *   ghostStep     faint, low-passed footsteps of the doubles (out of step with the traveller)
  *   beckonAir     a barely-there airy shimmer when the hurried one beckons

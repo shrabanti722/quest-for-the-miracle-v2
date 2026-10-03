@@ -16,7 +16,7 @@ export const VALLEY_TEXT = {
   // captions (sound cues, shown only with Captions on)
   capDoubles: 'footsteps that are not yours',
   capMotif: 'a familiar chime, near the stone',
-  capFogLifts: 'the fog thins over a small path',
+  capFogLifts: 'the mist thins over a small path',
 
   // optional observations when a moving figure is tapped (never required)
   obsHurried: 'Always a little ahead.',
@@ -26,5 +26,5 @@ export const VALLEY_TEXT = {
 
   // screen-reader scene notes
   srLoop: 'You are back at the split stone. The ground around the seated figure is clearer now.',
-  srOpen: 'The fog thins. Below the stone, steps lead down to a small path and a bridge. The other figures keep walking.',
+  srOpen: 'The mist thins. Below the stone, rock ledges lead down to a small path and stepping stones across the stream. The other figures keep walking.',
 };

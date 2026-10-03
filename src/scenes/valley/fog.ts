@@ -1,13 +1,14 @@
 /**
- * The valley's fog: a soft, low-resolution screen-space layer drawn over the
+ * The valley's mist: a soft, low-resolution screen-space layer drawn over the
  * landscape but under the characters (the traveller and the doubles are always
- * readable). Three parts:
+ * readable). It is luminous (v2.1 cosmic day: the haze of the sky's pale periwinkle
+ * band, never grey). Three parts:
  *   - the general mist (heavier toward the middle distance), drifting banks;
  *   - clear pockets: a little around the traveller, around the stone (so the
  *     loop's landmark is always recognisable) and the clear patch around the
  *     quiet figure (it grows with each loop);
- *   - the low bank lying over the fourth path (the lower terrace, the bridge
- *     and the far bank). It is not erased by the pockets; it only thins when
+ *   - the low bank lying over the fourth path (the lower terrace, the stepping
+ *     stones and the far bank). It is not erased by the pockets; it only thins when
  *     the traveller sits beside the quiet figure, in a slow wave from the seat.
  */
 import Phaser from 'phaser';
@@ -15,8 +16,8 @@ import type { NetPt } from './net';
 
 const RW = 320;
 const RH = 180;
-export const FOG_TINT = 0xdde5f2;
-const FOG_CSS = 'rgba(221,229,242,';
+export const FOG_TINT = 0xf2f0ff;
+const FOG_CSS = 'rgba(242,240,255,';
 
 interface Bank {
   x: number;
@@ -49,7 +50,8 @@ export class ValleyFog {
   private puffs: PathPuff[] = [];
   private Q: number;
 
-  constructor(scene: Phaser.Scene, Q: number, truePath: NetPt[], worldW: number, depth = 45) {
+  /** crossX: where the fourth path reaches the stream (the bank beyond it gets taller puffs) */
+  constructor(scene: Phaser.Scene, Q: number, truePath: NetPt[], worldW: number, crossX: number, depth = 45) {
     this.Q = Q;
     const tx = scene.textures;
     if (!tx.exists('valley:fogv')) {
@@ -59,8 +61,8 @@ export class ValleyFog {
       // design y 0..720: light high up, heaviest over the middle distance (≈ y 400-520), light over the walk area
       g.addColorStop(0, `${FOG_CSS}0.0)`);
       g.addColorStop(0.5, `${FOG_CSS}0.04)`);
-      g.addColorStop(0.62, `${FOG_CSS}0.36)`);
-      g.addColorStop(0.7, `${FOG_CSS}0.38)`);
+      g.addColorStop(0.62, `${FOG_CSS}0.3)`);
+      g.addColorStop(0.7, `${FOG_CSS}0.32)`);
       g.addColorStop(0.8, `${FOG_CSS}0.18)`);
       g.addColorStop(0.92, `${FOG_CSS}0.08)`);
       g.addColorStop(1, `${FOG_CSS}0.05)`);
@@ -111,22 +113,22 @@ export class ValleyFog {
         const t = d / L;
         const x = a.x + (b.x - a.x) * t;
         const y = a.y + (b.y - a.y) * t;
-        const n = x > 1560 ? 3 : 2;
+        const n = x > truePath[0].x + 90 ? 3 : 2;
         for (let j = 0; j < n; j++) {
           const w = 90 + r.frac() * 120;
           this.puffs.push({
             x: x + (r.frac() - 0.5) * 50,
-            y: y - 10 + (r.frac() - 0.5) * 44 + (j === 2 ? 34 : 0),
+            y: y - 6 + (r.frac() - 0.5) * 36 + (j === 2 ? 30 : 0),
             w,
-            h: w * (0.42 + r.frac() * 0.2),
-            a: 0.5 + r.frac() * 0.3,
+            h: w * (0.32 + r.frac() * 0.14),
+            a: 0.72 + r.frac() * 0.26,
             ph: r.frac() * 6,
             s: s + d + j * 10,
           });
         }
-        if (x > 2120 && r.frac() < 0.6) {
+        if (x > crossX + 45 && r.frac() < 0.6) {
           const w = 160 + r.frac() * 160;
-          this.puffs.push({ x: x + (r.frac() - 0.5) * 80, y: y - 50 - r.frac() * 60, w, h: w * 0.45, a: 0.55, ph: r.frac() * 6, s: s + d + 30 });
+          this.puffs.push({ x: x + (r.frac() - 0.5) * 80, y: y - 34 - r.frac() * 36, w, h: w * 0.36, a: 0.6, ph: r.frac() * 6, s: s + d + 30 });
         }
       }
       s += L;

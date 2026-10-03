@@ -1,9 +1,11 @@
 /**
  * Valley of Thoughts — the emotional centre (GDD §4 "Valley of Thoughts", §5).
  *
- * A soft mist-blue evening valley. At its centre a split standing stone with one
- * white flower; a quiet figure sits on a flat rock beside it. Paths curve away
- * into the fog and every one of them bends back to the stone: two short loops
+ * A misty valley under the cosmic-day sky (v2.1): lit meadow, spruce groves, pale
+ * rock pillars and a river far below, luminous mist. At its centre a split standing
+ * stone (two plain weathered slabs) with one white flower; a quiet figure sits on a
+ * flat rock beside it. Paths curve away into the mist and every one of them bends
+ * back to the stone: two short loops
  * shaped like a figure eight, the stone at the waist (see valley/net.ts and the
  * loop note in tools/art/valley.py). Moving doubles of the traveller walk them:
  * the hurried one ahead (beckoning), the returning one back along the entry path,
@@ -19,7 +21,8 @@
  *                3 s of stillness in the seating zone, starts the reveal
  *   open path    the fog thins over ~5 s from the seat outward; the doubles keep walking;
  *                "Not every thought is a path." stays until the traveller moves on or
- *                dismisses it; the fourth path (steps, lower path, bridge) stays open
+ *                dismisses it; the fourth path (natural rock ledges, a lower path,
+ *                stepping stones across the stream) stays open
  *
  * The reveal is the Discovery 'valley-path' (save, restore, Show the way, Help).
  */
@@ -72,7 +75,7 @@ const metric = (a: NetPt, b: NetPt) => Math.hypot(a.x - b.x, (a.y - b.y) * 2);
 export class ValleyScene extends WorldScene {
   readonly world = 'valley' as const;
   // the shared 'valley' soundscape is built from synths/valley.ts (pad in E/A under the
-  // chime motif + misty wind); the scene adds the stream by the bridge (see onEnter())
+  // chime motif + misty wind); the scene adds the stream by the stepping stones (see onEnter())
   readonly soundscape = 'valley' as const;
 
   private P!: ValleyPoints;
@@ -168,11 +171,12 @@ export class ValleyScene extends WorldScene {
     const Q = this.Q;
     this.net = new WalkNet(P.net);
     this.exitOpen = false;
+    // the exit must lie on the fourth path (guards a stale fallback layout, e.g. `?art=0`)
+    const tp = corridorPts(P, 'true');
+    if (tp.length) this.layout.exit.x = Math.min(this.layout.exit.x, tp[tp.length - 1].x - 80);
     this.vistaAllowed = true;
     this.particles.wind = 4;
-    // a deeper evening than the default wash; the fog supplies the pale tones
-    this.wash.setAlpha(0.12);
-    this.vignette.setAlpha(0.42);
+    // cosmic day (v2.1): the shared airglow / vignette defaults; the mist supplies the pale tones
 
     makeDoubleTextures(this, Q);
 
@@ -194,11 +198,11 @@ export class ValleyScene extends WorldScene {
       .setScale(0.55 / Q)
       .setDepth(50.02)
       .setAlpha(0.16);
+    // (normal blend, the clue cyan: an additive light would vanish on the bright daylight ground)
     this.seatGlow = this.add
-      .image(P.seat.x + 20, P.seat.y + 2, 'common:orb')
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setTint(0xdcecff)
-      .setScale(3.2 / Q, 0.9 / Q)
+      .image(P.seat.x + 22, P.seat.y - 3, 'common:orb')
+      .setTint(0x3fc4f6)
+      .setScale(4.4 / Q, 1.25 / Q)
       .setDepth(46)
       .setAlpha(0);
 
@@ -212,7 +216,7 @@ export class ValleyScene extends WorldScene {
       .setAlpha(0.1);
 
     // fog over the landscape, under the characters
-    this.fog = new ValleyFog(this, Q, corridorPts(P, 'true'), this.layout.width, 45);
+    this.fog = new ValleyFog(this, Q, corridorPts(P, 'true'), this.layout.width, P.crossing.x0, 45);
     this.trailG = this.add.graphics().setDepth(46.5);
 
     // a few drifting mist motes in front, low and slow
@@ -220,7 +224,7 @@ export class ValleyScene extends WorldScene {
     for (let x = 300; x < this.layout.width; x += 900 / Math.max(0.4, density)) {
       this.particles.mist(x, 560 + Math.random() * 40, 1, 200, 1.3, 0.22, 47).forEach((m) => {
         m.converges = false;
-        m.img.setTint(0xe4ebf6);
+        m.img.setTint(0xf6f4ff);
       });
     }
 
@@ -312,16 +316,19 @@ export class ValleyScene extends WorldScene {
     const wfront = corridorPts(P, 'wfront');
     const wbend = corridorPts(P, 'wbend');
     const wback = corridorPts(P, 'wback');
-    const eturn = P.net.plazas.find((p) => p.id === 'eturn') ?? { x: 2008, y: 538 };
-    const pt = (x: number, y: number): NetPt => ({ x, y });
+    const eturn = P.net.plazas.find((p) => p.id === 'eturn') ?? { x: 1828, y: 538 };
+    // free points below are in the layout's frame (stone at x 1110); `o` keeps them beside the stone
+    const o = P.stone.x - 1110;
+    const pt = (x: number, y: number): NetPt => ({ x: x + o, y });
+    const at = (p: NetPt): NetPt => ({ x: p.x, y: p.y });
 
     const hurried: Step[] = [
-      { kind: 'walk', pts: [eout[0], eout[1], pt(1700, 571)], speed: 135 },
+      { kind: 'walk', pts: [eout[0], eout[1], pt(1520, 571)], speed: 135 },
       { kind: 'pause', t: 2.2, act: 'beckon' },
       { kind: 'walk', pts: [eout[2], eout[3]], speed: 150 },
       { kind: 'pause', t: 1.6, act: 'beckon' },
-      { kind: 'walk', pts: [eout[4], pt(eturn.x, eturn.y), ...eback], speed: 140 },
-      { kind: 'walk', pts: [pt(1420, 572), pt(1470, 582)], speed: 100 },
+      { kind: 'walk', pts: [eout[4], at(eturn), ...eback], speed: 140 },
+      { kind: 'walk', pts: [pt(1240, 572), pt(1290, 582)], speed: 100 },
       { kind: 'pause', t: 1.0, act: 'face', face: 1 },
     ];
     const returning: Step[] = [
@@ -331,26 +338,26 @@ export class ValleyScene extends WorldScene {
       { kind: 'pause', t: 1.0, act: 'face', face: 1 },
       { kind: 'walk', pts: [...wbend.slice(1), ...wback.slice(1)], speed: 56 },
       { kind: 'pause', t: 2.2, act: 'face', face: 1 },
-      { kind: 'walk', pts: [pt(1225, 578), pt(1215, 590)], speed: 50 },
+      { kind: 'walk', pts: [pt(1045, 578), pt(1035, 590)], speed: 50 },
     ];
     const uncertain: Step[] = [
-      { kind: 'walk', pts: [wback[2], pt(1150, 548)], speed: 66 },
+      { kind: 'walk', pts: [wback[2], pt(970, 548)], speed: 66 },
       { kind: 'pause', t: 1.0, act: 'around' },
-      { kind: 'walk', pts: [pt(1206, 560)], speed: 66 },
+      { kind: 'walk', pts: [pt(1026, 560)], speed: 66 },
       { kind: 'pause', t: 0.7, act: 'around' },
-      { kind: 'walk', pts: [pt(1300, 567), pt(1385, 567), eback[5], eback[4]], speed: 72 },
+      { kind: 'walk', pts: [pt(1120, 567), pt(1205, 567), eback[5], eback[4]], speed: 72 },
       { kind: 'pause', t: 1.1, act: 'around' },
-      { kind: 'walk', pts: [pt(1452, 546)], speed: 66 },
+      { kind: 'walk', pts: [pt(1272, 546)], speed: 66 },
       { kind: 'pause', t: 0.6, act: 'around' },
-      { kind: 'walk', pts: [eback[4], eback[3], pt(1660, 500)], speed: 74 },
+      { kind: 'walk', pts: [eback[4], eback[3], pt(1480, 500)], speed: 74 },
       { kind: 'pause', t: 1.2, act: 'around' },
-      { kind: 'walk', pts: [eback[3], eback[4], eback[5], pt(1385, 567), pt(1300, 567), pt(1236, 566)], speed: 70 },
+      { kind: 'walk', pts: [eback[3], eback[4], eback[5], pt(1205, 567), pt(1120, 567), pt(1056, 566)], speed: 70 },
       { kind: 'pause', t: 1.6, act: 'face', face: -1 },
     ];
     const Q = this.Q;
-    const h = new Double(this, 'hurried', pt(1470, 582), hurried, Q);
-    const r = new Double(this, 'returning', pt(1215, 590), returning, Q);
-    const u = new Double(this, 'uncertain', pt(1236, 566), uncertain, Q);
+    const h = new Double(this, 'hurried', pt(1290, 582), hurried, Q);
+    const r = new Double(this, 'returning', pt(1035, 590), returning, Q);
+    const u = new Double(this, 'uncertain', pt(1056, 566), uncertain, Q);
     this.movers = [h, r, u];
     // spread them out along their loops
     const env = this.doubleEnv(0);
@@ -370,7 +377,7 @@ export class ValleyScene extends WorldScene {
       reduced: settings.data.reducedMotion,
       time: this.sceneTime,
       vis,
-      followerNear: (d) => Math.hypot(pl.x - d.x, (pl.y - d.y) * 2) < 460 && pl.x < d.x + 30 && pl.x > 1150,
+      followerNear: (d) => Math.hypot(pl.x - d.x, (pl.y - d.y) * 2) < 460 && pl.x < d.x + 30 && pl.x > this.P.stone.x - 140,
       onStep: (d) => {
         const dx = d.x - pl.x;
         const far = Phaser.Math.Clamp(1 - Math.abs(dx) / 800, 0, 1);
@@ -427,8 +434,8 @@ export class ValleyScene extends WorldScene {
   protected material(x: number, y: number): Material {
     const P = this.P;
     if (!P) return 'dirt';
-    if (x > P.bridge.x0 - 10 && x < P.bridge.x1 + 10 && Math.abs(y - P.bridge.y) < 24) return 'stone';
-    if (this.opened && x > 1480 && x < 1620 && y > 612) return 'stone';
+    if (x > P.crossing.x0 - 10 && x < P.crossing.x1 + 10 && Math.abs(y - P.crossing.y) < 24) return 'stone';
+    if (this.opened && x > P.ledges.x0 && x < P.ledges.x1 && y > 612) return 'stone';
     return 'dirt';
   }
 
@@ -686,7 +693,7 @@ export class ValleyScene extends WorldScene {
 
     // Show the way / Help gently highlights the seat
     const assisting = this.discovery.state === 'idle' && (services.overlay.wayVisible || this.discovery.assisted);
-    const sg = assisting ? 0.16 + (reduced ? 0.06 : 0.08 * Math.sin(this.sceneTime * 2.2)) : this.discovery.state === 'idle' ? 0.05 * this.stillT : 0;
+    const sg = assisting ? 0.5 + (reduced ? 0.08 : 0.12 * Math.sin(this.sceneTime * 2.2)) : this.discovery.state === 'idle' ? 0.08 * this.stillT : 0;
     this.seatGlow.setAlpha(this.seatGlow.alpha + (sg - this.seatGlow.alpha) * Math.min(1, dt * 3));
 
     // the doubles
@@ -703,8 +710,8 @@ export class ValleyScene extends WorldScene {
     this.trailG.clear();
     for (const m of this.movers) m.drawTrail(this.trailG, this.sceneTime, this.opened ? 0.9 : 1);
 
-    // the stream is heard near the bridge
-    this.stream?.setLevel?.(Phaser.Math.Clamp(1 - Math.abs(pl.x - (P.bridge.x0 + P.bridge.x1) / 2) / 1100, 0, 1) * (this.opened ? 1 : 0.55));
+    // the stream is heard near the stepping stones
+    this.stream?.setLevel?.(Phaser.Math.Clamp(1 - Math.abs(pl.x - (P.crossing.x0 + P.crossing.x1) / 2) / 1100, 0, 1) * (this.opened ? 1 : 0.55));
 
     // the held line: until the traveller has moved on (or it was dismissed)
     if (this.lineShownAt >= 0 && services.overlay.clueHeld && this.sceneTime - this.lineShownAt > 4 && metric(pl, P.seat) > 260) services.overlay.clueHide();

@@ -26,7 +26,10 @@ const FRAMES = ['idle', 'walk-1', 'walk-2', 'walk-3', 'walk-4', 'sit'] as const;
 export const dblKey = (f: string) => `valley:dbl:${f}`;
 /** pale blue of the doubles' light (cyan family, restrained) */
 export const DBL_TINT = 0xa9d6ff;
-const TRAIL = 0xb3dcff;
+const TRAIL = 0x86c2ff;
+/** a soft, normal-blend blue aura behind each double: keeps the pale figure readable on the
+ *  bright daylight ground and the luminous mist (an additive glow alone washes out to white there) */
+const AURA = 0x5d8cf0;
 
 /** Mulberry32: deterministic stardust so it stays in place across the walk frames. */
 function rng(seed: number): () => number {
@@ -83,10 +86,10 @@ export function makeDoubleTextures(scene: Phaser.Scene, Q: number): void {
         if (a <= 0.01) continue;
         const L = (0.3 * d[i * 4] + 0.59 * d[i * 4 + 1] + 0.11 * d[i * 4 + 2]) / 255;
         const v = y / h; // lighter toward the head
-        o[i * 4] = 140 + 90 * L;
-        o[i * 4 + 1] = 196 + 50 * L;
+        o[i * 4] = 112 + 96 * L;
+        o[i * 4 + 1] = 176 + 64 * L;
         o[i * 4 + 2] = 255;
-        o[i * 4 + 3] = 255 * a * (0.58 + 0.26 * L + 0.12 * (1 - v));
+        o[i * 4 + 3] = 255 * a * (0.62 + 0.24 * L + 0.12 * (1 - v));
       }
     }
     ctx.clearRect(0, 0, w, h);
@@ -122,7 +125,7 @@ export function makeDoubleTextures(scene: Phaser.Scene, Q: number): void {
       }
     }
     ctx.fillStyle = 'rgba(242,251,255,1)';
-    ctx.shadowColor = 'rgba(150,212,255,0.95)';
+    ctx.shadowColor = 'rgba(84,150,255,0.95)';
     ctx.shadowBlur = 2.6 * s;
     const r = Math.max(0.75, 0.8 * s);
     for (let n = 0; n < dots.length; n += 2) {
@@ -204,6 +207,7 @@ export class Double {
   /** the same figure drawn additively: makes the body read as light, not paint */
   readonly shine: Phaser.GameObjects.Image;
   readonly glow: Phaser.GameObjects.Image;
+  readonly aura: Phaser.GameObjects.Image;
   private Q: number;
   private baseScale: number;
   private script: Step[];
@@ -235,6 +239,11 @@ export class Double {
     this.Q = Q;
     this.script = script;
     this.baseScale = TRAVELLER_HEIGHT / (96 * Q * SPRITE_OVERSAMPLE);
+    this.aura = scene.add
+      .image(0, -22, 'common:orb')
+      .setTint(AURA)
+      .setScale(0.95 / Q, 1.15 / Q)
+      .setAlpha(0);
     this.glow = scene.add
       .image(0, -22, 'common:orb')
       .setBlendMode(Phaser.BlendModes.ADD)
@@ -252,7 +261,7 @@ export class Double {
       .setScale(this.baseScale)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0);
-    const parts: Phaser.GameObjects.GameObject[] = [this.glow, this.body, this.shine];
+    const parts: Phaser.GameObjects.GameObject[] = [this.aura, this.glow, this.body, this.shine];
     // a few twinkling motes of stardust around the figure
     for (let i = 0; i < (kind === 'quiet' ? 3 : 4); i++) {
       const img = scene.add
@@ -267,7 +276,7 @@ export class Double {
     this.root = scene.add.container(this.x, this.y, parts);
     if (kind === 'hurried') {
       for (let i = 0; i < 26; i++) {
-        this.pool.push(scene.add.image(0, 0, 'common:orb').setBlendMode(Phaser.BlendModes.ADD).setTint(TRAIL).setVisible(false));
+        this.pool.push(scene.add.image(0, 0, 'common:orb').setTint(TRAIL).setVisible(false));
       }
     }
   }
@@ -411,8 +420,9 @@ export class Double {
       .setScale(this.body.scaleX, this.body.scaleY)
       .setY(this.body.y)
       .setRotation(this.tilt)
-      .setAlpha(0.5 * a);
+      .setAlpha(0.3 * a);
     const beck = step?.kind === 'pause' && step.act === 'beckon' ? 0.12 * Math.max(0, Math.sin(this.beckonT * 3)) : 0;
+    this.aura.setY(-24 - this.lift).setAlpha(0.3 * a);
     this.glow
       .setY(-22 - this.lift)
       .setAlpha(Math.min(1, (this.glowLevel + beck) * a))
@@ -477,9 +487,9 @@ export class Double {
         const p = this.trail[i];
         const age = (time - p.t) / life;
         const k = depthScale(p.y);
-        g.lineStyle(3.2 * k, TRAIL, 0.16 * (1 - age) * vis);
+        g.lineStyle(3.2 * k, TRAIL, 0.22 * (1 - age) * vis);
         g.lineBetween(a.x, a.y + 1, p.x, p.y + 1);
-        g.lineStyle(1.2 * k, 0xeaf6ff, 0.38 * (1 - age) * vis);
+        g.lineStyle(1.2 * k, 0xd8eeff, 0.5 * (1 - age) * vis);
         g.lineBetween(a.x, a.y + 1, p.x, p.y + 1);
       }
     }
