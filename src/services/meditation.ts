@@ -1,5 +1,6 @@
 /**
- * Meditation handoff (GDD §11). No real destination exists yet.
+ * Meditation handoff (GDD §11). Destination: the Miracle of Mind meditation page
+ * (MEDITATION_URL, owner 4 Oct 2026), opened in the same tab.
  *
  *   const r = await openMeditation();   // 'opened' | 'placeholder' | 'failed'
  *
@@ -33,11 +34,15 @@ export type MeditationResult = 'opened' | 'placeholder' | 'failed';
 
 const PLACEHOLDER_VEIL = 'radial-gradient(90% 90% at 50% 50%, #2b2858 0%, #1a1b44 60%, #0e1430 100%)';
 
-/** The configured destination, 'fail' for the test path, or null. */
+/** Where "Begin meditation" goes (same tab). A host can override it via MIRACLE_CONFIG / ?meditation=. */
+export const MEDITATION_URL = 'https://miracleofmind.sadhguru.org/meditation/';
+
+/** The destination ('fail' is the test path for the failure state; `?meditation=none` shows the placeholder). */
 export function meditationUrl(): string | null {
   const fromConfig = window.MIRACLE_CONFIG?.meditationUrl;
   const fromParam = new URLSearchParams(location.search).get('meditation');
-  return fromConfig || fromParam || null;
+  if (fromParam === 'none') return null;
+  return fromConfig || fromParam || MEDITATION_URL;
 }
 
 /** Was this page opened as a return from the meditation (`?return=clearing`)? */

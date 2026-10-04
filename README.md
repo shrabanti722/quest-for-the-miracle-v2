@@ -49,13 +49,13 @@ Dev URL params:
 | `?scene=<world>` | start in that world (forest, lake, mountain, valley, sky, clearing) |
 | `?fresh=1` | ignore the saved checkpoint (start over) |
 | `?solved=a,b` | pretend these discoveries are done, e.g. `solved=forest-chime,lake-settle` |
-| `?meditation=<url>` / `?meditation=fail` | meditation destination / force the failure state ("The meditation couldn't open.") |
+| `?meditation=<url>` / `?meditation=fail` / `?meditation=none` | override the meditation destination / force the failure state ("The meditation couldn't open.") / show the placeholder |
 | `?return=clearing` | back from the meditation: the clearing after the ending, no replay |
 | `?debug=1` | debug overlay (fps, stillness, position, zoom, world state) |
 | `?art=0` | built-in placeholder art and fallback layouts (`src/data/worlds.ts`) |
 | `?tier=low\|mid\|high`, `?q=1\|1.5\|2` | device tier, raster quality |
 
-No meditation URL configured (`window.MIRACLE_CONFIG.meditationUrl` or `?meditation=`) → a clearly labelled placeholder veil, then back to the clearing.
+**Begin meditation** opens https://miracleofmind.sadhguru.org/meditation/ in the same tab (`MEDITATION_URL` in `src/services/meditation.ts`; a host can override it with `window.MIRACLE_CONFIG.meditationUrl`). If it can't be reached: "The meditation couldn't open." with Try again / Stay in the clearing.
 
 `window.__quest` exposes the game, current scene (`scene()`), save, audio, overlay, the meditation service and `test.choice()` (an ending-style choice wired to the meditation service).
 
