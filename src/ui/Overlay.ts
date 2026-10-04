@@ -35,6 +35,8 @@ import { settings } from '../core/Settings';
 import { LINES } from '../data/lines';
 
 const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
+/** the NPC line's fade-out (overlay.css #line, ms) */
+const LINE_OUT_MS = 1000;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, parent?: HTMLElement): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -90,14 +92,16 @@ export interface A11yAction {
 
 /** Options for `overlay.reveal()` (the revelation words). Times in ms. */
 export interface RevealOpts {
-  /** each beat's fade-in (default 2500) */
+  /** each beat's fade-in (default 1500) */
   fadeIn?: number;
-  /** from one beat being fully in to the next one starting (default 1500) */
+  /** from one beat being fully in to the next one starting (default 700) */
   gap?: number;
-  /** how long the words stay after the last beat is fully in (default 6500) */
+  /** how long the words stay after the last beat is fully in (default 3500) */
   hold?: number;
-  /** the fade-out (default 2200) */
+  /** the fade-out (default 1500) */
   fadeOut?: number;
+  /** called once when the last beat is fully in (the words can now be read; control may return) */
+  onShown?: () => void;
   /** after the hold, keep the words until this returns true (polled), e.g. "the traveller moved" */
   until?: () => boolean;
   /** called once when the words begin to fade out */
@@ -181,6 +185,8 @@ export class Overlay {
   /** bumped by clueClear(): queued / showing clue lines of an ended chapter do nothing */
   private clueGen = 0;
   private lineTimer = 0;
+  /** when the NPC line last began to fade out (performance.now()) */
+  private lineOutAt = -1e9;
   private hudVisible = true;
   private pausedNow = false;
   private bgWaiting = false;
@@ -588,10 +594,11 @@ export class Overlay {
   }
 
   /**
-   * A short line above a screen point (CSS px; see placeLine): fades in softly, holds, fades out.
-   * A new line while one is showing cross-fades (the old one fades out first); nothing pops.
+   * A short line above a screen point (CSS px; see placeLine): fades in softly, holds `holdMs`
+   * (its fade-in included), then fades out (~1 s, overlay.css #line). A new line while one is
+   * showing, or still fading out, waits until the old one is gone; nothing pops.
    */
-  npcLine(text: string, holdMs = 4500): void {
+  npcLine(text: string, holdMs = 3000): void {
     window.clearTimeout(this.lineTimer);
     window.clearTimeout(this.lineSwap);
     const show = () => {
@@ -599,12 +606,22 @@ export class Overlay {
       this.announce(text);
       void this.lineEl.offsetWidth;
       this.lineEl.classList.add('show');
-      this.lineTimer = window.setTimeout(() => this.lineEl.classList.remove('show'), holdMs);
+      this.lineTimer = window.setTimeout(() => this.lineOut(), holdMs);
     };
-    if (this.lineEl.classList.contains('show') && this.lineEl.textContent !== text) {
-      this.lineEl.classList.remove('show');
-      this.lineSwap = window.setTimeout(show, 1000);
-    } else show();
+    const showing = this.lineEl.classList.contains('show');
+    const fading = LINE_OUT_MS - (performance.now() - this.lineOutAt);
+    if (showing && this.lineEl.textContent !== text) {
+      this.lineOut();
+      this.lineSwap = window.setTimeout(show, LINE_OUT_MS);
+    } else if (!showing && fading > 0) this.lineSwap = window.setTimeout(show, fading);
+    else show();
+  }
+
+  /** the line fades out (remembered, so the next one waits until it is gone) */
+  private lineOut(): void {
+    if (!this.lineEl.classList.contains('show')) return;
+    this.lineEl.classList.remove('show');
+    this.lineOutAt = performance.now();
   }
 
   placeLine(x: number, y: number): void {
@@ -615,7 +632,7 @@ export class Overlay {
   hideLine(): void {
     window.clearTimeout(this.lineSwap);
     window.clearTimeout(this.lineTimer);
-    this.lineEl.classList.remove('show');
+    this.lineOut();
   }
 
   /** The hint line (null hides it). A different hint while one is showing cross-fades. */
@@ -759,10 +776,10 @@ export class Overlay {
    */
   async reveal(lines: string[], o: RevealOpts = {}): Promise<void> {
     const token = ++this.revealToken;
-    const fadeIn = o.fadeIn ?? 2500;
-    const gap = o.gap ?? 1500;
-    const hold = o.hold ?? 6500;
-    const fadeOut = o.fadeOut ?? 2200;
+    const fadeIn = o.fadeIn ?? 1500;
+    const gap = o.gap ?? 700;
+    const hold = o.hold ?? 3500;
+    const fadeOut = o.fadeOut ?? 1500;
     const reduced = this.reducedMotion;
     this.cancelReveal();
     this.revealBeats.innerHTML = '';
@@ -789,6 +806,7 @@ export class Overlay {
       this.syncFreeze();
       if (!(await this.revealWait(fadeIn + (last ? 0 : gap), token))) return;
     }
+    o.onShown?.();
     if (!(await this.revealWait(hold, token))) return;
     if (o.until) {
       while (!o.until()) if (!(await this.revealWait(100, token))) return;

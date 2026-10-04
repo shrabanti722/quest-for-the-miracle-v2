@@ -16,7 +16,7 @@
 #
 # Walk (world x, 150 px/s):
 #      150  spawn at the trailhead (a blossom tree, v1)
-#      470  the older traveller (v1's lines)                          ~2 s
+#      780  the older traveller (v1's lines; seen ahead from the spawn) ~4 s
 #   780-1580  a brook in the meadow below the path; the warm light
 #            glints in it beside the path at ~1150                    ~4.5 s
 #     1975  the old pine; its long low branch holds the wind chime at ~2140   ~6.5 s
@@ -44,7 +44,7 @@ F_ROCK_FAR = {'rock_dd': '#8c80c2', 'rock_d': '#a596d0', 'rock_m': '#f6c8b6', 'r
 F_ROCK_FRONT = {'rock_dd': '#7166b0', 'rock_d': '#8f80c4', 'rock_m': '#f2bca6', 'rock_l': '#ffe4cc'}
 F_ROCK_MID = {'rock_dd': '#6a5fa8', 'rock_d': '#8476bc', 'rock_m': '#ebb3a6', 'rock_l': '#ffdcc6'}
 
-F_NPC = (470, 578)
+F_NPC = (780, 578)          # v2.2 polish: ~4 s from the spawn, seen ahead the whole way
 F_STREAM = (760, 1600, 646)      # x0, x1, water line (the brook in the meadow below the path)
 F_GLINT = (1150, 664)            # the warm light in the brook, beside the path
 F_PINE = (1975, 548)             # the old pine: trunk base

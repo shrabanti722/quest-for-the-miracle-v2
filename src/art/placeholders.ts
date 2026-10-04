@@ -849,6 +849,21 @@ export const engineTextures: Record<string, { w: number; h: number; paint: Paint
         [1, 'rgba(255,220,180,0)'],
       ]),
   },
+  /** a soft white disc with a gaussian falloff (no visible edge or knee): tint it (the forest's
+   *  golden sphere of light, the older traveller's pool of light on the ground) */
+  softdisc: {
+    w: 128,
+    h: 128,
+    paint: (ctx) => {
+      const stops: [number, string][] = [];
+      for (let i = 0; i <= 12; i++) {
+        const t = i / 12;
+        const a = Math.exp(-4.2 * t * t) * (1 - t * t * t * t);
+        stops.push([t, `rgba(255,255,255,${a.toFixed(3)})`]);
+      }
+      radial(ctx, 64, 64, 64, stops);
+    },
+  },
 };
 
 export { mix };

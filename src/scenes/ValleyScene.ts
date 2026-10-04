@@ -8,12 +8,13 @@
  * weathered slabs) with one white flower; beside it, on a flat rock, a quiet figure: a
  * steady light glimpsed in the fog. Paths run on from the stone into the fog.
  *
- *   entrance     the older traveller (v2.2 §C) stands beside the path at the valley mouth,
- *                before the fog (it lies thin here and thickens past him); he speaks his three
- *                lines as the traveller comes near ("Careful. The mist here has a way of
- *                bringing you back." …); Talk repeats them. He is well clear of the loop area
- *                (the loop's west edge whites out before the traveller could reach him), so
- *                his lines and "This stone again." never share the line element at once
+ *   entrance     the older traveller (v2.2 §C) stands beside the path at the valley mouth, seen
+ *                ahead from the spawn (~3 s of walking), before the fog (it lies thin up to him and
+ *                thickens past him); he speaks his three lines as the traveller comes near
+ *                ("Careful. The mist here has a way of bringing you back." …); Talk repeats them.
+ *                Once the stone has been seen he has said his piece (no lines on his own, Talk
+ *                held until the path opens; the loop's west edge whites out before he could be
+ *                reached), so his lines and "This stone again." never share the line element
  *   arrival      walking on past him, pale copies peel out of the traveller's own body (a soft
  *                breath, a shimmer) and stride off on different paths: the hurried one
  *                rushes ahead and beckons, the uncertain one starts one way and switches,
@@ -104,17 +105,19 @@ const BACK_DX = -110;
 const BACK_Y = 598;
 /** the first copies peel out on the way in, past these x (relative to the stone): past the
  *  older traveller, so he is met first */
-const PEEL_HURRIED = -620;
-const PEEL_UNCERTAIN = -470;
+const PEEL_HURRIED = -490;
+const PEEL_UNCERTAIN = -370;
 
 /**
- * The older traveller (v2.2 §C): beside the path at the valley mouth (~1.3 s of walking from the
- * spawn), before the fog. The loop's west edge (stone + EDGE_WEST = x 600) whites out ~300 px
- * before the traveller could come near him again, so his lines never meet "This stone again.".
+ * The older traveller (v2.2 §C): beside the path at the valley mouth, just before the junction,
+ * seen ahead from the spawn (70) and met ~3 s in, before the fog. Once the stone has been seen
+ * (and until the path opens) he has said his piece: he no longer speaks on his own and his Talk is
+ * held, so his lines never meet "This stone again." (the loop's west edge, stone + EDGE_WEST = x 600,
+ * whites out before the traveller could reach him).
  */
-const NPC_AT = { x: 300, y: 584 };
-/** the fog lies thin at the entrance (around the older traveller) and thickens past these x */
-const ENTRY_CLEAR = { x0: 330, x1: 680, thin: 0.52 };
+const NPC_AT = { x: 525, y: 590 };
+/** the fog lies thin at the entrance (up to the older traveller) and thickens past these x */
+const ENTRY_CLEAR = { x0: 560, x1: 860, thin: 0.52 };
 
 /** The realization's Unfold (ms from its start; Hush is 2.2 s before it). See the file header. */
 const U = {
@@ -370,8 +373,7 @@ export class ValleyScene extends WorldScene {
 
     // the older traveller at the valley mouth, before the fog (v2.2 §C); sized for the valley's
     // perspective like the traveller and the copies
-    this.npc = this.addNpc(NPC_AT.x, NPC_AT.y, VALLEY_TEXT.npc);
-    this.npc.img.setScale(this.npc.img.scaleX * depthScale(NPC_AT.y));
+    this.npc = this.addNpc(NPC_AT.x, NPC_AT.y, VALLEY_TEXT.npc, { scale: depthScale(NPC_AT.y) });
 
     // the realization
     const seat = P.seat;
@@ -790,7 +792,7 @@ export class ValleyScene extends WorldScene {
     services.overlay.describe(VALLEY_TEXT.srLoop);
     if (this.loops === 1) {
       // "This stone again." — a quiet observation above the traveller
-      this.say(VALLEY_TEXT.loop, () => ({ x: this.player.x, y: this.player.y - 96 * depthScale(this.player.y) }), 4200);
+      this.say(VALLEY_TEXT.loop, () => ({ x: this.player.x, y: this.player.y - 96 * depthScale(this.player.y) }), 3400);
     }
     // a little more ground clears around the quiet figure with every loop
     this.lightRing(this.P.quiet.x, this.P.quiet.y - 6, reduced ? 3 : 6, 3200, 46.2, 0xdcecff).setAlpha(0.22);
@@ -866,8 +868,7 @@ export class ValleyScene extends WorldScene {
       unfold: (r) => this.unfoldValley(r),
       wonder: WONDER_S,
       words: VALLEY_TEXT.words,
-      hold: 6.5,
-      // the words stay until the traveller moves on (control returns after the hold)
+      // control returns once the line is in; the words stay until the traveller moves on
       holdUntilMove: true,
       release: (r) => this.releaseValley(r),
     });
@@ -1130,6 +1131,8 @@ export class ValleyScene extends WorldScene {
     this.hop += ((onRock ? SEAT_LIFT : 0) - this.hop) * Math.min(1, dt * (reduced ? 20 : 7));
     pl.hop = this.hop;
     this.interact.zones.find((z) => z.id === 'valley-sit-again')!.enabled = this.discovery.done && !this.seated && !this.merging;
+    // the older traveller's Talk is held while the loops run (see NPC_AT)
+    this.npc.zone.enabled = !this.seenStone || this.opened;
 
     // the stone: first seen (the flower answers), and the copies on the way in
     const rel = pl.x - P.stone.x;
@@ -1138,6 +1141,9 @@ export class ValleyScene extends WorldScene {
         this.seenStone = true;
         this.flowerPulse();
         this.peel('returning', true);
+        // the older traveller has said his piece: from now on he speaks only when asked
+        this.npc.told = true;
+        this.npc.inSequence = false;
       }
       if (!this.looping && this.loops === 0 && pl.speed > 30 && pl.vx > 0) {
         if (rel > PEEL_HURRIED) this.peel('hurried', true);

@@ -28,7 +28,7 @@ export const CHAPTERS: Record<WorldKey, Chapter> = {
     world: 'lake',
     name: 'Lake of Reflections',
     to: 'the lake',
-    describe: 'The trail ends at the shore of a wide, still lake under a deep blue sky with a rose-lilac horizon. The far bank is out of reach across the water.',
+    describe: 'The trail ends at the shore of a wide lake under a deep blue sky with a rose-lilac horizon. A breeze keeps the water restless, its reflection broken. The far bank is out of reach across the water.',
   },
   mountain: {
     world: 'mountain',

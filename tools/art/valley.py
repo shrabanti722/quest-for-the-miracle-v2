@@ -23,8 +23,9 @@
 # EDGE_WEST); the painted loops are walked by the doubles, mostly hidden in the fog.
 #
 # Walk (world x; the traveller walks ~150 px/s, a little slower further up the valley):
-#      110  spawn on the entry path
-#      470  the west junction (the west loop's bend climbs from here)         ~2.5 s
+#       70  spawn on the entry path
+#      525  the older traveller beside the path (v2.2; ValleyScene NPC_AT)     ~3 s
+#      470  the west junction (the west loop's bend climbs from here)
 #     1110  the split stone; the seat at 1186                                  ~4 s
 #    loops  ~4 s on into the fog east (x 1690) or ~3 s back west (x 600), then the whiteout
 #     1975  stepping stones (after the reveal)                                 ~5.5 s from the seat
@@ -398,7 +399,7 @@ def build_valley():
     sx, sy = V_STONE
     layout = {
         'world': 'valley', 'width': W, 'height': VH, 'band': [490, 672],
-        'spawn': {'x': 110, 'y': 606}, 'exit': {'x': V_EXIT},
+        'spawn': {'x': 70, 'y': 606}, 'exit': {'x': V_EXIT},
         'tint': {'ambient': '#eeeaff', 'shadow': V_SHADOW},
         'points': {
             'net': {

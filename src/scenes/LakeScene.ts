@@ -12,23 +12,33 @@
  *              the sun glitter, the lake's own starfield (lake/lakeTextures.ts), the reflected
  *              star line that follows the stones, stone reflections and the traveller's own
  *              reflection, all under the lake's ripple shader (lake/LakeWaterPipeline.ts).
- *   The older traveller (v2.2 §C) stands under the blossom tree just after the entry, before the
- *              shore, and speaks his three lines as the traveller passes (the shore's stillness
- *              waits until he has finished a line, so stopping to listen never starts the reveal).
- *   Mechanic:  moving near the shore stirs the water (`disturb`); ripples obscure the star
- *              line and the submerged stones. Stopping calms it visibly within a second, and
- *              the faint star line begins to show (the anticipation).
- *              Discovery 'lake-settle': 3 s still in the shoreline zone, or Sit, or Show the
- *              way → the Revelation (core/Revelation.ts; docs/CHANGES-v2.2.md §D):
+ *   The older traveller (v2.2 §C) stands under the blossom tree a few seconds along the shore trail,
+ *              before the shore (seen ahead from the spawn), and speaks his three lines as the
+ *              traveller passes (the shore's stillness waits until he has finished a line, so
+ *              stopping to listen never starts the reveal).
+ *   The beat (owner, 3 October 2026: "the water is not quiet, it takes some time to become quiet,
+ *              then the text appears, then the stones come"):
+ *     Before   the lake is restless on its own: a breeze keeps small ripples running across it even
+ *              while the traveller stands still; the reflection is broken and the starfield in the
+ *              water smeared. No stones and no star line show at all. Walking along the shore
+ *              stirs it more (the chasing); standing still on the shore, the breeze begins to ease
+ *              (the anticipation: stillness visibly matters).
+ *     Trigger  Discovery 'lake-settle': 3 s still in the shoreline zone, or Sit, or Show the way →
+ *              the Revelation (core/Revelation.ts; docs/CHANGES-v2.2.md §D), its peak after the words
+ *              (`peakIn: 'release'`):
  *                Hush    2 s     the traveller sits; the world goes quiet; the camera frames the
- *                                shore and the whole line of stones
- *                Unfold  ~7.6 s  the ripples calm (3.6 s), the reflected stars along the stones
- *                                sharpen one by one from the shore outward (0.6–4.8 s), the stones
- *                                rise slowly one after another (2.6–7.3 s)
- *                peak            the line of stars brightens together; the tune (r.peak())
- *                Wonder  2.6 s · Words "What you seek becomes visible" · "when you stop chasing it."
- *                Release         the crossing opens; the warm light comes to the first stone and
- *                                leads. From then on movement never hides the stones / stars.
+ *                                shore and the water where the crossing will be
+ *                Unfold  ~5.8 s  the water takes its time to become quiet: the breeze dies, the
+ *                                ripples get smaller and slower, the reflection steadies and the
+ *                                starfield in the water sharpens, until the lake is a still mirror
+ *                Wonder  2 s     the held, near-silent mirror of stars
+ *                Words           "What you seek becomes visible" · "when you stop chasing it."
+ *                Release ~2.7 s  then the stones come: the reflected star line draws itself along
+ *                                the crossing one star at a time and the stepping stones surface one
+ *                                by one, with the tune (r.peak(), the peak); once they are up the
+ *                                crossing opens and the warm light comes to the first stone and
+ *                                leads. Until then the shore edge holds (no step into open water).
+ *                                From then on movement never hides the stones / stars.
  *   Crossing:  walk right, or tap the far bank / its glowing flowers, or the accessible "Cross
  *              the stepping stones": the feet follow the stone line automatically (small
  *              steps, no jumping, never stopping over open water).
@@ -38,11 +48,13 @@
  *              moves one stone ahead of the traveller across the lake, slipping away under
  *              the far bank; and on the stones the traveller's reflection stands among
  *              stars that are not in the sky.
- *   Reduced motion: no animated ripples (frozen shader, no ring sprites); the stars and stones
- *              dissolve in one by one at the same pacing (no rise, no camera move).
+ *   Reduced motion: no animated ripples (frozen shader, no ring sprites): the calming is a slow
+ *              fade of the broken reflection; the stars and stones dissolve in one by one after the
+ *              words (no rise, no camera move).
  *
- * Walk (v2.1, 2200 px at 150 px/s): spawn 140 → standing rock 480 (shore zone 360–690)
- * → stones 800–1500 → landing 1690 → exit 2060; no beat more than ~5 s from the next.
+ * Walk (v2.2 polish, 2640 px at 150 px/s; tools/art/lake.py added 440 px of shore trail on the
+ * left): spawn 140 → the older traveller 720 (~4 s; he speaks from ~570) → standing rock 920
+ * (shore zone 800–1130) → stones 1240–1940 → landing 2130 → exit 2500.
  */
 import Phaser from 'phaser';
 import { audio, type Material } from '../audio/AudioDirector';
@@ -91,6 +103,9 @@ interface Ring {
 
 /** y of the warm light before the water is still (out on the lake, in view from the shore). */
 const LIGHT_Y = 556;
+/** the restless lake's own agitation (the breeze), and how long it takes to die in the Unfold (ms) */
+const BREEZE = 0.62;
+const CALM_MS = 5600;
 /** the low sun in the sky layer (tools/art/lake.py L_SUN: y, r); its x is layout `sunX` */
 const SUN_Y = 410;
 const SUN_R = 22;
@@ -135,9 +150,9 @@ export class LakeScene extends WorldScene {
   private uvFlip = true;
   /** 0..1 how much of the low sun shows above the land (the glitter fades with it) */
   private sunVis = 1;
-  /** the faint star line held while each star sharpens (the revelation) */
-  private hintHold = { v: 0 };
-  /** 0..1 the whole star line brightening together at the peak */
+  /** 0..1 the lake's own restlessness (a breeze); it dies in the revelation's Unfold */
+  private breeze = { v: 1 };
+  /** 0..1 the whole star line brightening together once the stones are up */
   private lineGlow = { v: 0 };
 
   constructor() {
@@ -155,7 +170,7 @@ export class LakeScene extends WorldScene {
     this.revealStarted = false;
     this.stonesUp = false;
     this.lightGone = false;
-    this.hintHold = { v: 0 };
+    this.breeze = { v: 1 };
     this.lineGlow = { v: 0 };
     this.water = null;
     this.markerGlow = null;
@@ -263,8 +278,9 @@ export class LakeScene extends WorldScene {
         .setAlpha(0);
     }
 
-    // ---------------- the older traveller, under the blossom tree before the shore (v2.2 §C)
-    this.addNpc(P.npc?.x ?? P.shore.x0 - 112, P.npc?.y ?? 568, LAKE_TEXT.npc);
+    // ---------------- the older traveller, under the blossom tree before the shore (v2.2 §C): seen
+    // ahead from the spawn, facing the way the traveller comes
+    this.addNpc(P.npc?.x ?? P.shore.x0 - 80, P.npc?.y ?? 568, LAKE_TEXT.npc);
 
     // ---------------- the discovery
     const verbX = st.x + 70;
@@ -275,7 +291,7 @@ export class LakeScene extends WorldScene {
       verbAt: { x: verbX, y: this.bandMid(verbX), r: 150 },
       name: LAKE_TEXT.shoreName,
       hint: LAKE_TEXT.hint,
-      // the hint timer starts at the shore, not at the trailhead (spawn 140, shore 360)
+      // the hint timer starts at the shore, not at the trailhead (spawn 140, shore 800)
       nearPad: 40,
       onProgress: (t) => (this.progress = t),
       onStart: () => this.settleReveal(),
@@ -368,11 +384,12 @@ export class LakeScene extends WorldScene {
   }
 
   // ------------------------------------------------------------------ the revelation
-  /** Discovery onStart: Hush → Unfold (the water settles, stars, stones) → peak → Wonder → Words → Release. */
+  /**
+   * Discovery onStart: Hush → Unfold (the water takes its time to become quiet) → Wonder (the still
+   * mirror) → Words → Release (the stones come, with the tune: the peak after the words).
+   */
   private settleReveal(): Promise<unknown> {
     this.revealStarted = true;
-    // the faint star line the stillness already showed stays while each star sharpens
-    this.hintHold.v = Math.max(this.hintHold.v, Math.min(0.85, this.progress * 0.85));
     services.overlay.hint(null);
     const first = this.P.stones[0];
     const last = this.P.stones[this.P.stones.length - 1];
@@ -381,58 +398,73 @@ export class LakeScene extends WorldScene {
       id: 'lake-settle',
       hush: 2,
       sit: true,
-      // the traveller on the shore and the whole line of stones
+      // the traveller on the shore and the water where the crossing will be
       frame: { x: (this.player.x + mid) / 2 + 40 },
       sr: LAKE_TEXT.srSettle,
       tune: { x: mid },
+      peakIn: 'release',
       unfold: (r) => this.unfoldSettle(r),
-      wonder: 3,
+      wonder: 2,
       words: LAKE_TEXT.words,
       release: (r) => this.releaseSettle(r),
     });
   }
 
-  /** Unfold (~7.6 s to the peak): the ripples calm, the reflected stars sharpen one by one, the stones rise slowly. */
+  /**
+   * Unfold (~5.8 s): the water takes its time to become quiet. The breeze dies, the ripples get
+   * smaller and slower (ambient rings thin out, the chop slows), the reflection steadies and the
+   * starfield in the water sharpens, until the lake is a still mirror. Nothing else appears yet.
+   * (Reduced motion: the frozen chop fades the same way.)
+   */
   private async unfoldSettle(r: RevelationRun): Promise<void> {
+    audio.play('sfx', settleSwell(0.026));
+    // (the breeze carries the calming; the last of the chop smooths away at the end: a true mirror)
+    this.tweens.add({ targets: this.breeze, v: 0, duration: CALM_MS, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: this, settled: 1, delay: CALM_MS * 0.55, duration: CALM_MS * 0.45, ease: 'Sine.easeInOut' });
+    await r.wait(CALM_MS + 200);
+  }
+
+  /**
+   * Release (~2.7 s, control is back): the stones come. The reflected star line draws itself along
+   * the crossing one star at a time and the stepping stones surface one by one; the tune plays as
+   * the first breaks the surface (r.peak(): this revelation's peak). Once they are all up the whole
+   * line brightens, the crossing opens and the warm light comes to the first stone and leads. The
+   * shore edge holds until then (constrain), so walking on at once never steps into open water.
+   */
+  private async releaseSettle(r: RevelationRun): Promise<void> {
     const reduced = r.reduced;
     const pan = (x: number) => Phaser.Math.Clamp((x - this.player.x) / 800, -1, 1);
-    audio.play('sfx', settleSwell(0.026));
-    // the ripples calm (~3.6 s)
-    this.tweens.add({ targets: this, settled: 1, duration: 3600, ease: 'Sine.easeInOut' });
-    this.tweens.add({ targets: this.hintHold, v: 0.22, duration: 3000, ease: 'Sine.easeInOut' });
-    // the reflected stars along the stones sharpen one by one, from the shore outward
-    const starStep = Math.min(300, 4200 / Math.max(1, this.pathStars.length));
+    const first = this.P.stones[0];
+    const last = this.P.stones[this.P.stones.length - 1];
+    r.say(LAKE_TEXT.srRelease);
+    // the reflected star line draws itself, from the shore outward
+    const starStep = Math.min(240, 2100 / Math.max(1, this.pathStars.length));
     this.pathStars.forEach((s, i) =>
-      r.at(600 + i * starStep, () => {
-        this.tweens.add({ targets: s, clear: 1, duration: 1000, ease: 'Sine.easeOut' });
+      r.at(i * starStep, () => {
+        this.tweens.add({ targets: s, clear: 1, duration: reduced ? 700 : 600, ease: 'Sine.easeOut' });
         if (i % 3 === 0) audio.play('sfx', starGlint(i / 3, pan(s.x), 0.007));
       }),
     );
-    // the stones rise slowly, one after another
-    const t0 = 2600;
-    const stoneStep = 620;
+    // the stones surface one by one (reduced motion: they dissolve in), with the tune
+    const t0 = 300;
+    const step = 340;
+    const rise = 850;
     this.stones.forEach((st, i) =>
-      r.at(t0 + i * stoneStep, () => {
-        this.tweens.add({ targets: st, clear: 1, duration: 1600, ease: 'Sine.easeInOut' });
+      r.at(t0 + i * step, () => {
+        this.tweens.add({ targets: st, clear: 1, duration: rise, ease: 'Sine.easeInOut' });
         if (!reduced) this.addRing(st.x, st.y + 6, 0.4, 2.2, 32);
         audio.stone(i, pan(st.x));
       }),
     );
-    if (!(await r.wait(t0 + (this.stones.length - 1) * stoneStep + 1600))) return;
-    // the peak: the whole line of stars brightens together, the tune
-    this.tweens.add({ targets: this.lineGlow, v: 1, duration: 1400, ease: 'Sine.easeInOut', yoyo: true, hold: 1800 });
-    const first = this.P.stones[0];
-    const last = this.P.stones[this.P.stones.length - 1];
-    r.peak({ x: (first.x + last.x) / 2 });
-    await r.wait(500);
-  }
-
-  /** Release: the crossing opens; the warm light comes to the first stone and starts to lead. */
-  private releaseSettle(r: RevelationRun): void {
-    r.say(LAKE_TEXT.srRelease);
+    r.at(t0 + 250, () => r.peak({ x: (first.x + last.x) / 2 }));
+    const ok = await r.wait(t0 + (this.stones.length - 1) * step + rise + 80);
+    if (!ok && !this.sys.isActive()) return;
+    // all up: the line brightens together, the crossing opens, the light comes to the first stone
+    this.stones.forEach((st) => (st.clear = 1));
+    this.pathStars.forEach((s) => (s.clear = 1));
+    this.tweens.add({ targets: this.lineGlow, v: 1, duration: 1200, ease: 'Sine.easeInOut', yoyo: true, hold: 1200 });
     this.openCrossing(true);
-    // the light comes to meet the traveller at the first stone (it leads once they step onto the lake)
-    this.tweens.add({ targets: this.lightPos, x: this.lightHome.x, y: this.lightHome.y, duration: r.reduced ? 1600 : 2800, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: this.lightPos, x: this.lightHome.x, y: this.lightHome.y, duration: reduced ? 1600 : 2800, ease: 'Sine.easeInOut' });
   }
 
   private openCrossing(soft: boolean): void {
@@ -448,6 +480,7 @@ export class LakeScene extends WorldScene {
   private restoreSettled(): void {
     this.revealStarted = true;
     this.settled = 1;
+    this.breeze.v = 0;
     this.disturb = 0;
     this.pathStars.forEach((s) => (s.clear = s.alpha = 1));
     this.stones.forEach((s) => (s.clear = 1));
@@ -503,18 +536,21 @@ export class LakeScene extends WorldScene {
     const sp = pl.speed / pl.maxSpeed;
     const nearWater = pl.x > P.shore.x0 - 240;
 
-    // the water: stirred by movement near the shore, calming visibly within a second of stopping
+    // the lake's own restlessness: a breeze keeps it moving even while the traveller is still; while
+    // they stand still on the shore it begins to ease (the anticipation); the Unfold lets it die
+    if (!this.revealStarted) this.breeze.v += (1 - 0.4 * this.progress - this.breeze.v) * Math.min(1, dt * 1.5);
+    // walking along the shore stirs it more (the chasing); it settles back to the breeze when they stop
     if (moving && this.settled < 0.999 && !this.revealStarted) {
       if (nearWater) this.disturb = Math.min(1, this.disturb + dt * 2.4 * sp);
-      else this.disturb += (0.35 - this.disturb) * Math.min(1, dt * 0.8);
+      else this.disturb *= Math.exp(-dt * 0.8);
     } else if (moving) {
       this.disturb = Math.min(1, this.disturb + dt * 1.2 * sp);
     } else {
       this.disturb *= Math.exp(-dt * (this.revealStarted ? 2.2 : 1.2));
     }
-    const vis = this.disturb * (1 - 0.82 * this.settled); // what the eye sees
-    const calm = 1 - Math.min(1, vis);
-    audio.setWaterAgitation(Math.min(1, vis));
+    const vis = Math.min(1, Math.max(BREEZE * this.breeze.v, this.disturb)) * (1 - 0.86 * this.settled); // what the eye sees
+    const calm = 1 - vis;
+    audio.setWaterAgitation(vis);
 
     // ripples: at the feet when wading / on the stones, and drifting across a stirred lake
     if (!reduced) {
@@ -533,29 +569,23 @@ export class LakeScene extends WorldScene {
           const v = this.rig.view();
           const x0 = Math.max(v.x, P.shore.x1 + 60);
           const x1 = Math.min(v.x + v.w, this.farStep - 40);
-          if (x1 > x0) this.addRing(x0 + Math.random() * (x1 - x0), this.waterTop + 40 + Math.random() * (700 - this.waterTop - 40), 0.25 + vis * 0.45, 2.0, 30);
+          // (smaller and slower as the breeze dies)
+          if (x1 > x0) this.addRing(x0 + Math.random() * (x1 - x0), this.waterTop + 40 + Math.random() * (700 - this.waterTop - 40), 0.2 + vis * 0.5, 2.0 + (1 - vis) * 0.8, 18 + 16 * vis);
         }
       }
     }
     for (const r of this.rings) r.t += dt;
     this.rings = this.rings.filter((r) => r.t < r.dur);
 
-    // the star line: hidden by ripples; shows faintly in calm water, sharpens with stillness on the
-    // shore, and stays for good once revealed
-    const nearShore = pl.x > P.shore.x0 - 300;
-    const hintA = this.revealStarted ? (this.settled < 0.999 ? this.hintHold.v : 0) : Math.max(this.progress * 0.85, nearShore ? 0.2 * calm * calm : 0);
-    for (const s of this.pathStars) {
-      const target = Math.max(s.clear, hintA * calm);
-      s.alpha += (target - s.alpha) * Math.min(1, dt * 3);
-    }
-    // stones: dim shapes under the surface until clear
+    // the star line: nothing before the stones come (after the words); then it stays for good
+    for (const s of this.pathStars) s.alpha += (s.clear - s.alpha) * Math.min(1, dt * 3);
+    // stones: not seen at all until they surface (after the words)
     const t = this.sceneTime;
     this.stones.forEach((st, i) => {
       const c = st.clear;
-      const under = (0.12 + 0.2 * calm + 0.25 * this.progress) * (1 - c);
       const wob = reduced ? 0 : Math.sin(t * 2.6 + i * 1.7) * 3 * vis * (1 - c);
-      st.img.setPosition(st.x + wob, st.y + (reduced ? 0 : 6 * (1 - c)));
-      st.img.setAlpha(Math.min(1, under + c));
+      st.img.setPosition(st.x + wob, st.y + (reduced ? 0 : 7 * (1 - c)));
+      st.img.setAlpha(Math.min(1, c * 1.15));
       const k = Phaser.Math.Linear(0.35, 1, c);
       const col = Phaser.Display.Color.GetColor(Math.round(92 + 163 * c), Math.round(104 + 151 * c), Math.round(184 + 71 * c));
       st.img.setTint(k >= 1 ? 0xffffff : col);
@@ -719,6 +749,9 @@ export class LakeScene extends WorldScene {
     if (W) {
       W.frozen = settings.data.reducedMotion;
       W.strength = Math.min(1, vis);
+      // the chop slows as the breeze dies, and the still lake is a true mirror
+      W.speed = 0.3 + 0.7 * Math.min(1, vis / BREEZE);
+      W.rest = 0.05 * (1 - this.settled);
       const z = this.rig.z;
       const sy = (wy: number) => (360 + (wy - this.rig.cy) * z) / 720;
       const sx = (wx: number) => (640 + (wx - this.rig.cx) * z) / 1280;
@@ -743,6 +776,6 @@ export class LakeScene extends WorldScene {
   }
 
   protected override debugText(): string {
-    return `${super.debugText()}\nsun ${this.sunVis.toFixed(2)} disturb ${this.disturb.toFixed(2)} settled ${this.settled.toFixed(2)} progress ${this.progress.toFixed(2)} stones ${this.stonesUp} rings ${this.rings.length}`;
+    return `${super.debugText()}\nsun ${this.sunVis.toFixed(2)} breeze ${this.breeze.v.toFixed(2)} disturb ${this.disturb.toFixed(2)} settled ${this.settled.toFixed(2)} progress ${this.progress.toFixed(2)} stones ${this.stonesUp} rings ${this.rings.length}`;
   }
 }

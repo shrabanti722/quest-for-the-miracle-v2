@@ -273,12 +273,18 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   text-align: center;
   text-wrap: balance;
   opacity: 0;
-  /* v2.2: every line arrives softly (a little blur and rise), never pops */
+  /* v2.2: every line arrives softly (a little blur and rise), never pops; it leaves a little
+     faster (1 s, Overlay LINE_OUT_MS) so the next line follows without a long wait */
   filter: blur(2.5px);
   margin-top: 7px;
+  transition: opacity 1s ease, filter 1s ease, margin-top 1s ease;
+}
+#line.show {
+  opacity: 1;
+  filter: blur(0);
+  margin-top: 0;
   transition: opacity 1.4s ease, filter 1.6s ease, margin-top 1.9s cubic-bezier(0.3, 0, 0.2, 1);
 }
-#line.show { opacity: 1; filter: blur(0); margin-top: 0; }
 
 /* ---------- hint line + Show the way ---------- */
 #hint-wrap {

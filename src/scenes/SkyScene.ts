@@ -238,9 +238,10 @@ export class SkyScene extends WorldScene {
       m.life = 14;
     }
 
-    // the older traveller, sitting a little way back from the edge, gazing up (v2.2 §C)
+    // the older traveller, sitting a little way back from the edge, gazing up (v2.2 §C); he faces the way
+    // the traveller comes and never turns (a flipped sprite reads as a flip, owner 3 October 2026)
     // (visible on arrival; he speaks once the traveller has walked a few steps toward him, never under the title card)
-    this.npc = this.addNpc(P.npc.x, P.npc.y, SKY_TEXT.npc, { pose: 'sit', faceLeft: false, near: 150, after: 4 });
+    this.npc = this.addNpc(P.npc.x, P.npc.y, SKY_TEXT.npc, { pose: 'sit', near: 150, after: 4 });
 
     // the journey constellation past the cliff (sky-layer coords; the warm star is a WarmLight)
     this.stars = placeStars();

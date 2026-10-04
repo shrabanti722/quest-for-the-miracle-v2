@@ -6,6 +6,8 @@
  *   waterGlint     one tiny high glint (the warm light flickering in the stream)
  *   chimeStir      a few very soft rods (the chime stirring before it rings)
  *   slowChime      the chime ringing slowly (the revelation's Unfold): a few rods, unhurried
+ *   chimeStrike    one turn of the swinging chime: one or two rods (each strike sends a ring of light)
+ *   mistRoll       a soft whoosh: a ring of the chime's sound reaches the exit mist and rolls it back
  *
  * The recurring tune itself is shared (the Revelation's r.peak()); everything here is in G major /
  * E minor with it, and stays a chime (struck rods), never a melody.
@@ -136,5 +138,46 @@ export function chimeStir(pan = 0, gain = 0.01): OneShot {
   return (ctx, dest) => {
     const f = [1174.66, 1318.51, 1567.98][Math.floor(Math.random() * 3)]; // D6 E6 G6
     bell(ctx, dest, f, gain, pan, 2.4, 3200, 0);
+  };
+}
+
+/** One turn of the swinging chime (the revelation): one or two rods, softening strike by strike. */
+export function chimeStrike(pan = 0, n = 0, gain = 0.04): OneShot {
+  return (ctx, dest) => {
+    const rods = [1174.66, 1318.51, 1567.98, 1760.0, 1975.53]; // D6 E6 G6 A6 B6
+    const g = gain * Math.max(0.45, 1 - n * 0.09);
+    const a = (n * 2 + Math.floor(rand(0, 2))) % rods.length;
+    bell(ctx, dest, rods[a], g * rand(0.8, 1), pan + rand(-0.12, 0.12), rand(3.4, 4.6), 4200, 0);
+    if (Math.random() < 0.6) bell(ctx, dest, rods[(a + 2) % rods.length], g * 0.55, pan + rand(-0.15, 0.15), rand(3, 4), 3800, rand(0.1, 0.22));
+  };
+}
+
+/** A ring of the chime's sound reaches the exit mist and rolls it back: a soft, airy whoosh. */
+export function mistRoll(pan = 0.4, gain = 0.03): OneShot {
+  return (ctx, dest, noise) => {
+    const t = ctx.currentTime + 0.02;
+    const dur = 1.9;
+    const s = ctx.createBufferSource();
+    s.buffer = noise.pink;
+    s.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 0.8;
+    bp.frequency.setValueAtTime(320, t);
+    bp.frequency.exponentialRampToValueAtTime(1100, t + dur * 0.4);
+    bp.frequency.exponentialRampToValueAtTime(260, t + dur);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1800;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + dur * 0.35);
+    g.gain.linearRampToValueAtTime(0, t + dur);
+    const p = ctx.createStereoPanner();
+    p.pan.setValueAtTime(Math.max(-1, pan - 0.25), t);
+    p.pan.linearRampToValueAtTime(Math.min(1, pan + 0.3), t + dur);
+    s.connect(bp).connect(lp).connect(g).connect(p).connect(dest);
+    s.start(t);
+    s.stop(t + dur + 0.1);
   };
 }

@@ -1,6 +1,6 @@
 {
   "world": "lake",
-  "width": 2200,
+  "width": 2640,
   "height": 720,
   "band": [
     548,
@@ -11,7 +11,7 @@
     "y": 596
   },
   "exit": {
-    "x": 2060
+    "x": 2500
   },
   "tint": {
     "ambient": "#ffe8ee",
@@ -31,7 +31,7 @@
       "file": "far.svg",
       "scrollFactor": 0.12,
       "depth": 10,
-      "width": 1391,
+      "width": 1444,
       "height": 720
     },
     {
@@ -39,7 +39,7 @@
       "file": "mid.svg",
       "scrollFactor": 0.35,
       "depth": 20,
-      "width": 1602,
+      "width": 1756,
       "height": 720
     },
     {
@@ -47,7 +47,7 @@
       "file": "near.svg",
       "scrollFactor": 0.7,
       "depth": 30,
-      "width": 1924,
+      "width": 2232,
       "height": 720
     },
     {
@@ -55,7 +55,7 @@
       "file": "ground.svg",
       "scrollFactor": 1.0,
       "depth": 40,
-      "width": 2200,
+      "width": 2640,
       "height": 720
     },
     {
@@ -63,54 +63,58 @@
       "file": "fore.svg",
       "scrollFactor": 1.25,
       "depth": 100,
-      "width": 2430,
+      "width": 2980,
       "height": 720
     }
   ],
   "points": {
     "shore": {
-      "x0": 360,
-      "x1": 690
+      "x0": 800,
+      "x1": 1130
     },
     "waterTop": 455,
     "reflectionAxisY": 455,
     "stones": [
       {
-        "x": 800,
+        "x": 1240,
         "y": 602
       },
       {
-        "x": 940,
+        "x": 1380,
         "y": 594
       },
       {
-        "x": 1080,
+        "x": 1520,
         "y": 604
       },
       {
-        "x": 1220,
+        "x": 1660,
         "y": 596
       },
       {
-        "x": 1360,
+        "x": 1800,
         "y": 606
       },
       {
-        "x": 1500,
+        "x": 1940,
         "y": 597
       }
     ],
     "standingStone": {
-      "x": 480,
+      "x": 920,
       "y": 548
     },
     "farMarker": {
-      "x": 1745,
+      "x": 2185,
       "y": 556
     },
     "landing": {
-      "x": 1690,
+      "x": 2130,
       "y": 598
+    },
+    "npc": {
+      "x": 720,
+      "y": 568
     },
     "sunX": 860
   },

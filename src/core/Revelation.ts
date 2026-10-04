@@ -10,12 +10,14 @@
  *                           while a low swell rises underneath; at the "wow" it calls `r.peak()`: the
  *                           tune, once (if it forgets, the tune plays when unfold resolves).
  *   3. Wonder  (2–3 s)      nothing new; the image breathes over a held low pad (default 3 s).
- *   4. Words               `overlay.reveal(words)`: each beat fades in slowly (~2.5 s), ~1.5 s between
- *                           beats, alone on screen; they stay `hold` s (≥ 6) after the last beat, or
- *                           until the traveller moves (`holdUntilMove`: control returns after `hold`),
- *                           then fade out (~2 s).
+ *   4. Words               `overlay.reveal(words)`: each beat fades in (~1.5 s), ~0.7 s between beats,
+ *                           alone on screen. Control returns ~0.6 s after the last beat is in (owner
+ *                           feedback: don't make the player wait); the words then stay `hold` s (~3.5)
+ *                           or until the traveller moves (`holdUntilMove`), and fade out (~1.5 s).
  *   5. Release (~2 s)       ambience, particles and the HUD come back, control returns, and the scene's
- *                           `release(r)` opens the route.
+ *                           `release(r)` opens the route. With `peakIn: 'release'` the peak (the tune
+ *                           + the swell) comes here instead, from the scene's release (the lake: the
+ *                           stones rise after the words).
  *
  * Before it starts: while the traveller stands still in an idle Discovery's zone (its 3 s), the world
  * quiets progressively (anticipation, v1 style): the beds soften, particles slow, the vignette
@@ -35,6 +37,9 @@ import { services } from './services';
 import { settings } from './Settings';
 import type { WorldScene } from './WorldScene';
 
+/** after the last beat is fully in, this long before control returns (ms) */
+const WORDS_SETTLE_MS = 600;
+
 export type RevelationPhase = 'idle' | 'hush' | 'unfold' | 'wonder' | 'words' | 'release';
 export type RevelationEnd = 'done' | 'skipped' | 'aborted';
 
@@ -53,17 +58,24 @@ export interface RevelationScript {
   unfold: (r: RevelationRun) => Promise<unknown> | void;
   /** the tune at the peak: level (default 'soft'), pan toward world x, variant ('clearing': ends on a held G4) */
   tune?: { level?: MotifLevel; x?: number; variant?: TuneVariant };
+  /**
+   * where the peak (the tune + the swell) belongs: 'unfold' (default: the scene calls r.peak() in
+   * its unfold, or the tune plays as unfold resolves) or 'release' (the scene calls r.peak() from its
+   * release, after the words: the lake's stones; the low pad is kept for it, and the tune still
+   * plays at the end of the release if the scene never called it)
+   */
+  peakIn?: 'unfold' | 'release';
   /** Wonder length in seconds (default 3: the tune's last note settles before the words) */
   wonder?: number;
   /** the words, one entry per beat (two beats where the line has a ·) */
   words?: string[];
   /** where the words sit: 'high' (the upper sky, default) or 'centre' */
   wordsAt?: 'high' | 'centre';
-  /** seconds: each beat's fade-in (default 2.5), between beats (1.5), the hold after the last (6.5) */
+  /** seconds: each beat's fade-in (default 1.5), between beats (0.7), the hold after the last (3.5) */
   fadeIn?: number;
   gap?: number;
   hold?: number;
-  /** keep the words after `hold` until the traveller moves (control returns at the end of `hold`) */
+  /** keep the words after `hold` until the traveller moves (control has already returned) */
   holdUntilMove?: boolean;
   /** Release: open the route, let the world breathe again (control has returned; ~2 s) */
   release?: (r: RevelationRun) => Promise<unknown> | void;
@@ -194,36 +206,30 @@ export class Revelation {
       console.error(e);
     }
     if (!this.alive(token)) return this.end(token, r);
-    if (!this.peaked) r.peak();
+    if (!this.peaked && s.peakIn !== 'release') r.peak();
 
     // ---- 3. Wonder
     this.mark('wonder');
     if (!(await this.wait((s.wonder ?? 3) * 1000, token))) return this.end(token, r);
 
-    // ---- 4. Words
+    // ---- 4. Words: control returns once the last beat is in; the words then hold and fade on their own
     this.mark('words');
     this.pad?.to(0.28, 5);
     if (s.words?.length) {
-      await Promise.race([
-        ov.reveal(s.words, {
-          fadeIn: (s.fadeIn ?? 2.5) * 1000,
-          gap: (s.gap ?? 1.5) * 1000,
-          hold: Math.max(6, s.hold ?? 6.5) * 1000,
-          at: s.wordsAt,
-          until: s.holdUntilMove
-            ? () => {
-                if (!this.watchMove) {
-                  // control returns; the words stay until the traveller moves on
-                  this.watchMove = true;
-                  this.holdInput(false);
-                }
-                return this.moved || !this.alive(token);
-              }
-            : undefined,
-        }),
-        this.cut,
-      ]);
+      let shown: () => void = () => {};
+      const isShown = new Promise<void>((res) => (shown = res));
+      const words = ov.reveal(s.words, {
+        fadeIn: (s.fadeIn ?? 1.5) * 1000,
+        gap: (s.gap ?? 0.7) * 1000,
+        hold: Math.max(2.5, s.hold ?? 3.5) * 1000,
+        at: s.wordsAt,
+        onShown: () => shown(),
+        // holdUntilMove: the words stay until the traveller walks on (or the run is gone)
+        until: s.holdUntilMove ? () => this.moved || token !== this.token : undefined,
+      });
+      await Promise.race([Promise.race([isShown, words]).then(() => this.wait(WORDS_SETTLE_MS, token)), this.cut]);
       if (!this.alive(token)) return this.end(token, r);
+      if (s.holdUntilMove) this.watchMove = true;
     }
 
     // ---- 5. Release
@@ -258,10 +264,9 @@ export class Revelation {
     const ov = services.overlay;
     ov.hush(false);
     ov.setQuiet(0);
-    if (was) {
-      ov.revealClear(true);
-      ov.hideSkip();
-    }
+    // the words outlive the run (they hold and fade on their own), so always clear them
+    ov.revealClear(true);
+    if (was) ov.hideSkip();
     audio.hush(1, 0.4);
     this.hushSent = 1;
     this.quietSent = 0;
@@ -329,18 +334,28 @@ export class Revelation {
     this.frame = null;
     sc.rig.targetOffsetX = this.prevOffset;
     this.particleTarget = 1;
-    audio.hush(1, quick ? 1 : 2.6);
+    // a peak still to come (peakIn: 'release') keeps the low pad for its swell, and the beds return
+    // more slowly so the tune is heard
+    const deferred = s.peakIn === 'release' && !this.peaked && !quick && this.alive(token);
+    audio.hush(1, quick ? 1 : deferred ? 4.5 : 2.6);
     this.hushSent = 1;
-    this.pad?.stop(quick ? 1.2 : 4);
-    this.pad = null;
+    if (!deferred) {
+      this.pad?.stop(quick ? 1.2 : 4);
+      this.pad = null;
+    }
     ov.hush(false);
     sc.reofferWay();
     try {
-      await Promise.race([Promise.resolve(s.release?.(r)), token === this.token ? new Promise<void>((res) => sc.time.delayedCall(4000, res)) : Promise.resolve()]);
+      await Promise.race([Promise.resolve(s.release?.(r)), token === this.token ? new Promise<void>((res) => sc.time.delayedCall(deferred ? 5000 : 4000, res)) : Promise.resolve()]);
     } catch (e) {
       console.error(e);
     }
     if (token !== this.token) return 'aborted';
+    if (deferred) {
+      if (!this.peaked) r.peak();
+      this.pad?.stop(4);
+      this.pad = null;
+    }
     if (!quick) await this.sleep(2000, token);
     if (token !== this.token) return 'aborted';
     this.active = false;

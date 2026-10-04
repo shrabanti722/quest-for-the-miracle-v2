@@ -58,27 +58,44 @@ export interface WorldSceneData {
 
 /** NPC lines sit this far above the speaker's feet: above the Talk prompt (promptY = y − 62 / − 50). */
 const NPC_LINE_DY = { stand: 92, sit: 72 } as const;
+/** the NPC line's fade-out (overlay.css #line, ms): a line's time on screen includes it */
+const NPC_LINE_OUT = 1000;
+/** the older traveller notices the traveller (leans a little toward them) within this distance (design px) */
+const NPC_NOTICE_AT = 380;
+/** ... and taps his staff (once, a quiet "here I am") within this distance */
+const NPC_TAP_AT = 470;
+/** the slow nod before his first line: the line begins this far into it (s) */
+const NPC_NOD_LEAD = 0.6;
 
 export interface NpcOpts {
   /** 'stand' (default) or 'sit' (cross-legged on the ground, gazing up: the Silent Sky's cliff) */
   pose?: 'stand' | 'sit';
   /** accessible route: "Talk to <name>" (default LINES.olderTraveller) */
   name?: string;
-  /** he begins to speak when the traveller comes this close (design px, default 190) */
+  /** he begins to speak when the traveller comes this close (design px, default 150) */
   near?: number;
   /** ... and falls silent (to resume later) when they go this far (default 340) */
   far?: number;
-  /** seconds each line stays (default 4.5) and the pause between lines (default 1.5) */
+  /**
+   * seconds each line is on screen, its soft fade-in and fade-out included (default: by its length,
+   * ~3.4–4.6 s), and the pause between one line gone and the next (default 0.8)
+   */
   lineSeconds?: number;
   gapSeconds?: number;
-  /** he waits this long into the chapter before speaking on his own (default 2.5 s: the title first) */
+  /** his first line never begins sooner than this into the chapter (default 4 s: the title card first; his
+   *  nod may begin just before) */
   after?: number;
-  /** which way he faces before the traveller is near (default true: left, toward the trail start) */
+  /** which way he faces, always (default true: left, toward where the traveller arrives from). He never
+   *  turns: a flipped 2D sprite reads as a flip, not a turn (owner, 3 October 2026) */
   faceLeft?: boolean;
+  /** extra scale (e.g. the valley's perspective at his feet) */
+  scale?: number;
 }
 
 export interface Npc {
   img: Phaser.GameObjects.Image;
+  /** the soft neutral pool of light at his feet (noticeable, never the warm light motif) */
+  pool: Phaser.GameObjects.Image;
   x: number;
   y: number;
   lines: string[];
@@ -91,6 +108,8 @@ export interface Npc {
   next: number;
   /** seconds left on the line he is saying (0 = silent) */
   speaking: number;
+  /** the length (s) of the line he is saying */
+  lineLen: number;
   /** seconds until he may say the next line */
   pause: number;
   /** he is in the middle of saying his lines (keeps going while the traveller is within `far`) */
@@ -100,6 +119,17 @@ export interface Npc {
   /** Talk asked for the lines again */
   repeating: boolean;
   facing: 1 | -1;
+  /** he has noticed the traveller (he leans a little toward them while they are near) */
+  noticed: boolean;
+  /** seconds until the line that follows his nod (-1: none pending) */
+  pending: number;
+  /** gestures (0..1 / px), applied every frame */
+  base: number;
+  leanK: number;
+  nodK: number;
+  dip: number;
+  /** sceneTime of his last staff tap (-99: never) */
+  tapAt: number;
 }
 
 interface AutoWalk {
@@ -152,6 +182,8 @@ export abstract class WorldScene extends Phaser.Scene {
   transitioning = false;
   exitOpen = true;
   sceneTime = 0;
+  /** sceneTime when the chapter began (its title card shows then) */
+  enteredAt = 0;
   data_: WorldSceneData = {};
   protected wash!: Phaser.GameObjects.Image;
   /** the light violet vignette (the Revelation deepens it a little) */
@@ -185,6 +217,7 @@ export abstract class WorldScene extends Phaser.Scene {
     this.wayOwner = null;
     this.pausedGame = false;
     this.sceneTime = 0;
+    this.enteredAt = 0;
     this.preloaded = false;
     this.movedOnce = false;
     this.moveHintShown = false;
@@ -280,6 +313,7 @@ export abstract class WorldScene extends Phaser.Scene {
   /** Chapter entry: checkpoint, title card, screen-reader description, accessible route. */
   private enterWorld(): void {
     this.entered = true;
+    this.enteredAt = this.sceneTime;
     const ch = CHAPTERS[this.world];
     save.checkpoint(this.world);
     const ov = services.overlay;
@@ -426,30 +460,45 @@ export abstract class WorldScene extends Phaser.Scene {
 
   // ---------------------------------------------------------------- the older traveller (v2.2 §C)
   /**
-   * The older traveller at (x, y): stands (or sits, `pose: 'sit'`) aside, faces the traveller, and
-   * speaks `lines` in order as they come near (each fades in above him for ~4.5 s, a short pause
-   * between); if they walk away he falls silent and resumes later from the interrupted line. After
-   * he has said them all (or once a revelation has begun here) he speaks only when asked: Talk says
-   * the next line, or all of them again. Lines live in data/text/<world>.ts (`npc: [...]`).
+   * The older traveller at (x, y): stands (or sits, `pose: 'sit'`) aside on a soft neutral pool of
+   * light, so he is seen well before he is reached. He keeps one facing (`faceLeft`, default toward
+   * where the traveller arrives from) and never flips. Once the chapter has settled in he taps his
+   * staff (again as the traveller approaches), leans a little toward them as they come near, and when
+   * they are near (and he is on screen, after the chapter's title card) he nods slowly and speaks
+   * `lines` in order (each fades in above him, ~3.5–4.5 s by its length, a short pause between); if
+   * they walk away he falls silent and resumes later from the interrupted line. After he has said
+   * them all (or once a revelation has begun here) he speaks only when asked: Talk says the next
+   * line, or all of them again. Lines live in data/text/<world>.ts (`npc: [...]`). Reduced motion:
+   * no lean, nod or dip.
    */
   addNpc(x: number, y: number, lines: string[], opts: NpcOpts = {}): Npc {
     const pose = opts.pose ?? 'stand';
-    const scale = (TRAVELLER_HEIGHT * 1.02) / (96 * this.Q * SPRITE_OVERSAMPLE);
+    const base = ((TRAVELLER_HEIGHT * 1.02) / (96 * this.Q * SPRITE_OVERSAMPLE)) * (opts.scale ?? 1);
     const img = this.add
       .image(x, y, pose === 'sit' ? 'common:npc-sit' : 'common:npc')
       .setOrigin(0.5, 92 / 96)
-      .setScale(scale)
+      .setScale(base)
       .setDepth(50 + (y - 540) / 1000);
     // the contract draws characters facing right
     const faceLeft = opts.faceLeft ?? true;
     img.setFlipX(faceLeft);
+    const k = opts.scale ?? 1;
+    // a soft neutral pool of light on the ground around his feet (not the warm ivory light motif)
+    const pool = this.add
+      .image(x, y + 1, 'engine:softdisc')
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setTint(0xf3efe6)
+      .setScale(((pose === 'sit' ? 190 : 160) * k) / 128 / this.Q, (44 * k) / 128 / this.Q)
+      .setAlpha(0.3)
+      .setDepth(48.9);
     this.add
       .image(x, y, 'engine:shadow')
-      .setScale((pose === 'sit' ? 0.78 : 0.55) / this.Q, 0.55 / this.Q)
+      .setScale(((pose === 'sit' ? 0.78 : 0.55) * k) / this.Q, (0.55 * k) / this.Q)
       .setAlpha(0.6)
       .setDepth(49);
     const npc: Npc = {
       img,
+      pool,
       x,
       y,
       lines,
@@ -457,19 +506,27 @@ export abstract class WorldScene extends Phaser.Scene {
       name: opts.name ?? LINES.olderTraveller,
       pose,
       opts: {
-        near: opts.near ?? 190,
+        near: opts.near ?? 150,
         far: opts.far ?? 340,
-        lineSeconds: opts.lineSeconds ?? 4.5,
-        gapSeconds: opts.gapSeconds ?? 1.5,
-        after: opts.after ?? 2.5,
+        lineSeconds: opts.lineSeconds ?? 0,
+        gapSeconds: opts.gapSeconds ?? 0.8,
+        after: opts.after ?? 4,
       },
       next: 0,
       speaking: 0,
+      lineLen: 0,
       pause: 0,
       inSequence: false,
       told: false,
       repeating: false,
       facing: faceLeft ? -1 : 1,
+      noticed: false,
+      pending: -1,
+      base,
+      leanK: 0,
+      nodK: 0,
+      dip: 0,
+      tapAt: -99,
     };
     npc.zone = this.interact.add({
       id: `npc-${x}`,
@@ -477,7 +534,7 @@ export abstract class WorldScene extends Phaser.Scene {
       y,
       r: 80,
       label: LINES.verbs.talk,
-      promptY: y - (pose === 'sit' ? 50 : 62),
+      promptY: y - (pose === 'sit' ? 50 : 62) * k,
       enabled: true,
       onInteract: () => this.talk(npc),
     });
@@ -491,44 +548,106 @@ export abstract class WorldScene extends Phaser.Scene {
     const resume = npc.speaking <= 0 && npc.inSequence && npc.next < npc.lines.length;
     if (!resume && (npc.speaking <= 0 || npc.next >= npc.lines.length)) npc.next = 0;
     npc.repeating = true;
+    npc.pending = -1;
+    npc.noticed = true;
+    this.npcNod(npc, 0.6);
     this.npcSay(npc);
+  }
+
+  /** How long a line stays on screen (s): longer lines a little longer (fades included). */
+  private npcLineSeconds(npc: Npc, line: string): number {
+    if (npc.opts.lineSeconds > 0) return npc.opts.lineSeconds;
+    return Phaser.Math.Clamp(2.4 + line.length * 0.035, 3.4, 4.6);
   }
 
   private npcSay(npc: Npc): void {
     const line = npc.lines[npc.next % npc.lines.length];
     npc.next++;
-    npc.speaking = npc.opts.lineSeconds;
+    const s = this.npcLineSeconds(npc, line);
+    npc.speaking = s;
+    npc.lineLen = s;
+    npc.pending = -1;
     npc.inSequence = true;
-    const p = this.rig.worldToScreen(npc.x, npc.y - NPC_LINE_DY[npc.pose], this.game.canvas);
+    const p = this.rig.worldToScreen(npc.x, npc.y - NPC_LINE_DY[npc.pose] * (npc.base / this.npcBase()), this.game.canvas);
     services.overlay.placeLine(p.x, p.y);
-    services.overlay.npcLine(line, npc.opts.lineSeconds * 1000);
+    services.overlay.npcLine(line, Math.max(1500, s * 1000 - NPC_LINE_OUT));
     this.events.emit('npc:talk', npc, line);
+  }
+
+  /** the unscaled NPC sprite scale (lines sit higher above a larger figure) */
+  private npcBase(): number {
+    return (TRAVELLER_HEIGHT * 1.02) / (96 * this.Q * SPRITE_OVERSAMPLE);
+  }
+
+  /** A slow nod (a small bow from the feet, the way he faces; k = depth 0..1; reduced motion: none). */
+  private npcNod(n: Npc, k: number): void {
+    if (settings.data.reducedMotion) return;
+    this.tweens.add({ targets: n, nodK: k, duration: 420, ease: 'Sine.easeInOut', yoyo: true, hold: 120 });
+  }
+
+  /** He taps his staff on the ground: a small dip, a soft ring at the staff's foot, a quiet knock. */
+  private npcTap(n: Npc): void {
+    n.tapAt = this.sceneTime;
+    const reduced = settings.data.reducedMotion;
+    if (!reduced) this.tweens.add({ targets: n, dip: 1.6, duration: 130, ease: 'Sine.easeOut', yoyo: true });
+    // the staff stands at the front of the figure (+22 sprite units from the centre)
+    const sx = n.x + (n.img.flipX ? -1 : 1) * 22 * (n.base / this.npcBase()) * ((TRAVELLER_HEIGHT * 1.02) / 96);
+    if (n.pose === 'stand') {
+      const g = this.add.image(sx, n.y + 1, 'engine:ring').setBlendMode(Phaser.BlendModes.ADD).setTint(0xf6f1e6).setDepth(48.95);
+      const kk = { t: 0 };
+      const apply = () => g.setScale((((reduced ? 0.8 : 0.25 + 0.75 * kk.t) * 64) / 256 / this.Q), (((reduced ? 0.8 : 0.25 + 0.75 * kk.t) * 20) / 256 / this.Q)).setAlpha(0.55 * (1 - kk.t));
+      apply();
+      this.tweens.add({ targets: kk, t: 1, duration: 900, ease: 'Sine.easeOut', onUpdate: apply, onComplete: () => g.destroy() });
+      audio.footstep('stone', 0.32);
+    }
   }
 
   private updateNpcs(dt: number): void {
     let any = false;
     const pl = this.player;
     const canvas = this.game.canvas;
+    const reduced = settings.data.reducedMotion;
+    const sinceEntry = this.sceneTime - this.enteredAt;
     for (const n of this.npcs) {
       const sit = n.pose === 'sit';
-      n.img.setScale(n.img.scaleX, Math.abs(n.img.scaleX) * (1 + Math.sin(this.sceneTime * (sit ? 0.9 : 1.4) + n.x) * (sit ? 0.008 : 0.01)));
-      // he turns to face the traveller (not while a revelation holds the world)
+      // breathing, the lean and the nod (a slow bow from the feet, the way he faces), the staff tap's dip
+      const breathe = 1 + Math.sin(this.sceneTime * (sit ? 0.9 : 1.4) + n.x) * (sit ? 0.008 : 0.01);
+      n.img.setScale(n.base, n.base * breathe);
+      n.img.setRotation(n.facing * (n.nodK * (sit ? 0.05 : 0.075) + n.leanK * 0.03));
+      n.img.setY(n.y + n.dip);
       const dx = pl.x - n.x;
-      if (!this.revelation.quiet && Math.abs(dx) > 16 && Math.abs(dx) < 900) {
-        const f = dx > 0 ? 1 : -1;
-        if (f !== n.facing) {
-          n.facing = f;
-          n.img.setFlipX(f < 0);
-        }
-      }
       const d = Math.abs(dx) + Math.abs(pl.y - n.y) * 0.5;
       const o = n.opts;
-      const allowed = this.entered && !this.transitioning && !this.revelation.active && this.sceneTime > o.after;
+      const seen = this.inView(n.x, n.y - 30, 0.04);
+      // the pool of light breathes slowly and brightens a little while he speaks
+      const poolA = (0.26 + (reduced ? 0 : 0.04 * Math.sin(this.sceneTime * 0.9 + n.x))) * (n.speaking > 0 ? 1.25 : 1);
+      n.pool.setAlpha(n.pool.alpha + (poolA - n.pool.alpha) * Math.min(1, dt * 2));
+      const free = this.entered && !this.transitioning && !this.revelation.quiet;
+      // a quiet staff tap: once the chapter has settled in, and again as the traveller approaches
+      if (free && seen && !sit && !n.noticed && !n.told && !this.revelation.happened) {
+        if ((n.tapAt < 0 && sinceEntry > 2.6) || (d < NPC_TAP_AT && this.sceneTime - n.tapAt > 4)) this.npcTap(n);
+      }
+      // he notices the traveller and leans a little toward them while they are near (he never turns)
+      if (free && !n.noticed && d < NPC_NOTICE_AT) n.noticed = true;
+      const lean = !reduced && n.noticed && d < NPC_NOTICE_AT && Math.sign(dx) === n.facing ? 1 : 0;
+      n.leanK += (lean - n.leanK) * Math.min(1, dt * 1.2);
+
+      const allowed = this.entered && !this.transitioning && !this.revelation.active && sinceEntry > o.after - (n.inSequence ? 0 : NPC_NOD_LEAD);
+      // the line that follows his nod
+      if (n.pending >= 0) {
+        if (!allowed || d > o.far) n.pending = -1;
+        else {
+          n.pending -= dt;
+          if (n.pending < 0) this.npcSay(n);
+          any = true;
+          continue;
+        }
+      }
       if (n.speaking > 0) {
         n.speaking -= dt;
         if (!allowed || d > o.far) {
           // the traveller walked away (or the world hushed): fall silent, resume that line later
-          if (n.speaking > o.lineSeconds * 0.4) n.next = Math.max(0, n.next - 1);
+          if (n.speaking > n.lineLen * 0.45) n.next = Math.max(0, n.next - 1);
           n.speaking = 0;
           n.pause = 0.6;
           if (d > o.far) n.inSequence = false;
@@ -536,7 +655,7 @@ export abstract class WorldScene extends Phaser.Scene {
           continue;
         }
         any = true;
-        const p = this.rig.worldToScreen(n.x, n.y - NPC_LINE_DY[n.pose], canvas);
+        const p = this.rig.worldToScreen(n.x, n.y - NPC_LINE_DY[n.pose] * (n.base / this.npcBase()), canvas);
         services.overlay.placeLine(p.x, p.y);
         if (n.speaking <= 0) {
           n.speaking = 0;
@@ -553,7 +672,18 @@ export abstract class WorldScene extends Phaser.Scene {
       if (!allowed || n.pause > 0 || n.next >= n.lines.length) continue;
       // on his own only until he has said everything (or a revelation has happened here); Talk repeats
       const wants = n.repeating || (!n.told && !this.revelation.happened);
-      if (wants && d < (n.inSequence ? o.far : o.near)) this.npcSay(n);
+      if (!wants) continue;
+      if (n.inSequence && d < o.far) {
+        // the next line of the sequence, with a small nod
+        this.npcNod(n, 0.4);
+        this.npcSay(n);
+      } else if (!n.inSequence && d < o.near && seen) {
+        // he begins: a slow nod to the traveller, then his first line fades in
+        n.noticed = true;
+        this.npcNod(n, 1);
+        n.pending = reduced ? 0.3 : NPC_NOD_LEAD;
+        any = true;
+      }
     }
     this.npcQuietFor = any ? 0 : this.npcQuietFor + dt;
   }

@@ -38,9 +38,9 @@ export interface WorldLayout {
 // ------------------------------------------------------------------ layout points
 // Each world's point types + fallback values (used when layout.json is missing or
 // partial, e.g. `?art=0`). They mirror what tools/art/<world>.py writes; keep them in
-// step when a world's art changes. The mountain (a 5 px path profile) and the valley
-// (a corridor network) keep their richer defaults beside their scenes:
-// scenes/MountainScene.ts `defaultPoints()` and scenes/valley/layout.ts.
+// step when a world's art changes. The mountain (a 5 px path profile), the valley
+// (a corridor network) and the Silent Sky (v2.2: the cliff) keep their defaults beside their
+// scenes: scenes/MountainScene.ts `defaultPoints()`, scenes/valley/layout.ts, SkyScene CLIFF_DEFAULTS.
 
 export interface Span {
   x0: number;
@@ -63,7 +63,7 @@ export interface ForestPoints {
   exitMist: Pt;
 }
 export const FOREST_POINTS: ForestPoints = {
-  npc: { x: 470, y: 578 },
+  npc: { x: 780, y: 578 },
   chime: { x: 2140, y: 318 },
   tree: { x: 1975, y: 548 },
   stream: { x0: 760, x1: 1600, y: 646 },
@@ -92,44 +92,27 @@ export interface LakePoints {
   landing: Pt;
   /** the low sun's sky-layer x (the glitter on the water sits under it) */
   sunX: number;
-  /** v2.2: the older traveller, just after the entry, before the shore (under the blossom tree) */
+  /** v2.2: the older traveller, ~4 s along the shore trail, before the shore (under the blossom tree) */
   npc?: Pt;
 }
+// (v2.2 polish: the lake gained 440 px of shore trail on the left; tools/art/lake.py L_OX)
 export const LAKE_POINTS: LakePoints = {
-  shore: { x0: 360, x1: 690 },
+  shore: { x0: 800, x1: 1130 },
   waterTop: 455,
   reflectionAxisY: 455,
   stones: [
-    { x: 800, y: 602 },
-    { x: 940, y: 594 },
-    { x: 1080, y: 604 },
-    { x: 1220, y: 596 },
-    { x: 1360, y: 606 },
-    { x: 1500, y: 597 },
+    { x: 1240, y: 602 },
+    { x: 1380, y: 594 },
+    { x: 1520, y: 604 },
+    { x: 1660, y: 596 },
+    { x: 1800, y: 606 },
+    { x: 1940, y: 597 },
   ],
-  standingStone: { x: 480, y: 548 },
-  farMarker: { x: 1745, y: 556 },
-  landing: { x: 1690, y: 598 },
+  standingStone: { x: 920, y: 548 },
+  farMarker: { x: 2185, y: 556 },
+  landing: { x: 2130, y: 598 },
   sunX: 860,
-};
-
-export interface SkyPoints {
-  overlook: Pt;
-  smallOverlooks: Pt[];
-  /** sky-layer coords (fixed layer): the warm star and the foot of the horizon tree */
-  warmStar: Pt;
-  tree: Pt;
-  horizonY: number;
-}
-export const SKY_POINTS: SkyPoints = {
-  overlook: { x: 960, y: 562 },
-  smallOverlooks: [
-    { x: 520, y: 560 },
-    { x: 1420, y: 560 },
-  ],
-  warmStar: { x: 962, y: 380 },
-  tree: { x: 962, y: 446 },
-  horizonY: 448,
+  npc: { x: 720, y: 568 },
 };
 
 export interface ClearingPoints {
@@ -178,11 +161,11 @@ const DEFAULTS: Record<WorldKey, Omit<WorldLayout, 'fromFile'>> = {
     points: { ...FOREST_POINTS },
   }),
   lake: world('lake', {
-    width: 2200,
+    width: 2640,
     height: 720,
     band: [548, 640],
     spawn: { x: 140, y: 596 },
-    exit: { x: 2060 },
+    exit: { x: 2500 },
     tint: { ambient: '#ffe8ee', shadow: '#2e2a62' },
     points: { ...LAKE_POINTS },
   }),
@@ -190,8 +173,8 @@ const DEFAULTS: Record<WorldKey, Omit<WorldLayout, 'fromFile'>> = {
     width: 2600,
     height: 720,
     band: [596, 640],
-    spawn: { x: 150, y: 614 },
-    exit: { x: 2520 },
+    spawn: { x: 90, y: 618 },
+    exit: { x: 2330 },
     tint: { ambient: '#ffe6c8', shadow: '#2e2a62' },
     points: {}, // MountainScene defaultPoints()
   }),
@@ -199,25 +182,25 @@ const DEFAULTS: Record<WorldKey, Omit<WorldLayout, 'fromFile'>> = {
     width: 2500,
     height: 720,
     band: [490, 672],
-    spawn: { x: 110, y: 606 },
+    spawn: { x: 70, y: 606 },
     exit: { x: 2410 },
     tint: { ambient: '#eeeaff', shadow: '#2e2a62' },
     points: {}, // scenes/valley/layout.ts DEFAULT_POINTS
   }),
   sky: world('sky', {
-    width: 2000,
+    width: 1500,
     height: 720,
-    band: [548, 640],
-    spawn: { x: 150, y: 600 },
-    exit: { x: 1900 },
+    band: [562, 632],
+    spawn: { x: 560, y: 600 },
+    exit: { x: 99999 },
     tint: { ambient: '#f6e6ee', shadow: '#2e2a62' },
-    points: { ...SKY_POINTS },
+    points: {}, // v2.2 the cliff: SkyScene CLIFF_DEFAULTS
   }),
   clearing: world('clearing', {
     width: 1800,
     height: 720,
     band: [548, 626],
-    spawn: { x: 160, y: 598 },
+    spawn: { x: 768, y: 596 },
     exit: { x: 99999 },
     tint: { ambient: '#ffe8d6', shadow: '#2e2a62' },
     points: { ...CLEARING_POINTS },

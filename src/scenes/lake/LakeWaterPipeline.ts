@@ -5,7 +5,9 @@
  * water). `strength` (0..1) is the water's disturbance: at 1 the reflection breaks into
  * shimmering horizontal bands and point stars smear into glints (the reflected star line
  * becomes unreadable); at 0 it is nearly glass. `rings` are expanding ripple rings
- * (screen uv + radius + amplitude) from footsteps and Touch the water.
+ * (screen uv + radius + amplitude) from footsteps and Touch the water. `speed` scales how fast the
+ * chop moves (a dying breeze slows it) and `rest` is the residual chop of calm water (0: a perfectly
+ * still mirror).
  *
  * uv is screen space of the full canvas; `top` / `bottom` are the water band in the same
  * space and `flipY` says whether uv.y grows downward (set once from the renderer).
@@ -23,6 +25,7 @@ precision mediump float;
 uniform sampler2D uMainSampler;
 uniform float uTime;
 uniform float uStrength;
+uniform float uRest;
 uniform float uTop;
 uniform float uBottom;
 uniform vec2 uRes;
@@ -34,7 +37,7 @@ void main() {
   vec2 px = uv * uRes;
   float d = clamp((uv.y - uTop) / (uBottom - uTop), 0.0, 1.0);   // 0 far edge .. 1 nearest
   float s = uStrength;
-  float amp = (0.05 + s) * (0.25 + d * 0.95);
+  float amp = (uRest + s) * (0.25 + d * 0.95);
   float t = uTime;
   // chop: horizontal bands that slide against each other (finer far away)
   float fy = px.y * mix(1.4, 0.55, d);
@@ -64,7 +67,7 @@ void main() {
   vec4 blur = (c + l1 + r1 + l2 + r2) / 5.0;
   c = mix(c, blur, clamp(s * 1.2, 0.0, 0.85));
   // crest glints, warmer near the sunset band
-  float glint = smoothstep(0.9, 1.0, b1 * b2) * (0.12 + s * 0.4) * c.a;
+  float glint = smoothstep(0.9, 1.0, b1 * b2) * (uRest * 2.4 + s * 0.4) * c.a;
   c.rgb += glint * mix(vec3(1.0, 0.86, 0.72), vec3(0.7, 0.8, 1.0), d) * 0.22;
   gl_FragColor = c;
 }
@@ -72,6 +75,10 @@ void main() {
 
 export class LakeWaterPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeline {
   strength = 0.5;
+  /** how fast the chop moves (1 = a breeze; slower as it dies) */
+  speed = 1;
+  /** the residual chop of calm water (0.05 = nearly glass, 0 = a perfectly still mirror) */
+  rest = 0.05;
   top = 0.6;
   bottom = 1;
   /** freeze the animation (reduced motion) */
@@ -85,9 +92,10 @@ export class LakeWaterPipeline extends Phaser.Renderer.WebGL.Pipelines.PostFXPip
   }
 
   override onPreRender(): void {
-    if (!this.frozen) this.t += this.game.loop.delta / 1000;
+    if (!this.frozen) this.t += (this.game.loop.delta / 1000) * this.speed;
     this.set1f('uTime', this.t);
     this.set1f('uStrength', this.strength);
+    this.set1f('uRest', this.rest);
     this.set1f('uTop', this.top);
     this.set1f('uBottom', this.bottom);
     this.set2f('uRes', this.renderer.width, this.renderer.height);
