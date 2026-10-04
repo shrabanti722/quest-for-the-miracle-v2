@@ -25,6 +25,8 @@ export const VALLEY_TEXT = {
 
   // screen-reader scene notes
   srPeel: 'A pale copy of you steps out of you and hurries on into the fog.',
+  srLoopFirst: 'The fog closes in, and you are back at the split stone with the white flower.',
+  srQuiet: 'One more pale copy steps out of you. It walks slowly to the flat rock beside the stone and sits down there, still, with a steady light.',
   srLoop: 'The fog closes in, and you are back at the split stone with the white flower. The ground around the seated figure is clearer now.',
   srOpen:
     'The seated figure turns to you and its light becomes yours. The fog lifts from where you sit: below the stone, rock ledges lead down to a small path and stepping stones across the stream. The other figures stop and turn toward the light.',

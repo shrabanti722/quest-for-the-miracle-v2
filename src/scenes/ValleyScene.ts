@@ -5,8 +5,8 @@
  * A lit valley under the cosmic-day sky, filled with soft luminous fog (periwinkle-ivory,
  * never grey). v1's visibility pocket travels with the traveller (wider when they stand
  * still, smaller while they walk). At the centre a split standing stone (two plain
- * weathered slabs) with one white flower; beside it, on a flat rock, a quiet figure: a
- * steady light glimpsed in the fog. Paths run on from the stone into the fog.
+ * weathered slabs) with one white flower. Paths run on from the stone into the fog. After the
+ * first loop, a quiet figure sits beside the stone on a flat rock: a steady light in the fog.
  *
  *   entrance     the older traveller (v2.2 §C) stands beside the path at the valley mouth, seen
  *                ahead from the spawn (~3 s of walking), before the fog (it lies thin up to him and
@@ -23,10 +23,16 @@
  *                closes in to white with a soft whoosh, and the traveller is back at the
  *                stone with the white flower, facing it as when they first arrived (no lost
  *                progress, no reprimand); the copies step out of them again and go off the
- *                same ways. First loop: "This stone again." Second loop: the quiet figure is
- *                clearer and pulses, Sit and Show the way are offered.
- *                Each loop clears a little more ground around the quiet figure; further
- *                loops never get harder
+ *                same ways. First loop: "This stone again.", and the quiet figure appears
+ *                (owner, 4 October 2026: only once the loop is clear; before it there is no
+ *                figure, no light, no Sit, no stillness trigger, no hint or Show the way and no
+ *                Sit on the accessible route): one more pale copy steps out of the traveller,
+ *                walks slowly to the flat rock beside the stone and sits down there, its steady
+ *                light rising (reduced motion: it fades in on the rock); from then on Sit is
+ *                offered. Second loop: the quiet figure is clearer and pulses, the hint and
+ *                Show the way are offered. Each loop clears a little more ground around the
+ *                quiet figure; further loops never get harder. (A reload before the valley is
+ *                solved starts it fresh: the loop count is not saved.)
  *   realization  Sit beside the quiet figure (or 3 s of stillness in the seat zone, or Show
  *                the way): the Revelation 'valley-path' (core/Revelation.ts, docs/CHANGES-v2.2.md
  *                §A/§D), v1's drama slowed into its five phases:
@@ -44,7 +50,8 @@
  *     Words          "Not every thought is a path." fades in alone (2.5 s), held ≥ 6.5 s and
  *                    then until the traveller moves on (control returns after the hold)
  *     Release ~2 s   the copies drift on, fainter (they never vanish); their footsteps, the
- *                    wind and the stream return; the fourth path and the exit are open
+ *                    wind and the stream return; the fourth path and the exit (to the mountain,
+ *                    the journey's next chapter) are open
  *                Reduced motion: no camera move, turn, drift, bloom growth, rings or wave: the
  *                same beats as dissolves at the same pacing (the fog thins in place).
  *
@@ -168,7 +175,7 @@ export class ValleyScene extends WorldScene {
   private P!: ValleyPoints;
   private net!: WalkNet;
   private fog!: ValleyFog;
-  private fogState: FogState = { lift: 0, wave: 0, waveAt: { x: 0, y: 0 }, patch: 40, pocket: 110, press: 0, cover: 0 };
+  private fogState: FogState = { lift: 0, wave: 0, waveAt: { x: 0, y: 0 }, patch: 0, pocket: 110, press: 0, cover: 0 };
   /** the whiteout of a loop (over everything but the HUD) */
   private veil!: Phaser.GameObjects.Image;
   private trailG!: Phaser.GameObjects.Graphics;
@@ -206,7 +213,15 @@ export class ValleyScene extends WorldScene {
   private looping = false;
   private seated = false;
   private hop = 0;
-  private quietVis = 0.5;
+  private quietVis = 0;
+  /** the quiet figure has sat down beside the stone (after the first loop): Sit is offered */
+  private quietHere = false;
+  /** it is stepping out of the traveller and walking to its rock */
+  private quietComing = false;
+  /** the fog's pocket around it while it walks (handed over to the patch as it sits) */
+  private quietPocket = { v: 0 };
+  /** its steady light (the pool, the ground glow, the light in the fog) rising as it sits */
+  private quietLightK = { v: 0 };
   /** 1 = the entrance's thin fog (around the older traveller); it closes once the stone is seen */
   private entryK = 1;
   /** the copies' footsteps (the Hush lets them fall away) */
@@ -245,7 +260,11 @@ export class ValleyScene extends WorldScene {
     this.looping = false;
     this.seated = false;
     this.hop = 0;
-    this.quietVis = 0.5;
+    this.quietVis = 0;
+    this.quietHere = false;
+    this.quietComing = false;
+    this.quietPocket = { v: 0 };
+    this.quietLightK = { v: 0 };
     this.entryK = 1;
     this.stepK = { v: 1 };
     this.fogRate = { v: 1 };
@@ -257,7 +276,7 @@ export class ValleyScene extends WorldScene {
     this.flash = { v: 0 };
     this.hintAway = -1;
     this.lastBeckon = new Map();
-    this.fogState = { lift: 0, wave: 0, waveAt: { x: 0, y: 0 }, patch: 40, pocket: 110, press: 0, cover: 0 };
+    this.fogState = { lift: 0, wave: 0, waveAt: { x: 0, y: 0 }, patch: 0, pocket: 110, press: 0, cover: 0 };
   }
 
   override create(): void {
@@ -322,14 +341,14 @@ export class ValleyScene extends WorldScene {
       .setTint(0x8fc2ff)
       .setScale(2.2 / Q, 0.7 / Q)
       .setDepth(46.05)
-      .setAlpha(0.1);
+      .setAlpha(0);
     this.quietGround = this.add
       .image(P.quiet.x - 4, P.quiet.y - 4, 'common:orb')
       .setBlendMode(Phaser.BlendModes.ADD)
       .setTint(0xcfe6ff)
       .setScale(2.2 / Q, 0.7 / Q)
       .setDepth(46.1)
-      .setAlpha(0.1);
+      .setAlpha(0);
     // ...and glimpsed through the fog from afar
     this.quietLight = this.add
       .image(P.quiet.x - 2, P.quiet.y - QUIET_LIFT - 22, 'common:orb')
@@ -337,7 +356,7 @@ export class ValleyScene extends WorldScene {
       .setTint(0xdff3ff)
       .setScale(1.0 / Q)
       .setDepth(96)
-      .setAlpha(0.15);
+      .setAlpha(0);
 
     // the fog over the land and the figures, under the foreground; the loop's whiteout over all
     this.fog = new ValleyFog(this, Q, corridorPts(P, 'true'), this.layout.width, P.crossing.x0, 95);
@@ -389,7 +408,8 @@ export class ValleyScene extends WorldScene {
       showWayAfter: 20,
       nearPad: 300,
       assistAt: { x: seat.x, y: seat.y },
-      ready: () => !this.looping,
+      // (only once the quiet figure sits beside the stone, after the first loop)
+      ready: () => !this.looping && this.quietHere,
       onProgress: (t) => (this.stillT = t),
       onStart: () => this.openPath(),
       onComplete: () => {
@@ -398,6 +418,10 @@ export class ValleyScene extends WorldScene {
       },
       restore: () => this.restoreOpen(),
     });
+    // until the quiet figure is there (the first loop) the realization is not offered at all: no
+    // Sit, stillness, hint, Show the way, Help or anticipation (the Discovery joins the scene's
+    // list in quietSits()); a solved valley keeps it, for the restore
+    if (this.discovery.state === 'idle') this.discoveries = this.discoveries.filter((d) => d !== this.discovery);
 
     // after the path is open: sit again on the flat rock (optional, no effect on progress)
     this.interact.add({
@@ -425,6 +449,7 @@ export class ValleyScene extends WorldScene {
       },
       {
         label: VALLEY_TEXT.sitBeside.replace(/\.$/, ''),
+        when: () => this.quietHere || this.discovery.state !== 'idle',
         run: async () => {
           if (metric(this.player, seat) > 110) await this.autoWalkTo(seat.x, seat.y);
           if (this.discovery.state === 'idle') this.discovery.start('verb');
@@ -432,7 +457,7 @@ export class ValleyScene extends WorldScene {
         },
       },
       {
-        label: LINES.continueTo(CHAPTERS.sky.to),
+        label: LINES.continueTo(CHAPTERS[this.next ?? 'mountain'].to),
         when: () => this.exitOpen && !this.transitioning,
         run: () => this.autoWalkTo(this.layout.exit.x + 60),
       },
@@ -516,9 +541,10 @@ export class ValleyScene extends WorldScene {
     this.movers = [h, r, u];
     // they begin inside the traveller (restoreOpen() lets them out, spread along their loops)
     for (const m of this.movers) m.absorb();
+    // the quiet one is not there until the first loop (quietAppears)
     this.quiet = new Double(this, 'quiet', P.quiet, [], Q);
     this.quiet.lift = QUIET_LIFT;
-    this.quiet.alpha = 0.5;
+    this.quiet.alpha = 0;
     this.quiet.glowLevel = 0.26;
   }
 
@@ -678,7 +704,7 @@ export class ValleyScene extends WorldScene {
 
   private onTap(p: NetPt): NetPt {
     // a tapped figure gets a brief observation (never required)
-    const all = [...this.movers, this.quiet].filter((d) => !d.inside && d.alpha > 0.05);
+    const all = [...this.movers, ...(this.quietHere ? [this.quiet] : [])].filter((d) => !d.inside && d.alpha > 0.05);
     const hit = all.find((d) => d.contains(p.x, p.y));
     if (hit) this.observe(hit);
     const q = this.net.constrain(p.x, p.y);
@@ -767,8 +793,9 @@ export class ValleyScene extends WorldScene {
     this.rig.snapTo(pl.x);
     this.parallax.update(this.rig.D);
     this.stillness.reset();
-    // the copies are back inside the traveller
+    // the copies are back inside the traveller (the quiet one, if still on its way, is on its rock)
     for (const m of this.movers) m.absorb();
+    if (this.quietComing) this.quietSits(true);
     this.fogState.press = 0;
     this.fogState.pocket = 90;
     this.loops++;
@@ -789,13 +816,15 @@ export class ValleyScene extends WorldScene {
     if (this.opened) return;
     const reduced = settings.data.reducedMotion;
     this.flowerPulse();
-    services.overlay.describe(VALLEY_TEXT.srLoop);
+    services.overlay.describe(this.loops === 1 ? VALLEY_TEXT.srLoopFirst : VALLEY_TEXT.srLoop);
     if (this.loops === 1) {
       // "This stone again." — a quiet observation above the traveller
       this.say(VALLEY_TEXT.loop, () => ({ x: this.player.x, y: this.player.y - 96 * depthScale(this.player.y) }), 3400);
+      // ...and now that the loop is clear, the quiet one steps out and goes to sit by the stone
+      this.time.delayedCall(reduced ? 900 : 500, () => this.quietAppears());
     }
-    // a little more ground clears around the quiet figure with every loop
-    this.lightRing(this.P.quiet.x, this.P.quiet.y - 6, reduced ? 3 : 6, 3200, 46.2, 0xdcecff).setAlpha(0.22);
+    // a little more ground clears around the quiet figure with every loop (the first: as it sits)
+    if (this.quietHere) this.lightRing(this.P.quiet.x, this.P.quiet.y - 6, reduced ? 3 : 6, 3200, 46.2, 0xdcecff).setAlpha(0.22);
     if (this.loops >= 2) {
       // the quiet figure is clearer and pulses; offer Sit and Show the way
       services.overlay.hint(VALLEY_TEXT.sitBeside);
@@ -803,6 +832,69 @@ export class ValleyScene extends WorldScene {
       this.discovery.noteLoop();
       this.pulseTimer = Math.min(this.pulseTimer, 1.4);
     }
+  }
+
+  /**
+   * After the first loop: one more pale copy steps out of the traveller (the breath, the shimmer),
+   * walks slowly to the flat rock beside the stone and sits down there (quietSits). Reduced motion:
+   * it simply fades in on its rock.
+   */
+  private quietAppears(): void {
+    if (this.quietHere || this.quietComing || this.opened || !this.sys.isActive()) return;
+    const P = this.P;
+    const pl = this.player;
+    const q = this.quiet;
+    const reduced = settings.data.reducedMotion;
+    services.overlay.describe(VALLEY_TEXT.srQuiet);
+    if (reduced) {
+      q.peel({ x: P.quiet.x, y: P.quiet.y }, 1, [], 0, true);
+      q.lift = QUIET_LIFT;
+      this.quietVis = 0;
+      this.quietSits(false);
+      return;
+    }
+    this.quietComing = true;
+    const from = { x: pl.x, y: pl.y };
+    // along the path in front of the stone, then up onto its rock (slower than the others: unhurried)
+    const near = this.net.constrain(P.seat.x + 18, P.seat.y);
+    q.walking = true;
+    q.lift = 0;
+    q.glowLevel = 0.3;
+    q.peel(from, pl.facing || 1, [this.via(from, near, 74), { kind: 'walk', pts: [{ x: P.quiet.x, y: P.quiet.y }], speed: 48 }], 0, false);
+    q.alpha = 0.86;
+    this.quietPocket.v = 1;
+    audio.play('sfx', peelBreath(0));
+    this.lightRing(pl.x, pl.y - 24 * depthScale(pl.y), 1.5, 900, 60, 0xd6ecff).setAlpha(0.42);
+  }
+
+  /** The quiet one sits on its rock and stays; its steady light rises and Sit is offered. */
+  private quietSits(now: boolean): void {
+    const P = this.P;
+    const q = this.quiet;
+    const reduced = settings.data.reducedMotion;
+    this.quietComing = false;
+    this.quietHere = true;
+    q.walking = false;
+    q.x = P.quiet.x;
+    q.y = P.quiet.y;
+    q.facing = 1;
+    if (now || reduced) {
+      q.lift = QUIET_LIFT;
+      q.born = 1;
+      this.quietPocket.v = 0;
+    } else {
+      // settling onto the rock: a soft brightening as it sits, the fog's pocket handed to the patch
+      q.shimmer(0.75);
+      this.tweens.add({ targets: q, lift: QUIET_LIFT, duration: 520, ease: 'Sine.easeOut' });
+      this.tweens.add({ targets: this.quietPocket, v: 0, duration: 2600, ease: 'Sine.easeInOut' });
+      this.fogState.patch = Math.max(this.fogState.patch, 30);
+    }
+    this.quietVis = now ? Math.max(this.quietVis, 0.5) : q.alpha;
+    this.tweens.add({ targets: this.quietLightK, v: 1, duration: now ? 300 : 1800, ease: 'Sine.easeInOut' });
+    this.lightRing(P.quiet.x, P.quiet.y - 6, reduced ? 3 : 6, 3200, 46.2, 0xdcecff).setAlpha(0.22);
+    // from now on the realization is offered (Sit, stillness beside it; the hint and Show the way
+    // follow their timers, or the second loop)
+    if (!this.discoveries.includes(this.discovery)) this.addDiscovery(this.discovery);
   }
 
   /** The white flower answers softly (first arrival and every return): the loop's landmark. */
@@ -1171,20 +1263,25 @@ export class ValleyScene extends WorldScene {
     // the quiet figure: faint at first, clearer with each loop and as the traveller comes near
     const d = metric(pl, P.quiet);
     const near = Phaser.Math.Clamp(1 - (d - 60) / 300, 0, 1);
-    if (!this.opened) {
-      const target = Math.min(1, [0.5, 0.66, 0.8, 0.88][Math.min(3, this.loops)] + 0.16 * near + 0.1 * this.stillT);
+    // (not there at all before the first loop; walking to its rock, it is seen like the other copies)
+    if (!this.opened && !this.quietComing) {
+      const target = this.quietHere ? Math.min(1, [0.5, 0.66, 0.8, 0.88][Math.min(3, this.loops)] + 0.16 * near + 0.1 * this.stillT) : 0;
       this.quietVis += (target - this.quietVis) * Math.min(1, dt * (reduced ? 4 : 0.9));
       this.quiet.alpha = this.quietVis;
+      const lk = this.quietLightK.v;
       const gsx = (1.6 + 1.6 * this.quietVis) / this.Q;
       const gsy = (0.5 + 0.45 * this.quietVis) / this.Q;
-      this.quietPool.setAlpha(0.1 + 0.32 * this.quietVis).setScale(gsx * 1.08, gsy * 1.1);
-      this.quietGround.setAlpha(0.12 + 0.4 * this.quietVis).setScale(gsx * 0.8, gsy * 0.8);
+      this.quietPool.setAlpha((0.1 + 0.32 * this.quietVis) * lk).setScale(gsx * 1.08, gsy * 1.1);
+      this.quietGround.setAlpha((0.12 + 0.4 * this.quietVis) * lk).setScale(gsx * 0.8, gsy * 0.8);
       const breathe = reduced ? 1 : 1 + 0.06 * Math.sin(this.sceneTime * 1.1);
-      this.quietLight.setAlpha((0.22 - 0.15 * near) * (0.6 + 0.4 * this.quietVis) * (1 - fs.cover)).setScale(((0.9 + 0.4 * this.quietVis) * breathe) / this.Q);
-      // each loop clears a little more ground around it
-      const patch = 46 + 30 * Math.min(4, this.loops) + 26 * near + 34 * this.stillT;
+      this.quietLight.setAlpha((0.22 - 0.15 * near) * (0.6 + 0.4 * this.quietVis) * (1 - fs.cover) * lk).setScale(((0.9 + 0.4 * this.quietVis) * breathe) / this.Q);
+      // each loop clears a little more ground around it (none before it is there)
+      const patch = this.quietHere ? 46 + 30 * Math.min(4, this.loops) + 26 * near + 34 * this.stillT : 0;
       fs.patch += (patch - fs.patch) * Math.min(1, dt * (reduced ? 4 : 0.7));
     }
+
+    // the quiet one reaches its rock and sits
+    if (this.quietComing && this.quiet.walked) this.quietSits(false);
 
     // after the second loop the quiet figure visibly pulses now and then (v2.2: no tune here)
     if (!this.opened && this.loops >= 2 && !this.looping) {
@@ -1230,6 +1327,8 @@ export class ValleyScene extends WorldScene {
       const a = this.opened ? inFog + (0.45 * m.alpha - inFog) * fs.lift : inFog;
       if (a > 0.02) figures.push({ x: m.x, y: m.y, k: m.k, a });
     }
+    // the quiet one walking to its rock is seen like the other copies (its pocket fades as it sits)
+    if (this.quietPocket.v > 0.01) figures.push({ x: this.quiet.x, y: this.quiet.y, k: this.quiet.k, a: 0.78 * this.quietPocket.v * this.quiet.born });
     // the older traveller stands in the entrance's thin fog, clear enough to be seen
     if (this.entryK > 0.02) figures.push({ x: this.npc.x, y: this.npc.y, k: 1.15, a: 0.7 * this.entryK });
     env.vis = 1;

@@ -17,18 +17,19 @@
  *   - Discovery 'forest-chime' (3 s still in the chime clearing, Listen, or Show the way). While
  *     the traveller stands there the world quiets (the shared anticipation) and the chime stirs
  *     before it is touched. Then the Revelation (core/Revelation.ts, docs/CHANGES-v2.2.md §D):
- *       Hush    2 s     the HUD, beds and particles go quiet; the camera frames the chime and the
+ *       Hush    1.5 s   the HUD, beds and particles go quiet; the camera frames the chime and the
  *                       exit mist beyond it (the world's right end)
- *       Unfold  ~8.6 s  the chime swings (~0.6 Hz, a wider arc) and rings: every turn strikes the
- *                       tubes (a rod or two, a pulse of light) and sends a golden ring of light east;
- *                       a large soft sphere of golden light swells around the chime (golden glints
- *                       on the tubes); each ring that reaches the exit mist makes it billow and roll
- *                       back a step (a soft whoosh) until the way is open and the ribbon streams
- *                       along it (~5 s); then the seven cyan fireflies gather ONE BY ONE into the
- *                       constellation (0.48 s apart, 1.3 s glides; a faint gold edge inside the sphere)
- *       peak    ~8.1 s  the constellation glows, the sphere opens fullest, two more golden rings, the
+ *       Unfold  ~4.4 s  (owner, 4 October 2026: the chiming a third shorter, not too short) the
+ *                       chime swings (~0.6 Hz, a wider arc) and rings: three strikes (a rod or two, a
+ *                       pulse of light), each sending a golden ring of light east (they overlap); the
+ *                       large soft sphere of golden light swells around the chime AS the rings roll
+ *                       the exit mist back (each ring that reaches it makes it billow and roll back a
+ *                       third, a soft whoosh) until the way is open and the ribbon streams along it
+ *                       (~3.5 s); from 0.9 s the seven cyan fireflies gather one by one into the
+ *                       constellation (0.3 s apart, 1 s glides; a faint gold edge inside the sphere)
+ *       peak    ~3.9 s  the constellation glows, the sphere opens fullest, one more golden ring, the
  *                       tune (r.peak())
- *       Wonder  2.5 s   it holds and breathes
+ *       Wonder  2 s     it holds and breathes
  *       Words           "Some things are heard only" · "when everything else becomes quiet."
  *       Release         the fireflies drift apart, the golden sphere settles into a warm glow that
  *                       lingers around the chime; the way is open
@@ -63,8 +64,12 @@ const GOLD = 0xffe7a0;
 const GOLDEN = 0xffd27a;
 const SPHERE_REST = 0.3;
 /** golden rings sent out by the chime's strikes, and how many reaching the mist roll it fully back */
-const STRIKE_RINGS = 7;
-const MIST_STEPS = 5;
+const STRIKE_RINGS = 3;
+const MIST_STEPS = 3;
+/** the unfold's beats (ms from its start): the fireflies begin to gather, 0.3 s apart, 1 s glides */
+const GATHER_AT = 900;
+const GATHER_STEP = 300;
+const GATHER_GLIDE = 1000;
 
 /** Seven points (relative to the chime's tubes) — a dipper whose bowl lies east, toward the exit. */
 const CONSTELLATION: Pt[] = [
@@ -387,23 +392,23 @@ export class ForestScene extends WorldScene {
     const c = this.chime.centre;
     return this.revelation.run({
       id: 'forest-chime',
-      hush: 2,
+      hush: 1.5,
       // the chime and the sky east of it, where the constellation forms
       frame: { x: this.chime.x + 170 },
       sr: FOREST_TEXT.srChime,
       tune: { x: c.x },
       unfold: (r) => this.unfoldChime(r),
-      wonder: 2.5,
+      wonder: 2,
       words: FOREST_TEXT.words,
       release: (r) => this.releaseChime(r),
     });
   }
 
   /**
-   * Unfold (~8.2 s to the peak): the chime swings and rings; every turn of the swing strikes the tubes
-   * and sends a golden ring of light out toward the exit mist while a large soft sphere of golden
-   * light swells around the chime; each ring that reaches the mist makes it billow and roll back a
-   * step (a soft whoosh), until the way is open and the ribbon streams along it; then the fireflies
+   * Unfold (~3.9 s to the peak): the chime swings and rings; each of its first three strikes sends a
+   * golden ring of light out toward the exit mist while the large soft sphere of golden light swells
+   * around the chime, together; each ring that reaches the mist makes it billow and roll back a third
+   * (a soft whoosh), until the way is open and the ribbon streams along it; meanwhile the fireflies
    * gather one by one into the constellation (the peak: the tune). Reduced motion: no moving rings;
    * the sphere fades in, the mist thins in place step by step, the fireflies dissolve into place.
    */
@@ -413,11 +418,12 @@ export class ForestScene extends WorldScene {
     const pan = this.panTo(c.x);
     // the chime begins to swing and ring; its soft glow rises
     this.chime.ringing = true;
-    this.tweens.add({ targets: this.chime, swing: 1, duration: reduced ? 600 : 1100, ease: 'Sine.easeInOut' });
-    this.chime.glowTo(0.5, 1800);
+    this.tweens.add({ targets: this.chime, swing: 1, duration: reduced ? 500 : 700, ease: 'Sine.easeInOut' });
+    this.chime.glowTo(0.5, 1400);
     this.flies.forEach((f) => (f.a = Math.max(f.a, 0.7)));
-    // the golden sphere swells with the first strikes (reduced motion: a static fade-in)
-    r.at(350, () => this.chime.sphereTo(0.62, reduced ? 1800 : 1500, 'Sine.easeOut'));
+    // the golden sphere swells with the first strikes, as their rings roll the mist back (reduced
+    // motion: a static fade-in)
+    this.chime.sphereTo(0.62, reduced ? 1500 : 1400, 'Sine.easeOut');
     // every strike: a rod or two, the chime pulses, a golden ring travels toward the mist
     let rings = 0;
     this.chime.onStrike = (n) => {
@@ -425,28 +431,27 @@ export class ForestScene extends WorldScene {
       audio.play('sfx', chimeStrike(pan, n));
       if (rings < STRIKE_RINGS) this.strikeRing(rings++, reduced);
     };
-    // the fireflies gather one by one into the constellation (its bowl toward the exit), as the
-    // last rings roll the mist away
-    const g0 = 3800;
-    const step = 480;
-    const glide = 1300;
+    // the fireflies gather one by one into the constellation (its bowl toward the exit), while the
+    // rings roll the mist away
+    const g0 = GATHER_AT;
+    const step = GATHER_STEP;
+    const glide = GATHER_GLIDE;
     GATHER.forEach((idx, k) => r.at(g0 + k * step, () => this.gather(idx, glide, reduced)));
     // (the sphere eases a little as they gather, so the stars read against it)
-    r.at(g0 - 200, () => this.chime.sphereTo(0.5, 1600));
+    r.at(g0 + 900, () => this.chime.sphereTo(0.5, 1200));
     const ok = await r.wait(g0 + (GATHER.length - 1) * step + glide + 150);
     this.chime.ringing = false;
     this.chime.onStrike = null;
     if (!ok) return;
-    // the peak: the whole shape glows, the golden sphere opens to its fullest and spreads two more
-    // slow golden rings, a second slow ring, the tune
-    this.tweens.add({ targets: this.glowK, v: 1, duration: 1600, ease: 'Sine.easeInOut' });
+    // the peak: the whole shape glows, the golden sphere opens to its fullest and spreads one more
+    // slow golden ring, the tune
+    this.tweens.add({ targets: this.glowK, v: 1, duration: 1400, ease: 'Sine.easeInOut' });
     const mid = this.constellationAt(3);
-    this.chime.sphereTo(0.9, 1400);
-    this.ring(mid.x, mid.y, 520, 0xe6fbff, 0.45, 6000);
+    this.chime.sphereTo(0.9, 1200);
+    this.ring(mid.x, mid.y, 520, 0xe6fbff, 0.45, 5000);
     if (!reduced) {
       const g = this.chime.centre;
-      this.ring(g.x, g.y, 640, GOLDEN, 0.4, 6800);
-      r.at(1600, () => this.ring(g.x, g.y, 600, GOLDEN, 0.3, 6400));
+      this.ring(g.x, g.y, 640, GOLDEN, 0.4, 5600);
     }
     // (the mist is surely open by now)
     if (this.mistK < 1) this.rollMist(1, 1600, false);
@@ -464,13 +469,14 @@ export class ForestScene extends WorldScene {
     const mx = this.P.exitMist.x;
     const push = () => {
       if (this.mistK >= 1) return;
-      this.rollMist(Math.min(1, this.mistK + 1 / MIST_STEPS), reduced ? 900 : 1300, true);
+      const k = this.mistK + 1 / MIST_STEPS;
+      this.rollMist(k > 0.99 ? 1 : k, reduced ? 900 : 1300, true);
       audio.play('sfx', mistRoll(this.panTo(mx), 0.028));
       if (!reduced) this.mistPuff(mx - 90 + this.mistK * 140, this.P.exitMist.y - 40);
     };
     if (reduced) {
       this.ring(c.x, c.y, 200, GOLDEN, 0.35, 1);
-      this.time.delayedCall(900, push);
+      this.time.delayedCall(650, push);
       return;
     }
     const img = this.add.image(c.x, c.y, 'engine:ring').setBlendMode(Phaser.BlendModes.ADD).setTint(GOLDEN).setDepth(58);
@@ -488,7 +494,7 @@ export class ForestScene extends WorldScene {
       }
     };
     apply();
-    this.tweens.add({ targets: k, t: 1, duration: 2200, ease: 'Sine.easeOut', onUpdate: apply, onComplete: () => img.destroy() });
+    this.tweens.add({ targets: k, t: 1, duration: 1700, ease: 'Sine.easeOut', onUpdate: apply, onComplete: () => img.destroy() });
   }
 
   /** The exit mist rolls back to `k` (0 veiled … 1 open): east and thinner; a billow on each step. */

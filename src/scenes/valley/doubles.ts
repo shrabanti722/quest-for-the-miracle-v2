@@ -7,7 +7,9 @@
  *   hurried    moves ahead, pauses to beckon, hurries again (a quick, gentle particle stream)
  *   returning  walks back along the entry path; its trail bends back toward the stone
  *   uncertain  starts along a branch, stops, chooses another (short overlapping arcs)
- *   quiet      sits beside the stone and does not beckon (steady light, clear ground)
+ *   quiet      sits beside the stone and does not beckon (steady light, clear ground). It is not
+ *              there at first (v2.3): after the first loop it steps out of the traveller like the
+ *              others (`walking` + `peel()` with a lead-in to its rock), walks there and sits
  *
  * The moving ones come out of the traveller (v1): a double starts `inside` (invisible),
  * and `peel()` lets it step out of the traveller's own body (fading in with a brief
@@ -222,6 +224,8 @@ export class Double {
   turnK = 1;
   /** stopped by the realization: stands and faces `haltX` */
   halted = false;
+  /** the quiet one walking its lead-in to the rock (it sits once `walked`; v2.3) */
+  walking = false;
   private haltX = 0;
   /** a brief brightening of the outline as it steps out of the traveller */
   private flash = 0;
@@ -318,6 +322,16 @@ export class Double {
     return this.lead[0] ?? this.script[this.si];
   }
 
+  /** the lead-in has been walked (the quiet one has reached its rock) */
+  get walked(): boolean {
+    return this.lead.length === 0;
+  }
+
+  /** a brief brightening of the outline (the quiet one settling onto its rock) */
+  shimmer(k = 0.7): void {
+    this.flash = Math.max(this.flash, k);
+  }
+
   get beckoning(): boolean {
     const s = this.step;
     return !this.inside && !this.halted && !!s && s.kind === 'pause' && s.act === 'beckon';
@@ -395,14 +409,18 @@ export class Double {
     if (this.halted) {
       this.moving = false;
       if (Math.abs(this.haltX - this.x) > 4) this.facing = Math.sign(this.haltX - this.x);
-    } else if (this.kind !== 'quiet') this.advance(dt, env);
+    } else if (this.kind !== 'quiet' || this.walking) this.advance(dt, env);
     this.draw(dt, env);
     this.updateSparks(dt, env);
   }
 
   private advance(dt: number, env: DoubleEnv): void {
     const step = this.step;
-    if (!step) return;
+    if (!step) {
+      // (the quiet one: its lead-in is walked and it has no script)
+      this.moving = false;
+      return;
+    }
     if (step.kind === 'pause') {
       this.moving = false;
       this.stepT += dt;
@@ -489,7 +507,7 @@ export class Double {
     const k = this.k;
     let frame = 'idle';
     let bob = 0;
-    if (this.kind === 'quiet') frame = 'sit';
+    if (this.kind === 'quiet' && !this.walking) frame = 'sit';
     else if (this.moving) {
       frame = `walk-${(Math.floor(this.phase * 4) % 4) + 1}`;
       if (!env.reduced) bob = -Math.abs(Math.sin(this.phase * Math.PI * 2)) * 1.4;
