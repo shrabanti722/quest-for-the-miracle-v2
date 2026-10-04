@@ -10,7 +10,7 @@
  * Audio starts only after `unlock()` is called from a user gesture.
  *
  * Shared v2.2 API:
- *   audio.motif(level, pan?, info?, variant?)  the recurring tune G4 → D5 → B4, whistled
+ *   audio.motif(level, pan?, info?, variant?)  the recurring tune G4 → D5 → B4 on a warm low bell
  *                                 (synths/motif.ts). Only `Revelation` calls it (r.peak()): six times
  *                                 in the journey. Ducks the music + ambience beds to 0.5 for ~3 s;
  *                                 'full' adds the low swell; never stacks (a request within MOTIF_GAP s
@@ -366,6 +366,11 @@ class AudioDirectorImpl {
     this.motifLog.push({ t: +(now / 1000).toFixed(2), world: info.world ?? '', trigger: info.trigger ?? level, level, played, audible });
     if (this.motifLog.length > 200) this.motifLog.shift();
     return played;
+  }
+
+  /** A revelation peak without the tune (the worlds that don't carry it): only the low swell. */
+  peakSwell(level = 0.7): void {
+    if (this.ready && !this.paused) swell(this.ctx!, this.tuneMusic, level);
   }
 
   /** Seconds until the tune may play again (0 = now). */

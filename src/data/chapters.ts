@@ -15,7 +15,8 @@ export interface Chapter {
   describe: string;
 }
 
-export const JOURNEY: readonly WorldKey[] = ['forest', 'lake', 'mountain', 'valley', 'sky', 'clearing'];
+/** Owner, 4 October 2026: forest → lake → valley → mountain → the cliff (sky) → the clearing. */
+export const JOURNEY: readonly WorldKey[] = ['forest', 'lake', 'valley', 'mountain', 'sky', 'clearing'];
 
 export const CHAPTERS: Record<WorldKey, Chapter> = {
   forest: {
@@ -45,8 +46,8 @@ export const CHAPTERS: Record<WorldKey, Chapter> = {
   sky: {
     world: 'sky',
     name: 'The Silent Sky',
-    to: 'the plateau',
-    describe: 'An open grassy plateau in soft light under the deepest blue sky of the journey, the Milky Way bright overhead. The ground is safe and simple; there is room to stop and look up.',
+    to: 'the cliff',
+    describe: 'The mountain ridge runs on to a cliff edge above a sea of cloud, under the deepest blue sky of the journey, the Milky Way bright overhead. There is nowhere further to walk; there is room to stop and look up.',
   },
   clearing: {
     world: 'clearing',

@@ -37,6 +37,13 @@ import { services } from './services';
 import { settings } from './Settings';
 import type { WorldScene } from './WorldScene';
 
+/**
+ * The worlds whose revelation peak plays the recurring tune (owner, 4 October 2026: "once in the
+ * bell in the forest, once in the valley and once in the sky; it doesn't sound good every time").
+ * The other peaks keep only the low swell.
+ */
+const TUNE_WORLDS: ReadonlySet<string> = new Set(['forest', 'valley', 'sky']);
+
 /** after the last beat is fully in, this long before control returns (ms) */
 const WORDS_SETTLE_MS = 600;
 
@@ -422,7 +429,10 @@ export class Revelation {
     const t = { ...this.script?.tune, ...o };
     const pan = t.x === undefined ? 0 : Phaser.Math.Clamp((t.x - sc.player.x) / 700, -0.8, 0.8);
     const id = this.script?.id ?? sc.world;
-    const played = audio.motif(t.level ?? 'soft', pan, { world: sc.world, trigger: `${id} (revelation peak)` }, t.variant ?? 'default');
+    // the tune itself only where the owner wants it (forest, valley, sky); elsewhere just the swell
+    const played = TUNE_WORLDS.has(sc.world)
+      ? audio.motif(t.level ?? 'soft', pan, { world: sc.world, trigger: `${id} (revelation peak)` }, t.variant ?? 'default')
+      : (audio.peakSwell(t.level === 'full' ? 1 : 0.7), false);
     this.mark('peak');
     // the swell crests with the tune, then settles into the held pad of Wonder
     this.pad?.to(1, 1.4);
