@@ -42,9 +42,10 @@ import type { WorldScene } from './WorldScene';
 /**
  * The worlds whose revelation peak plays the recurring tune (owner, 4 October 2026: "once in the
  * bell in the forest, once in the valley and once in the sky; it doesn't sound good every time").
- * The other peaks keep only the low swell.
+ * The other peaks keep only the low swell. (v2.4, owner 4 October: the valley's tune is gone; its
+ * realization plays v1's own music instead, and its script turns the revelation's music off: `music: false`.)
  */
-const TUNE_WORLDS: ReadonlySet<string> = new Set(['forest', 'valley', 'sky']);
+const TUNE_WORLDS: ReadonlySet<string> = new Set(['forest', 'sky']);
 
 /**
  * The lead-in under each world's Unfold (v2.3, owner 4 October 2026: "put some music before it and
@@ -55,7 +56,6 @@ const TUNE_WORLDS: ReadonlySet<string> = new Set(['forest', 'valley', 'sky']);
 const LEAD_IN: Record<string, LeadInSpec> = {
   forest: { peakAt: 3.9 },
   lake: { peakAt: 4.2 },
-  valley: { peakAt: 4.9, notes: 1.25 },
   mountain: { peakAt: 7.4 },
   sky: { peakAt: 7.9, notes: 0 },
 };
@@ -101,6 +101,11 @@ export interface RevelationScript {
   wonder?: number;
   /** the lead-in under the Unfold (default: the world's entry in LEAD_IN; false: none) */
   leadIn?: LeadInSpec | false;
+  /**
+   * false: none of the revelation's own music for this run: no low pad, no lead-in, no tune and no
+   * swell or chord at the peak (the valley: v1's own F major music is the scene's; v2.4, owner)
+   */
+  music?: boolean;
   /** the music layer after the release: 'resume' (default) or 'rest' (the clearing: its finale carries on) */
   musicAfter?: 'resume' | 'rest';
   /** called as the words begin (e.g. the finale's line cue) */
@@ -241,8 +246,9 @@ export class Revelation {
 
     // ---- 2. Unfold (the low swell rises underneath)
     this.mark('unfold');
-    this.pad = audio.revelationPad();
-    const li = s.leadIn === undefined ? LEAD_IN[sc.world] : s.leadIn;
+    const scored = s.music !== false;
+    this.pad = scored ? audio.revelationPad() : null;
+    const li = !scored ? false : s.leadIn === undefined ? LEAD_IN[sc.world] : s.leadIn;
     this.pad?.to(0.75, li ? Math.max(3, li.peakAt) : 5.5);
     this.lead = li && (li.notes ?? 1) > 0 ? audio.revelationLeadIn({ peakAt: li.peakAt, notes: li.notes }) : null;
     if (s.sr) ov.announce(s.sr);
@@ -496,10 +502,10 @@ export class Revelation {
     const id = this.script?.id ?? sc.world;
     // the tune itself only where the owner wants it (forest, valley, sky) and as the finale's own
     // statement (the clearing's 'finale' variant); elsewhere just the swell
-    const tuned = TUNE_WORLDS.has(sc.world) || t.variant === 'finale';
-    const played = tuned
-      ? audio.motif(t.level ?? 'soft', pan, { world: sc.world, trigger: `${id} (revelation peak)` }, t.variant ?? 'default')
-      : (audio.peakSwell(t.level === 'full' ? 1 : 0.7), false);
+    const scored = this.script?.music !== false;
+    const tuned = scored && (TUNE_WORLDS.has(sc.world) || t.variant === 'finale');
+    const played = tuned ? audio.motif(t.level ?? 'soft', pan, { world: sc.world, trigger: `${id} (revelation peak)` }, t.variant ?? 'default') : false;
+    if (!tuned && scored) audio.peakSwell(t.level === 'full' ? 1 : 0.7);
     // the lead-in culminates: its last notes ring under the tune (or a soft rolled chord, no tune)
     const li = this.script?.leadIn === undefined ? LEAD_IN[sc.world] : this.script.leadIn;
     this.lead?.peak(!tuned && !!li && li.arrival !== false);

@@ -7,6 +7,8 @@
  *   hurried    moves ahead, pauses to beckon, hurries again (a quick, gentle particle stream)
  *   returning  walks back along the entry path; its trail bends back toward the stone
  *   uncertain  starts along a branch, stops, chooses another (short overlapping arcs)
+ *   (v2.4: eight moving copies, several of each kind, each on its own loop; at every fork of the
+ *    walk network two or three step out together and split onto different branches)
  *   quiet      sits beside the stone and does not beckon (steady light, clear ground). It is not
  *              there at first (v2.3): after the first loop it steps out of the traveller like the
  *              others (`walking` + `peel()` with a lead-in to its rock), walks there and sits
@@ -205,6 +207,8 @@ export interface DoubleEnv {
 
 export class Double {
   readonly kind: DoubleKind;
+  /** where it stands on its loop when it is let out without a peel (a reload, an early Sit) */
+  readonly home: NetPt;
   x: number;
   y: number;
   facing = 1;
@@ -265,6 +269,7 @@ export class Double {
 
   constructor(scene: Phaser.Scene, kind: DoubleKind, start: NetPt, script: Step[], Q: number) {
     this.kind = kind;
+    this.home = { ...start };
     this.x = start.x;
     this.y = start.y;
     this.lastTrail = { ...start };
@@ -320,6 +325,16 @@ export class Double {
   /** the step being played: the lead-in first, then the looping script */
   private get step(): Step | undefined {
     return this.lead[0] ?? this.script[this.si];
+  }
+
+  /** its looping script (the scene joins a fork's lead-in onto it) */
+  get steps(): readonly Step[] {
+    return this.script;
+  }
+
+  /** seconds since it stepped out */
+  get age(): number {
+    return this.peelT;
   }
 
   /** the lead-in has been walked (the quiet one has reached its rock) */

@@ -22,6 +22,9 @@
  *   audio.revelationPad()         the low swell under a Revelation's Unfold (null before unlock)
  *   audio.revelationLeadIn(o)     the lead-in under the Unfold: harp notes gathering into the peak (synths/leadin.ts)
  *   audio.musicRest(on)           the Revelation: the music layer stops starting chords (and resumes gently)
+ *   audio.play(bus, shot, true) / audio.addBed(bus, make, true)
+ *                                 "open": at the bus's volume straight to the master, past the duck and the
+ *                                 Revelation's hush (the valley's realization music, v1's, sounds through it)
  *   audio.finale()                the clearing's awakening music, from the sit to the invitation (synths/finale.ts)
  *   audio.musicLog                the notes the music played (checks: key, register, no G → D)
  *
@@ -94,6 +97,8 @@ class AudioDirectorImpl {
   private hushGain = {} as Record<'music' | 'ambience', GainNode>;
   /** the full tune's swell: music volume, after the ducks */
   private tuneMusic!: GainNode;
+  /** the ambience volume straight to the master (open beds: past the duck and the hush) */
+  private openAmbience!: GainNode;
   /** the music layer of the current soundscape */
   private music: MusicLayer | null = null;
   private musicResting = false;
@@ -171,6 +176,8 @@ class AudioDirectorImpl {
       this.stillGain.connect(this.busGain.ambience);
       this.tuneMusic = ctx.createGain();
       this.tuneMusic.connect(this.master);
+      this.openAmbience = ctx.createGain();
+      this.openAmbience.connect(this.master);
       this.applyVolumes();
       settings.onChange(() => this.applyVolumes());
       // hidden tab: always suspend; coming back is the game's decision (Resume screen)
@@ -191,9 +198,12 @@ class AudioDirectorImpl {
     this.busGain.ambience.gain.setTargetAtTime(curve(settings.data.ambience), t, 0.1);
     this.busGain.sfx.gain.setTargetAtTime(curve(settings.data.sfx), t, 0.1);
     this.tuneMusic.gain.setTargetAtTime(curve(settings.data.music), t, 0.1);
+    this.openAmbience.gain.setTargetAtTime(curve(settings.data.ambience), t, 0.1);
   }
 
-  private dest(bus: Bus): AudioNode {
+  private dest(bus: Bus, open = false): AudioNode {
+    if (open && bus === 'music') return this.tuneMusic;
+    if (open && bus === 'ambience') return this.openAmbience;
     return bus === 'ambience' ? this.stillGain : this.busGain[bus];
   }
 
@@ -276,17 +286,18 @@ class AudioDirectorImpl {
     this.windBed?.setLevel?.(level);
   }
 
-  /** Add a world-specific bed to the current soundscape; it is stopped with the soundscape. */
-  addBed(bus: Bus, make: BedFactory): Bed | null {
+  /** Add a world-specific bed to the current soundscape; it is stopped with the soundscape.
+   *  `open`: at the bus's volume past the duck and the Revelation's hush. */
+  addBed(bus: Bus, make: BedFactory, open = false): Bed | null {
     if (!this.ready) return null;
-    const bed = make(this.ctx!, this.dest(bus), this.noise);
+    const bed = make(this.ctx!, this.dest(bus, open), this.noise);
     this.beds.push(bed);
     return bed;
   }
 
   /** Fire a world-specific one-shot sound on a bus (no-op until audio is unlocked). */
-  play(bus: Bus, shot: OneShot): void {
-    if (this.ready) shot(this.ctx!, this.dest(bus), this.noise);
+  play(bus: Bus, shot: OneShot, open = false): void {
+    if (this.ready) shot(this.ctx!, this.dest(bus, open), this.noise);
   }
 
   setSoundscape(s: Soundscape): void {

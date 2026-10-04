@@ -19,11 +19,16 @@
  *                breath, a shimmer) and stride off on different paths: the hurried one
  *                rushes ahead and beckons, the uncertain one starts one way and switches,
  *                the returning one walks back the way the traveller came
+ *   the forks    (v2.4, owner 4 October) eight copies in all, never all at once: at each fork
+ *                (the valley mouth, east and west of the stone; see FORKS) two or three step out
+ *                together and split onto the different branches (hurried ahead on the
+ *                traveller's branch, uncertain onto the other into the fog, returning turns back);
+ *                the extra ones go back in once lost in the fog, so one or two are about at a time
  *   a loop       pushing on along any path into the fog while unresolved: the fog thickens,
  *                closes in to white with a soft whoosh, and the traveller is back at the
  *                stone with the white flower, facing it as when they first arrived (no lost
- *                progress, no reprimand); the copies step out of them again and go off the
- *                same ways. First loop: "This stone again.", and the quiet figure appears
+ *                progress, no reprimand); two copies step out of them again and go off the
+ *                same ways (the rest at the forks). First loop: "This stone again.", and the quiet figure appears
  *                (owner, 4 October 2026: only once the loop is clear; before it there is no
  *                figure, no light, no Sit, no stillness trigger, no hint or Show the way and no
  *                Sit on the accessible route): one more pale copy steps out of the traveller,
@@ -40,17 +45,21 @@
  *                    the wind and the stream fall away; the fog holds its breath (its drift all
  *                    but stops) and draws back around the two of them
  *     Unfold  ~8.6 s the quiet one brightens and slowly turns to the traveller (0.5–1.7 s); it
- *                    drifts into them as the warm-ivory + cyan light gathers (1.9–4.9 s)
- *     peak    4.9 s  the merge: the bloom opens, a ring of light, the tune (r.peak(), the only
- *                    tune in the valley); the copies halt and turn toward the light as it
+ *                    drifts into them as the warm-ivory + cyan light gathers (1.9–4.9 s); v1's
+ *                    merge shimmer from 1.4 s
+ *     peak    4.9 s  the merge: the bloom opens, a ring of light; v1's music (v2.4, owner: no
+ *                    tune here, `music: false`): the G major music and misty wind let go, v1's
+ *                    F major add9 bloom swells in with its softer wind, and 5 s later v1's
+ *                    resolved pad (F add9 ↔ B♭ maj9) for the cleared valley (resolveMusic); every
+ *                    copy halts and turns toward the light as it
  *                    reaches them; from 5.3 s the fog lifts in a slow wave from the traveller
  *                    outward (a ring of light running on the ground with it), revealing the
  *                    plain path that was there all along (rock ledges down to the stepping stones)
  *     Wonder  2.6 s  nothing new: the cleared valley, the copies standing still, facing the light
  *     Words          "Not every thought is a path." fades in alone (2.5 s), held ≥ 6.5 s and
  *                    then until the traveller moves on (control returns after the hold)
- *     Release ~2 s   the copies drift on, fainter (they never vanish); their footsteps, the
- *                    wind and the stream return; the fourth path and the exit (to the mountain,
+ *     Release ~2 s   the copies drift on, fainter (they never vanish); their footsteps and the
+ *                    stream return (under v1's resolved wind and pad, no G major music again); the fourth path and the exit (to the mountain,
  *                    the journey's next chapter) are open
  *                Reduced motion: no camera move, turn, drift, bloom growth, rings or wave: the
  *                same beats as dissolves at the same pacing (the fog thins in place).
@@ -65,7 +74,7 @@
  */
 import Phaser from 'phaser';
 import { audio, type Bed, type Material } from '../audio/AudioDirector';
-import { beckonAir, echoStep, fogBreath, fogWhoosh, ghostStep, mergeAir, peelBreath, streamBed } from '../audio/synths/valley';
+import { beckonAir, echoStep, fogBreath, fogWhoosh, ghostStep, mergeAir, mergeShimmer, peelBreath, resolveBloom, resolvedPad, resolvedWind, streamBed } from '../audio/synths/valley';
 import { BASE_ZOOM, VISTA_ZOOM } from '../core/CameraRig';
 import { tier } from '../core/GameState';
 import { Discovery } from '../core/Discovery';
@@ -110,10 +119,26 @@ const PRESS_WEST = -230;
 /** where a loop brings the traveller back: just before the stone, facing it */
 const BACK_DX = -110;
 const BACK_Y = 598;
-/** the first copies peel out on the way in, past these x (relative to the stone): past the
- *  older traveller, so he is met first */
-const PEEL_HURRIED = -490;
-const PEEL_UNCERTAIN = -370;
+/**
+ * The forks of the walk network (v2.4, owner 4 October: "where there are two paths, different
+ * copies going in different directions"). Reaching one, walking the way it divides, two or three
+ * copies step out of the traveller together and split: one hurries ahead on the traveller's
+ * branch (and beckons), one takes the other branch into the fog (hesitating, short arcs), one
+ * hesitates and turns back the way the traveller came (its long trail).
+ *   mouth  the valley mouth (x 470): the front path and the bend; first arrival only, past the
+ *          older traveller so he is met first (two copies: the turning-back one comes at the stone)
+ *   east   east of the stone: the lower path out and the upper one
+ *   west   west of the stone: the front path and the back path
+ * `x0..x1` (relative to the stone) is where the split happens, walking in `dir`.
+ */
+type ForkId = 'mouth' | 'east' | 'west';
+const FORKS: Record<ForkId, { x0: number; x1: number; dir: 1 | -1 }> = {
+  mouth: { x0: -550, x1: -380, dir: 1 },
+  east: { x0: 140, x1: 300, dir: 1 },
+  west: { x0: -250, x1: -80, dir: -1 },
+};
+/** a fork splits again only after this long, once the traveller has left it */
+const FORK_REARM = 14;
 
 /**
  * The older traveller (v2.2 §C): beside the path at the valley mouth, just before the junction,
@@ -135,7 +160,7 @@ const U = {
   /** it drifts into the traveller as the light gathers */
   drift: 1900,
   driftMs: 3000,
-  /** the merge: the bloom, the ring, the tune */
+  /** the merge: the bloom, the ring, v1's F major bloom */
   peak: 4900,
   /** the fog lifts in a slow wave from the traveller outward */
   wave: 5300,
@@ -168,9 +193,12 @@ const smooth = (t: number) => {
 
 export class ValleyScene extends WorldScene {
   readonly world = 'valley' as const;
-  // the shared 'valley' soundscape is built from synths/valley.ts (a pad in E minor / G major
-  // under the recurring tune + misty wind); the scene adds the stream by the stepping stones
-  readonly soundscape = 'valley' as const;
+  // the shared 'valley' soundscape (the G major music layer + misty wind, synths/valley.ts); the scene
+  // adds the stream by the stepping stones. Once resolved (v2.4, owner): silence under v1's own
+  // resolved wind and F major pad, so the valley's G major music never comes back (restore too)
+  get soundscape(): 'valley' | 'silence' {
+    return this.resolved ? 'silence' : 'valley';
+  }
 
   private P!: ValleyPoints;
   private net!: WalkNet;
@@ -238,6 +266,25 @@ export class ValleyScene extends WorldScene {
   /** seconds the loop hint ("Sit beside the traveller.") has been up while far from the seat */
   private hintAway = -1;
   private lastBeckon = new Map<Double, boolean>();
+  /** the three original copies (the others are let go once lost in the fog, until the path opens) */
+  private core = new Set<Double>();
+  /** seconds along its loop where each copy stands when it is simply there (restore, an early Sit) */
+  private spread = new Map<Double, number>();
+  /** when each fork last split (scene time; -1: armed). Re-armed by a loop, or later once left */
+  private forkAt: Record<ForkId, number> = { mouth: -1, east: -1, west: -1 };
+  private lastSplitAt = -99;
+  /** the copies' faint footsteps never pile up (one at a time, however many walk) */
+  private ghostAt = 0;
+  /** v1's resolution has sounded (or the valley was restored solved): its wind and pad, no G major music */
+  private resolved = false;
+  /** the resolved beds go past the Revelation's hush (live); a restore uses the plain buses */
+  private resolvedOpen = false;
+  /** scene time from which the resolved pad is wanted (v1: 5 s after the bloom) */
+  private padAt = 0;
+  private windBed: Bed | null = null;
+  private padBed: Bed | null = null;
+  /** how much of each copy shows through the fog this frame */
+  private seen = new Map<Double, number>();
 
   constructor() {
     super('Valley');
@@ -276,6 +323,17 @@ export class ValleyScene extends WorldScene {
     this.flash = { v: 0 };
     this.hintAway = -1;
     this.lastBeckon = new Map();
+    this.core = new Set();
+    this.spread = new Map();
+    this.forkAt = { mouth: -1, east: -1, west: -1 };
+    this.lastSplitAt = -99;
+    this.ghostAt = 0;
+    this.resolved = false;
+    this.resolvedOpen = false;
+    this.padAt = 0;
+    this.windBed = null;
+    this.padBed = null;
+    this.seen = new Map();
     this.fogState = { lift: 0, wave: 0, waveAt: { x: 0, y: 0 }, patch: 0, pocket: 110, press: 0, cover: 0 };
   }
 
@@ -534,11 +592,87 @@ export class ValleyScene extends WorldScene {
       { kind: 'walk', pts: [eback[3], eback[4], eback[5], pt(1205, 567), pt(1120, 567), pt(1056, 566)], speed: 70 },
       { kind: 'pause', t: 1.6, act: 'face', face: -1 },
     ];
+    const eturnP = at(eturn);
+    // v2.4 (owner, 4 October): more copies, each on its own loop. They wait inside the traveller and
+    // step out one or two at a time, and two or three together at each fork (forkSplit)
+    // hurried, east the other way round: out along the upper path, back along the lower one
+    const hurried2: Step[] = [
+      { kind: 'walk', pts: [eback[6], eback[5], eback[4]], speed: 150 },
+      { kind: 'pause', t: 2.0, act: 'beckon' },
+      { kind: 'walk', pts: [eback[3], eback[2]], speed: 160 },
+      { kind: 'pause', t: 1.4, act: 'beckon' },
+      { kind: 'walk', pts: [eback[1], eback[0], eturnP, eout[4], eout[3], eout[2], eout[1], eout[0]], speed: 145 },
+      { kind: 'walk', pts: [pt(1262, 576)], speed: 100 },
+      { kind: 'pause', t: 1.0, act: 'face', face: 1 },
+    ];
+    // hurried, west: up the back path, round the bend to the valley mouth, back along the front
+    const hurried3: Step[] = [
+      { kind: 'walk', pts: [wback[2], wback[1]], speed: 150 },
+      { kind: 'pause', t: 1.8, act: 'beckon' },
+      { kind: 'walk', pts: [wback[0], wbend[3], wbend[2]], speed: 160 },
+      { kind: 'pause', t: 1.2, act: 'beckon' },
+      { kind: 'walk', pts: [wbend[1], wbend[0], wfront[1], wfront[2], wfront[3]], speed: 145 },
+      { kind: 'walk', pts: [pt(1000, 582)], speed: 100 },
+      { kind: 'pause', t: 1.0, act: 'face', face: -1 },
+    ];
+    // uncertain, west of the stone: a little way along each west path, and back
+    const uncertain2: Step[] = [
+      { kind: 'walk', pts: [wfront[3], pt(900, 601)], speed: 66 },
+      { kind: 'pause', t: 1.0, act: 'around' },
+      { kind: 'walk', pts: [wfront[3], pt(1000, 578)], speed: 64 },
+      { kind: 'pause', t: 0.7, act: 'around' },
+      { kind: 'walk', pts: [wback[2], wback[1]], speed: 70 },
+      { kind: 'pause', t: 1.1, act: 'around' },
+      { kind: 'walk', pts: [wback[0], pt(790, 544)], speed: 70 },
+      { kind: 'pause', t: 0.8, act: 'around' },
+      { kind: 'walk', pts: [wback[0], wback[1], wback[2], pt(985, 592)], speed: 68 },
+      { kind: 'pause', t: 1.4, act: 'face', face: 1 },
+    ];
+    // uncertain, east: out along the lower path and back, then up the upper one and back
+    const uncertain3: Step[] = [
+      { kind: 'walk', pts: [eout[0], eout[1]], speed: 66 },
+      { kind: 'pause', t: 1.0, act: 'around' },
+      { kind: 'walk', pts: [pt(1380, 578)], speed: 62 },
+      { kind: 'pause', t: 0.8, act: 'around' },
+      { kind: 'walk', pts: [eout[1], eout[2]], speed: 70 },
+      { kind: 'pause', t: 1.2, act: 'around' },
+      { kind: 'walk', pts: [eout[1], eout[0], pt(1300, 590)], speed: 68 },
+      { kind: 'pause', t: 0.7, act: 'around' },
+      { kind: 'walk', pts: [eback[6], eback[5], eback[4]], speed: 70 },
+      { kind: 'pause', t: 1.0, act: 'around' },
+      { kind: 'walk', pts: [eback[5], eback[6], pt(1300, 590)], speed: 70 },
+      { kind: 'pause', t: 1.4, act: 'face', face: 1 },
+    ];
+    // returning, east: slowly out along the lower path, looking back, and home along the upper one
+    const returning2: Step[] = [
+      { kind: 'walk', pts: [eout[0], eout[1]], speed: 70 },
+      { kind: 'pause', t: 1.4, act: 'lookBack' },
+      { kind: 'walk', pts: [eout[2], eout[3], eout[4]], speed: 66 },
+      { kind: 'pause', t: 1.0, act: 'face', face: -1 },
+      { kind: 'walk', pts: [eturnP, eback[0], eback[1], eback[2], eback[3], eback[4], eback[5], eback[6]], speed: 60 },
+      { kind: 'pause', t: 2.0, act: 'face', face: 1 },
+      { kind: 'walk', pts: [pt(1312, 588)], speed: 54 },
+    ];
     const Q = this.Q;
-    const h = new Double(this, 'hurried', pt(1290, 582), hurried, Q);
-    const r = new Double(this, 'returning', pt(1035, 590), returning, Q);
-    const u = new Double(this, 'uncertain', pt(1056, 566), uncertain, Q);
-    this.movers = [h, r, u];
+    // (the first three are the original copies: the way in, the stone, after a loop; spread = seconds
+    //  along its loop where a copy stands when it is simply there: a reload of the cleared valley)
+    const roster: [DoubleKind, NetPt, Step[], number][] = [
+      ['hurried', pt(1290, 582), hurried, 3],
+      ['returning', pt(1035, 590), returning, 9],
+      ['uncertain', pt(1056, 566), uncertain, 5],
+      ['hurried', pt(1262, 576), hurried2, 14],
+      ['uncertain', pt(985, 592), uncertain2, 11],
+      ['returning', pt(1312, 588), returning2, 24],
+      ['hurried', pt(1000, 582), hurried3, 8],
+      ['uncertain', pt(1300, 590), uncertain3, 18],
+    ];
+    this.spread = new Map();
+    this.movers = roster.map(([kind, start, script, spread], i) => {
+      const d = new Double(this, kind, start, script, Q);
+      this.spread.set(d, spread);
+      if (i < 3) this.core.add(d);
+      return d;
+    });
     // they begin inside the traveller (restoreOpen() lets them out, spread along their loops)
     for (const m of this.movers) m.absorb();
     // the quiet one is not there until the first loop (quietAppears)
@@ -548,8 +682,9 @@ export class ValleyScene extends WorldScene {
     this.quiet.glowLevel = 0.26;
   }
 
+  /** the original copy of a kind (the way in, the stone, after a loop) */
   private mover(kind: DoubleKind): Double {
-    return this.movers.find((m) => m.kind === kind)!;
+    return this.movers.find((m) => m.kind === kind && this.core.has(m))!;
   }
 
   /** A walk step along the paths (routed on the network). */
@@ -558,59 +693,235 @@ export class ValleyScene extends WorldScene {
   }
 
   /**
-   * A copy steps out of the traveller's own body and strides off.
-   *   first   on the way in (the traveller walking toward the stone)
-   *   again   after a loop (the traveller standing just before the stone)
+   * An original copy steps out of the traveller's own body and strides off: the returning one as
+   * the stone is first seen; after a loop (the traveller standing just before the stone) the
+   * hurried one and the returning one. (On the way in, the first two split at the valley mouth.)
    */
-  private peel(kind: DoubleKind, first: boolean): void {
+  private peel(kind: DoubleKind): void {
     const d = this.mover(kind);
     if (!d.inside || this.opened) return;
     const P = this.P;
     const pl = this.player;
     const from = { x: pl.x, y: pl.y };
     const reduced = settings.data.reducedMotion;
-    const eout = corridorPts(P, 'eout');
-    const wfront = corridorPts(P, 'wfront');
-    const wbend = corridorPts(P, 'wbend');
-    const wback = corridorPts(P, 'wback');
     let lead: Step[] = [];
     let resume = 0;
     if (kind === 'hurried') {
-      // rushes ahead (faster than the traveller), turns to beckon, hurries on into the fog
-      if (first) {
-        const ahead = this.net.constrain(Math.max(from.x + 300, P.stone.x - 190), 602);
-        lead = [this.via(from, ahead, 225), { kind: 'pause', t: 1.8, act: 'beckon' }, this.via(ahead, eout[0], 195)];
-      } else lead = [this.via(from, eout[0], 190)];
+      // rushes ahead (faster than the traveller) into the fog
+      lead = [this.via(from, corridorPts(P, 'eout')[0], 190)];
     } else if (kind === 'returning') {
       // turns round and walks back the way the traveller came
-      lead = [this.via(from, wfront[2], 84)];
+      lead = [this.via(from, corridorPts(P, 'wfront')[2], 84)];
       resume = 1;
     } else {
       // starts one way, stops, looks about, takes another branch
-      if (first) {
-        const fwd = this.net.constrain(from.x + 80, from.y);
-        lead = [
-          this.via(from, fwd, 96),
-          { kind: 'pause', t: 0.9, act: 'around' },
-          this.via(fwd, wbend[3], 88),
-          { kind: 'pause', t: 0.7, act: 'around' },
-          this.via(wbend[3], wback[2], 84),
-        ];
-      } else {
-        const fwd = this.net.constrain(from.x + 70, from.y - 6);
-        lead = [this.via(from, fwd, 92), { kind: 'pause', t: 0.8, act: 'around' }, this.via(fwd, wback[2], 80)];
-      }
+      const fwd = this.net.constrain(from.x + 70, from.y - 6);
+      lead = [this.via(from, fwd, 92), { kind: 'pause', t: 0.8, act: 'around' }, this.via(fwd, corridorPts(P, 'wback')[2], 80)];
     }
     d.peel(from, pl.facing, lead, resume, reduced);
     d.alpha = 1;
     d.speedK = 1;
-    // the breath of a thought stepping out, and a brief shimmer
-    audio.play('sfx', peelBreath(0));
-    if (!reduced) this.lightRing(pl.x, pl.y - 24 * depthScale(pl.y), 1.5, 900, 60, 0xd6ecff).setAlpha(0.42);
+    this.peelFx(true);
+  }
+
+  /** the breath of a thought stepping out, and a brief shimmer */
+  private peelFx(sound: boolean): void {
+    const pl = this.player;
+    if (sound) audio.play('sfx', peelBreath(0));
+    if (!settings.data.reducedMotion) this.lightRing(pl.x, pl.y - 24 * depthScale(pl.y), 1.5, 900, 60, 0xd6ecff).setAlpha(sound ? 0.42 : 0.26);
     if (!this.peelShown) {
       this.peelShown = true;
       services.overlay.describe(VALLEY_TEXT.srPeel);
     }
+  }
+
+  // ------------------------------------------------------------------ the forks
+  /** The two branches of a fork, each running away from it (walking in the fork's direction). */
+  private forkBranches(id: ForkId): [NetPt[], NetPt[]] {
+    const c = (n: string) => corridorPts(this.P, n);
+    const t = this.P.net.plazas.find((p) => p.id === 'eturn') ?? { x: 1828, y: 538 };
+    const eturn = { x: t.x, y: t.y };
+    const bend = [...c('wbend'), ...c('wback').slice(1)];
+    if (id === 'mouth') return [c('wfront'), bend];
+    if (id === 'east') return [[...c('eout'), eturn], [...c('eback')].reverse().concat(eturn)];
+    return [[...c('wfront')].reverse(), bend.reverse()];
+  }
+
+  /** A branch's points from x on (walking in dir), starting at the point on it at x. */
+  private beyond(br: NetPt[], x: number, dir: number): NetPt[] {
+    for (let i = 0; i < br.length - 1; i++) {
+      const a = br[i];
+      const b = br[i + 1];
+      if ((x - a.x) * dir >= 0 && (b.x - x) * dir > 0) {
+        const t = (x - a.x) / (b.x - a.x || 1);
+        return [{ x, y: a.y + (b.y - a.y) * t }, ...br.slice(i + 1)];
+      }
+    }
+    return (br[0].x - x) * dir >= 0 ? br.slice() : [br[br.length - 1]];
+  }
+
+  /** Split a polyline at arc length L: [up to the split point, from it on]. */
+  private splitAt(pts: NetPt[], L: number): [NetPt[], NetPt[]] {
+    let acc = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const l = Math.hypot(b.x - a.x, b.y - a.y);
+      if (acc + l >= L) {
+        const t = (L - acc) / (l || 1);
+        const q = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+        return [[...pts.slice(0, i + 1), q], [q, ...pts.slice(i + 1)]];
+      }
+      acc += l;
+    }
+    return [pts.slice(), [pts[pts.length - 1]]];
+  }
+
+  /** A copy free to step out: one still inside (the originals first at the valley mouth, the others
+   *  elsewhere), else one of that kind long lost in the fog (it is not seen going). */
+  private freeCopy(kind: DoubleKind, preferCore: boolean, taken: Set<Double>): Double | null {
+    const ofKind = this.movers.filter((m) => m.kind === kind && !taken.has(m));
+    const inside = ofKind.filter((m) => m.inside);
+    const pick = inside.find((m) => this.core.has(m) === preferCore) ?? inside[0];
+    if (pick) return pick;
+    const lost = ofKind.find((m) => this.lostInFog(m));
+    lost?.absorb();
+    return lost ?? null;
+  }
+
+  /** out, but far off in the fog where it cannot be seen */
+  private lostInFog(m: Double): boolean {
+    return !m.inside && !m.halted && m.age > 3 && (this.seen.get(m) ?? 0) < 0.02 && metric(this.player, m) > 480;
+  }
+
+  /** Arm / trigger the forks as the traveller walks (the split happens walking the way it divides). */
+  private checkForks(rel: number): void {
+    const pl = this.player;
+    for (const id of Object.keys(FORKS) as ForkId[]) {
+      const F = FORKS[id];
+      const inWin = rel >= F.x0 && rel <= F.x1;
+      const at = this.forkAt[id];
+      if (at >= 0) {
+        if (!inWin && this.sceneTime - at > FORK_REARM && Math.abs(rel - (F.x0 + F.x1) / 2) > 260) this.forkAt[id] = -1;
+        continue;
+      }
+      if (!inWin || pl.vx * F.dir < 20 || pl.speed < 30) continue;
+      if (id === 'mouth' ? this.loops > 0 || this.seenStone : !this.seenStone) continue;
+      // (never right on top of another split or the copies stepping out after a loop)
+      if (this.sceneTime - this.lastSplitAt < 3) continue;
+      this.forkAt[id] = this.sceneTime;
+      this.forkSplit(id);
+    }
+  }
+
+  /**
+   * At a fork, two or three copies step out of the traveller together and split: the hurried one
+   * ahead on the traveller's own branch (it beckons), the uncertain one onto the other branch (it
+   * hesitates, then goes on into the fog), the returning one hesitates and turns back.
+   */
+  private forkSplit(id: ForkId): void {
+    const F = FORKS[id];
+    const pl = this.player;
+    const reduced = settings.data.reducedMotion;
+    const [b1, b2] = this.forkBranches(id);
+    const yAt = (br: NetPt[]) => this.beyond(br, pl.x, F.dir)[0].y;
+    const own = Math.abs(pl.y - yAt(b1)) <= Math.abs(pl.y - yAt(b2));
+    const A = own ? b1 : b2;
+    const B = own ? b2 : b1;
+    // a copy already out ahead on the traveller's branch (the hurried one waiting to beckon) keeps
+    // it: then the hurried one of the split takes the other branch and none goes onto it twice
+    const yA = (x: number) => this.beyond(A, x, F.dir)[0].y;
+    const ahead = this.movers.some((m) => {
+      const dx = (m.x - pl.x) * F.dir;
+      return !m.inside && (this.seen.get(m) ?? 0) > 0.1 && dx > 20 && dx < 520 && Math.abs(m.y - yA(m.x)) < 16;
+    });
+    type Role = [DoubleKind, 'own' | 'other' | 'back'];
+    let roles: Role[] = ahead
+      ? [['hurried', 'other'], ['returning', 'back']]
+      : [['hurried', 'own'], ['uncertain', 'other'], ['returning', 'back']];
+    // the valley mouth: two (the turning-back one comes at the stone); fewer when several are about
+    const about = this.movers.filter((m) => !m.inside && (this.seen.get(m) ?? 0) > 0.2).length;
+    if (id === 'mouth') roles = roles.filter(([, w]) => w !== 'back');
+    else if (about >= 3 && roles.length > 2) roles = roles.slice(0, 2);
+    const taken = new Set<Double>();
+    this.lastSplitAt = this.sceneTime;
+    let n = 0;
+    for (const [kind, way] of roles) {
+      const d = this.freeCopy(kind, id === 'mouth', taken);
+      if (!d) continue;
+      taken.add(d);
+      const i = n++;
+      // together, a breath apart (each steps out of the traveller where they are by then)
+      this.time.delayedCall(i * (reduced ? 320 : 230), () => {
+        if (!d.inside || this.opened || this.looping || !this.sys.isActive()) return;
+        const from = { x: pl.x, y: pl.y };
+        // (the beckon on the other branch comes sooner: the upper paths run behind the trees)
+        const lead = this.forkLead(kind, id, from, way === 'own' ? A : way === 'other' ? B : null, id === 'mouth' ? 240 : way === 'own' ? 190 : 120);
+        const resume = this.joinLoop(d, from, lead);
+        d.peel(from, pl.facing, lead, resume, reduced);
+        d.alpha = 1;
+        d.speedK = 1;
+        this.peelFx(i === 0);
+      });
+    }
+  }
+
+  /**
+   * The lead-in of a copy splitting at a fork (from the traveller's feet) onto `br`, or (null)
+   * turning back the way the traveller came.
+   */
+  private forkLead(kind: DoubleKind, id: ForkId, from: NetPt, br: NetPt[] | null, dashL: number): Step[] {
+    const dir = FORKS[id].dir;
+    if (br) {
+      const pts = this.beyond(br, from.x + dir * (kind === 'hurried' ? 30 : 40), dir);
+      // (straight across where the two paths lie side by side, else round by the paths)
+      const mid = { x: (from.x + pts[0].x) / 2, y: (from.y + pts[0].y) / 2 };
+      const onto = this.net.distanceOut(mid.x, mid.y) < 14 ? [] : this.net.route(from, pts[0]);
+      if (kind === 'hurried') {
+        // a dash ahead, a beckon, and on into the fog
+        const [dash, rest] = this.splitAt(pts, dashL);
+        return [
+          { kind: 'walk', pts: [...onto, ...dash], speed: 220 },
+          { kind: 'pause', t: 1.5, act: 'beckon' },
+          { kind: 'walk', pts: rest, speed: 175 },
+        ];
+      }
+      // uncertain: a few steps, a look about, a few more, another look, then on into the fog
+      const [l1, r1] = this.splitAt(pts, 70);
+      const [l2, rest] = this.splitAt(r1, 100);
+      return [
+        { kind: 'walk', pts: [...onto, ...l1], speed: 92 },
+        { kind: 'pause', t: 1.0, act: 'around' },
+        { kind: 'walk', pts: l2, speed: 84 },
+        { kind: 'pause', t: 0.6, act: 'around' },
+        { kind: 'walk', pts: rest, speed: 78 },
+      ];
+    }
+    // a step on with the traveller, a look ahead, then it turns and walks back the way they came
+    const fwd = this.net.constrain(from.x + dir * 28, from.y);
+    const back = id === 'east' ? corridorPts(this.P, 'wfront')[1] : corridorPts(this.P, 'eout')[2];
+    return [
+      { kind: 'walk', pts: [fwd], speed: 70 },
+      { kind: 'pause', t: 0.8, act: 'face', face: dir },
+      { kind: 'pause', t: 0.6, act: 'face', face: -dir },
+      this.via(fwd, back, 64),
+    ];
+  }
+
+  /** After its lead-in a copy walks on into its own loop, from the loop's nearest step. */
+  private joinLoop(d: Double, from: NetPt, lead: Step[]): number {
+    let end = from;
+    for (const s of lead) if (s.kind === 'walk' && s.pts.length) end = s.pts[s.pts.length - 1];
+    let best = 0;
+    let bd = Infinity;
+    d.steps.forEach((s, i) => {
+      if (s.kind !== 'walk' || !s.pts.length) return;
+      const m = metric(end, s.pts[0]);
+      if (m < bd) (bd = m), (best = i);
+    });
+    const s = d.steps[best];
+    if (s?.kind === 'walk') lead.push(this.via(end, s.pts[0], s.speed));
+    return best;
   }
 
   private doubleEnv(vis: number): DoubleEnv {
@@ -625,7 +936,11 @@ export class ValleyScene extends WorldScene {
         const dx = d.x - pl.x;
         const far = Phaser.Math.Clamp(1 - Math.abs(dx) / 800, 0, 1);
         const gain = 0.026 * far * depthScale(d.y) * d.alpha * this.stepK.v;
-        if (gain > 0.002) audio.play('sfx', ghostStep(Phaser.Math.Clamp(dx / 500, -1, 1), gain));
+        // (however many copies walk, their footsteps never pile up: one at a time)
+        if (gain > 0.002 && this.sceneTime - this.ghostAt > 0.16) {
+          this.ghostAt = this.sceneTime;
+          audio.play('sfx', ghostStep(Phaser.Math.Clamp(dx / 500, -1, 1), gain));
+        }
       },
     };
   }
@@ -635,11 +950,40 @@ export class ValleyScene extends WorldScene {
     this.startBeds();
   }
 
+  /** The scene's beds (audio not running yet: retried from the update loop). */
   private startBeds(): void {
-    if (!this.bedsWanted || this.beds.length) return;
-    this.stream = audio.addBed('ambience', streamBed);
-    if (!this.stream) return; // audio not running yet: retried from the update loop
-    this.beds.push(this.stream);
+    if (!this.bedsWanted) return;
+    const add = (b: Bed | null): Bed | null => {
+      if (b) this.beds.push(b);
+      return b;
+    };
+    if (!this.stream) this.stream = add(audio.addBed('ambience', streamBed));
+    if (this.resolved && !this.windBed) this.windBed = add(audio.addBed('ambience', resolvedWind, this.resolvedOpen));
+    if (this.resolved && !this.padBed && this.sceneTime >= this.padAt) this.padBed = add(audio.addBed('music', resolvedPad, this.resolvedOpen));
+  }
+
+  private get bedsMissing(): boolean {
+    return !this.stream || (this.resolved && (!this.windBed || (!this.padBed && this.sceneTime >= this.padAt)));
+  }
+
+  /**
+   * v1's resolution, exactly (v2.4, owner 4 October: "take the music used in v1 and put exactly that in
+   * the final revelation"): at the merge the valley's G major music and misty wind let go (v1: the
+   * soundscape to silence), the F major add9 bloom swells in with a softer wind, and 5 s later the
+   * consonant pad of the cleared valley. Played open (past the Revelation's hush) at v1's levels.
+   */
+  private resolveMusic(): void {
+    if (this.resolved) return;
+    this.resolved = true;
+    this.resolvedOpen = true;
+    this.padAt = this.sceneTime + 5;
+    audio.setSoundscape('silence');
+    // (that stops every bed: the stream by the stepping stones starts again under the hush)
+    this.beds = [];
+    this.stream = null;
+    audio.play('music', resolveBloom, true);
+    this.startBeds();
+    this.time.delayedCall(5000, () => this.sys.isActive() && this.startBeds());
   }
 
   private teardown(): void {
@@ -796,6 +1140,7 @@ export class ValleyScene extends WorldScene {
     // the copies are back inside the traveller (the quiet one, if still on its way, is on its rock)
     for (const m of this.movers) m.absorb();
     if (this.quietComing) this.quietSits(true);
+    this.forkAt = { mouth: -1, east: -1, west: -1 };
     this.fogState.press = 0;
     this.fogState.pocket = 90;
     this.loops++;
@@ -806,9 +1151,13 @@ export class ValleyScene extends WorldScene {
         this.lockInput(false);
       });
       this.time.delayedCall(reduced ? 400 : 700, () => this.onLoop());
-      // ...and step out of them again, going off the same ways
-      const kinds: DoubleKind[] = ['hurried', 'returning', 'uncertain'];
-      kinds.forEach((k, i) => this.time.delayedCall((reduced ? 900 : 1500) + i * (reduced ? 500 : 650), () => this.peel(k, false)));
+      // ...and two step out of them again, going off the same ways (the others wait for the forks)
+      const kinds: DoubleKind[] = ['hurried', 'returning'];
+      kinds.forEach((k, i) =>
+        this.time.delayedCall((reduced ? 900 : 1500) + i * (reduced ? 500 : 650), () => {
+          if (this.sceneTime - this.lastSplitAt > 2.5) this.peel(k);
+        }),
+      );
     });
   }
 
@@ -956,7 +1305,8 @@ export class ValleyScene extends WorldScene {
       // the traveller beside the stone at the left of the view, the fourth path running off to the right
       frame: { x: seat.x + 190, zoom: VISTA_ZOOM },
       sr: VALLEY_TEXT.srOpen,
-      tune: { x: this.player.x },
+      // v1's music is the scene's own (resolveMusic): none of the revelation's (no pad, lead-in, tune)
+      music: false,
       unfold: (r) => this.unfoldValley(r),
       wonder: WONDER_S,
       words: VALLEY_TEXT.words,
@@ -979,7 +1329,7 @@ export class ValleyScene extends WorldScene {
 
   /**
    * Unfold (~8.6 s): the quiet one turns, drifts into the traveller (the light gathers) → the merge
-   * (the bloom, a ring of light, the tune; the copies halt and turn to the light) → the fog lifts in
+   * (the bloom, a ring of light, v1's bloom; the copies halt and turn to the light) → the fog lifts in
    * a slow wave from the traveller outward. Reduced motion: the same beats as dissolves.
    */
   private async unfoldValley(r: RevelationRun): Promise<void> {
@@ -1018,6 +1368,8 @@ export class ValleyScene extends WorldScene {
       cyan.destroy();
     };
     r.at(U.drift - 300, () => audio.play('sfx', mergeAir));
+    // v1's shimmer as the quiet one turns and drifts in (3.5 s before the bloom, as in v1)
+    r.at(U.peak - 3500, () => audio.play('music', mergeShimmer, true));
     r.at(U.drift, () => {
       const dur = U.driftMs;
       if (reduced) {
@@ -1037,10 +1389,11 @@ export class ValleyScene extends WorldScene {
 
     if (!(await r.wait(U.peak))) return drop();
 
-    // ---- the peak: the merge. The bloom opens, a ring of light, the tune
+    // ---- the peak: the merge. The bloom opens, a ring of light, v1's F major bloom (no tune)
     q.root.setVisible(false);
     q.alpha = 0;
     r.peak({ x: pl.x });
+    this.resolveMusic();
     const fy = pl.y - this.hop - 24;
     if (reduced) {
       this.tweens.add({ targets: [warm, cyan], alpha: 0, duration: 2600, ease: 'Sine.easeOut', onComplete: drop });
@@ -1054,9 +1407,16 @@ export class ValleyScene extends WorldScene {
       r.at(500, () => this.lightRing(pl.x, fy, 2.0, 2800, 96.3, 0xd8f4ff).setAlpha(0.28));
     }
     this.tweens.add({ targets: this.glowV, v: 0.22, delay: 900, duration: 5600, ease: 'Sine.easeOut', onUpdate: () => pl.setGlow(this.glowV.v) });
-    // the copies halt and turn toward the light as it reaches them
+    // the copies halt and turn toward the light as it reaches them (those still inside the traveller
+    // are simply there on their loops, hidden in the fog until it lifts: every copy stands still)
     for (const m of this.movers) {
-      if (m.inside) continue;
+      if (m.inside) {
+        // (away from the two of them, and seen only as the lifting fog reaches it: nothing pops)
+        this.letOut(m, pl);
+        m.alpha = 0;
+        const dm = metric(pl, m);
+        this.tweens.add({ targets: m, alpha: 1, delay: U.wave - U.peak + Math.min(3800, dm * 2.2), duration: 1600, ease: 'Sine.easeInOut' });
+      }
       const d = metric(pl, m);
       r.at(Math.min(2200, 250 + d * 1.6), () => m.halt(pl.x));
     }
@@ -1129,9 +1489,14 @@ export class ValleyScene extends WorldScene {
   }
 
   /** A copy that never stepped out (an early Sit): it is simply there, walking its loop. */
-  private letOut(m: Double): void {
-    m.peel({ x: m.x, y: m.y }, 1, [], 0, true);
-    m.skip(4 + Math.random() * 6, this.doubleEnv(1));
+  private letOut(m: Double, awayFrom?: NetPt): void {
+    const env = this.doubleEnv(1);
+    for (let k = 0; k < 6; k++) {
+      m.peel(m.home, 1, [], 0, true);
+      m.skip((this.spread.get(m) ?? 5) + k * 5, env);
+      if (!awayFrom || metric(awayFrom, m) > 380) break;
+    }
+    m.alpha = 1;
   }
 
   /** Walk to the seat if needed, then sit on the flat rock beside the quiet figure. */
@@ -1155,6 +1520,10 @@ export class ValleyScene extends WorldScene {
 
   private restoreOpen(): void {
     this.opened = true;
+    // the cleared valley sounds as v1's: its resolved wind and pad at once, no G major music
+    this.resolved = true;
+    this.resolvedOpen = false;
+    this.padAt = 0;
     this.entryK = 0;
     // the mist he warns of is gone: the older traveller speaks only when asked (Talk)
     this.npc.told = true;
@@ -1174,11 +1543,10 @@ export class ValleyScene extends WorldScene {
     this.motes.forEach(({ m }) => (m.baseAlpha = 0.08));
     // the copies walk their loops, fainter
     const env = this.doubleEnv(1);
-    const spread: Record<string, number> = { hurried: 3, returning: 9, uncertain: 5 };
     for (const m of this.movers) {
-      m.peel({ x: m.x, y: m.y }, 1, [], 0, true);
+      m.peel(m.home, 1, [], 0, true);
       m.born = 1;
-      m.skip(spread[m.kind] ?? 4, env);
+      m.skip(this.spread.get(m) ?? 5, env);
       m.alpha = 0.5;
       m.speedK = 0.75;
     }
@@ -1203,8 +1571,8 @@ export class ValleyScene extends WorldScene {
     const pl = this.player;
     const reduced = settings.data.reducedMotion;
     const fs = this.fogState;
-    if (this.bedsWanted && !this.beds.length && (this.bedRetry -= dt) <= 0) {
-      this.bedRetry = 1;
+    if (this.bedsWanted && this.bedsMissing && (this.bedRetry -= dt) <= 0) {
+      this.bedRetry = 0.5;
       this.startBeds();
     }
     this.followRoute();
@@ -1232,15 +1600,13 @@ export class ValleyScene extends WorldScene {
       if (!this.seenStone && this.net.tagsAt(pl.x, pl.y).has('hub') && Math.abs(rel) < 230) {
         this.seenStone = true;
         this.flowerPulse();
-        this.peel('returning', true);
+        this.peel('returning');
         // the older traveller has said his piece: from now on he speaks only when asked
         this.npc.told = true;
         this.npc.inSequence = false;
       }
-      if (!this.looping && this.loops === 0 && pl.speed > 30 && pl.vx > 0) {
-        if (rel > PEEL_HURRIED) this.peel('hurried', true);
-        if (rel > PEEL_UNCERTAIN) this.peel('uncertain', true);
-      }
+      // the forks: copies split onto the different branches as the traveller reaches each one
+      if (!this.looping && !this.merging) this.checkForks(rel);
     }
 
     // the loop: pushing on into the fog while unresolved (the fog thickens on the way)
@@ -1325,6 +1691,13 @@ export class ValleyScene extends WorldScene {
       const inFog = 0.78 * Phaser.Math.Clamp(1 - (dm - 240) / 560, 0, 1) * (1 - Math.min(1, deep)) * m.born;
       // (as the fog lifts, each copy's own pocket eases to the cleared valley's)
       const a = this.opened ? inFog + (0.45 * m.alpha - inFog) * fs.lift : inFog;
+      this.seen.set(m, a);
+      // a copy that is not one of the originals goes back in once lost in the fog (unseen), so only
+      // one or two more are about at a time; a fork lets it out again
+      if (!this.opened && !this.core.has(m) && this.lostInFog(m)) {
+        m.absorb();
+        continue;
+      }
       if (a > 0.02) figures.push({ x: m.x, y: m.y, k: m.k, a });
     }
     // the quiet one walking to its rock is seen like the other copies (its pocket fades as it sits)
@@ -1373,6 +1746,7 @@ export class ValleyScene extends WorldScene {
       exit: this.exitOpen,
       fog: { lift: +this.fogState.lift.toFixed(2), wave: this.fogState.wave, press: +this.fogState.press.toFixed(2), cover: +this.fogState.cover.toFixed(2) },
       movers: this.movers.map((d) => [d.kind, d.inside ? 'in' : r(d.x), r(d.y), +d.alpha.toFixed(2), d.halted]),
+      forks: { ...this.forkAt },
       quiet: [+this.quiet.alpha.toFixed(2), this.quiet.root.visible],
       route: this.route?.pts.map((q) => [r(q.x), r(q.y)]),
     };
