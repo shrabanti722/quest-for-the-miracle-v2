@@ -1,8 +1,8 @@
 /**
  * Procedural Web Audio graph.
  *
- *   beds/one-shots → bus (volume) → busDuck → hush → tuneDuck (music, ambience) → master → soft low-pass → compressor → out
- *   the tune's swell + the Revelation pad → tuneMusic (music volume, never ducked or hushed) → master
+ *   beds/one-shots/music layer → bus (volume) → busDuck → hush → tuneDuck (music, ambience) → master → soft low-pass → compressor → out
+ *   the tune's swell, the Revelation pad + lead-in, the finale → tuneMusic (music volume, never ducked or hushed) → master
  *
  * Buses: music, ambience, sfx (shown in the UI as Music / Ambience / Cues; the
  * settings keys stay music / ambience / sfx). Ambience also has a stillness gain,
@@ -20,24 +20,47 @@
  *   audio.hush(level, seconds)    the Revelation's own stage on the music + ambience beds (1 = open);
  *                                 independent of the scenes' duck() levels
  *   audio.revelationPad()         the low swell under a Revelation's Unfold (null before unlock)
+ *   audio.revelationLeadIn(o)     the lead-in under the Unfold: harp notes gathering into the peak (synths/leadin.ts)
+ *   audio.musicRest(on)           the Revelation: the music layer stops starting chords (and resumes gently)
+ *   audio.finale()                the clearing's awakening music, from the sit to the invitation (synths/finale.ts)
+ *   audio.musicLog                the notes the music played (checks: key, register, no G → D)
+ *
+ * The music layer (v2.3, synths/music.ts): each soundscape has its own slow generative piece on the
+ * Music bus, under the ambience; it cross-fades between worlds (out over ~6 s, in over ~7 s), is
+ * hushed and rests through a Revelation, and comes back gently after.
  *   audio.pause() / audio.resume()                pause menu + background (the game decides when to resume)
  *
  * Key: G major / E minor everywhere (no G♯), so nothing clashes with the tune's G–D–B.
  */
 import { settings } from '../core/Settings';
 import { makeNoise, rand, type NoiseBank } from './synths/noise';
-import { pad, rustle, water, wind, type Bed } from './synths/beds';
+import { rustle, water, wind, type Bed } from './synths/beds';
 export type { Bed, NoiseBank };
 import { birdPhrase, distantBell, footstep, softTick, stoneRise, windChime, type Material } from './synths/oneshots';
 import { motif, revelationPad, swell, type MotifLevel, type RevelationPad, type TuneVariant } from './synths/motif';
-import { valleyPad, valleyWind } from './synths/valley';
-export type { MotifLevel, RevelationPad, TuneVariant };
+import { valleyWind } from './synths/valley';
+import { musicLayer, type MusicColour, type MusicLayer } from './synths/music';
+import { revelationLeadIn, type LeadIn, type LeadInOpts } from './synths/leadin';
+import { finale, type Finale } from './synths/finale';
+import { noteLog } from './synths/instruments';
+export type { MotifLevel, RevelationPad, TuneVariant, LeadIn, LeadInOpts, Finale };
 
 /** 'sfx' is labelled "Cues" in the UI. */
 export type Bus = 'music' | 'ambience' | 'sfx';
 export const BUS_LABEL: Record<Bus, string> = { music: 'Music', ambience: 'Ambience', sfx: 'Cues' };
 export type Soundscape = 'forest' | 'lake' | 'mountain' | 'valley' | 'sky' | 'clearing' | 'clearing-warm' | 'silence';
 /** Builds an extra bed / one-shot on a bus (world scenes keep their own synths in src/audio/synths/<world>.ts). */
+/** Each soundscape's music layer (none in silence). */
+const MUSIC_FOR: Record<Soundscape, MusicColour | null> = {
+  forest: 'forest',
+  lake: 'lake',
+  mountain: 'mountain',
+  valley: 'valley',
+  sky: 'sky',
+  clearing: 'clearing',
+  'clearing-warm': 'clearing-warm',
+  silence: null,
+};
 /** Minimum seconds between two tunes: a request inside the gap is dropped (one tune per sighting). */
 export const MOTIF_GAP = 6;
 /** The beds dip to this level under the tune, and hold it this long (seconds). */
@@ -71,6 +94,11 @@ class AudioDirectorImpl {
   private hushGain = {} as Record<'music' | 'ambience', GainNode>;
   /** the full tune's swell: music volume, after the ducks */
   private tuneMusic!: GainNode;
+  /** the music layer of the current soundscape */
+  private music: MusicLayer | null = null;
+  private musicResting = false;
+  /** running lead-ins (ticked until done) */
+  private leadIns: LeadIn[] = [];
   /** performance.now() (ms) before which a new tune is dropped */
   private motifUntil = 0;
   /** every tune request (played or dropped), for checks and ?debug=1 */
@@ -182,11 +210,44 @@ class AudioDirectorImpl {
   hush(level: number, seconds = 1.5): void {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    const to = Math.max(0, Math.min(1, level));
     for (const b of ['music', 'ambience'] as const) {
       const g = this.hushGain[b].gain;
+      // the music comes back more gently than the ambience (at least ~5 s)
+      const s = b === 'music' && to > g.value + 0.05 ? Math.max(seconds * 1.8, 5) : seconds;
       g.cancelScheduledValues(t);
-      g.setTargetAtTime(Math.max(0, Math.min(1, level)), t, Math.max(0.01, seconds / 3));
+      g.setTargetAtTime(to, t, Math.max(0.01, s / 3));
     }
+  }
+
+  /** The Revelation: the music layer stops starting new chords (true) / resumes gently (false). */
+  musicRest(on: boolean): void {
+    this.musicResting = on;
+    this.music?.rest(on);
+  }
+
+  /** The lead-in under a Revelation's Unfold (music volume, never hushed); null before unlock. */
+  revelationLeadIn(o: LeadInOpts): LeadIn | null {
+    if (!this.ready || this.paused) return null;
+    const l = revelationLeadIn(this.ctx!, this.tuneMusic, o);
+    this.leadIns.push(l);
+    return l;
+  }
+
+  /**
+   * The clearing's awakening music (synths/finale.ts), from the sit to the invitation: a bed of the
+   * current soundscape (it fades when the soundscape changes), music volume, never hushed.
+   */
+  finale(): Finale | null {
+    if (!this.ready) return null;
+    const f = finale(this.ctx!, this.tuneMusic, this.noise);
+    this.beds.push(f);
+    return f;
+  }
+
+  /** The notes the music layer, the lead-ins and the finale played (checks). */
+  get musicLog(): { t: number; m: number; by: string }[] {
+    return noteLog;
   }
 
   /** The low swell under a Revelation's Unfold (music volume, never ducked or hushed); null before unlock. */
@@ -237,6 +298,13 @@ class AudioDirectorImpl {
     const s = this.scape;
     if (s === this.built || !this.ctx) return;
     this.built = s;
+    // the music layer cross-fades: the old one goes over ~6 s, the new one comes in over ~7 s
+    const colour = MUSIC_FOR[s];
+    if (colour !== (this.music?.colour ?? null)) {
+      this.music?.stop(colour ? 6 : 5);
+      this.music = colour ? musicLayer(this.ctx, this.dest('music'), this.noise, colour) : null;
+      this.musicResting = false;
+    } else if (this.musicResting) this.music?.rest(true);
     this.beds.forEach((b) => b.stop(3));
     this.beds = [];
     this.rustleBed = null;
@@ -244,7 +312,6 @@ class AudioDirectorImpl {
     this.windBed = null;
     const ctx = this.ctx;
     const amb = this.dest('ambience');
-    const mus = this.dest('music');
     const now = ctx.currentTime;
     this.birdDensity = 0;
     switch (s) {
@@ -258,34 +325,15 @@ class AudioDirectorImpl {
         this.waterBed = water(ctx, amb, this.noise, 0.14);
         this.beds.push(this.waterBed);
         this.beds.push(wind(ctx, amb, this.noise, 0.03, 300));
-        this.beds.push(
-          pad(
-            ctx,
-            mus,
-            // G major / E minor (under the tune's G–D–B): G · Em · C · D
-            [
-              [55, 62, 67, 71],
-              [52, 59, 64, 67],
-              [48, 55, 60, 64],
-              [50, 57, 62, 66],
-            ],
-            20,
-            0.035,
-            800,
-          ),
-        );
         break;
       case 'mountain':
-        // high, open air: a broad wind bed the scene can swell for gusts; one thin drone (open fifths on G / E)
+        // high, open air: a broad wind bed the scene can swell for gusts (the music layer is the airy pad)
         this.windBed = wind(ctx, amb, this.noise, 0.06, 560);
         this.beds.push(this.windBed);
-        this.beds.push(pad(ctx, mus, [[43, 50, 55], [40, 47, 52]], 28, 0.022, 700));
         break;
       case 'valley':
-        // fog: muffled low wind and a slow, open pad in E / A (under the motif); the
-        // valley scene adds its stream
+        // fog: muffled low wind (the music layer is the misty pad); the valley scene adds its stream
         this.beds.push(valleyWind(ctx, amb, this.noise));
-        this.beds.push(valleyPad(ctx, mus, this.noise));
         break;
       case 'sky':
         // near silence: the sparsest bed of the journey
@@ -293,25 +341,9 @@ class AudioDirectorImpl {
         break;
       case 'clearing':
         this.beds.push(wind(ctx, amb, this.noise, 0.018, 260));
-        // a low open E (E minor: the tune's G–D–B sits on it as Em7)
-        this.beds.push(pad(ctx, mus, [[40, 52]], 26, 0.03, 600));
         break;
       case 'clearing-warm':
         this.beds.push(wind(ctx, amb, this.noise, 0.02, 320));
-        this.beds.push(
-          pad(
-            ctx,
-            mus,
-            // G major / E minor: G (G D G B D) · Em (E B G B E)
-            [
-              [43, 50, 55, 59, 62],
-              [40, 47, 55, 59, 64],
-            ],
-            22,
-            0.035,
-            1100,
-          ),
-        );
         this.birdDensity = 0.25;
         break;
       case 'silence':
@@ -325,6 +357,11 @@ class AudioDirectorImpl {
     if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
     this.beds.forEach((b) => b.tick?.(now));
+    this.music?.tick(now);
+    if (this.leadIns.length) {
+      this.leadIns.forEach((l) => l.tick(now));
+      this.leadIns = this.leadIns.filter((l) => !l.done);
+    }
     if (this.birdDensity > 0 && now >= this.nextBird) {
       birdPhrase(ctx, this.dest('ambience'), rand(0.008, 0.022));
       this.nextBird = now + rand(1.2, 4.5) / this.birdDensity;

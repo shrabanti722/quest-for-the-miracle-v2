@@ -12,17 +12,26 @@
  * stone 822): the stone glows softly and Sit is offered at once; 3 s of stillness (counted once
  * the veil has lifted) also works, as do Show the way and the accessible Continue.
  *
- * The Revelation 'clearing-light' (core/Revelation.ts; Skip reveal offered):
+ * The Revelation 'clearing-light' (core/Revelation.ts; Skip reveal offered). v2.3 (owner, 4 October
+ * 2026: "the final revelation lacked sound … it needs to be more prominent"): the whole ending is one
+ * piece of music (audio/synths/finale.ts), from the sit to the invitation, the fullest moment of the
+ * journey; the tune returns here once, slowly, as the finale's own statement ('finale' variant):
+ *   Sit               the finale's E minor pad breathes in
  *   Hush     2 s      the traveller sits on the stone; the frame closes in (END_ZOOM)
  *   Unfold   ~8 s     leaves settle (0 s); the pool reflects a few stars and the veins glow faint
  *                     cyan (1.2 s); for a moment the reflected stars trace the way you came (2.6 s);
  *                     a warm point within the traveller and small lights gathering to it (4.0 s);
  *                     the light of awakening blooms (clearing/Awakening.ts: halo, rays, rings, veins
- *                     to gold, the crown) = the peak: the tune in full, closing on a held G4
- *   Wonder   2.5 s    the glow settles into a lasting gentle light
- *   Words            "The Miracle was never somewhere else."
- *   Release          ~1.5 s after the line is fully in, the invitation: Begin meditation / Stay in
- *                    the clearing (the line holds a moment above it, then fades)
+ *                     to gold, the crown) = the peak. Music: harp arpeggios from the Unfold's start
+ *                     (E minor → C), quickening and climbing with the converging lights (D sus2, an
+ *                     in-breath, a shimmer); at the bloom a full G chord (pad, sub, choir "aah", low
+ *                     bells) and the tune, slowly, on the low bell over it
+ *   Wonder   5 s      a clear pause: the glow settles into a lasting gentle light, the chord into a
+ *                     quiet glowing tail
+ *   Words            "The Miracle was never somewhere else." fades in slowly (3 s) with its own
+ *                    soft cue (an open "ooh", four harp notes rising), and stays
+ *   Release          ~3 s after the line is fully in, the invitation fades in below it: Begin
+ *                    meditation / Stay in the clearing; the line holds until a choice is made
  * Skip reveal: the settled image at once, a short release, the invitation (no tune).
  * Reduced motion: settled images through short fades (no zoom, no drifting leaves, no gathering
  * lights, rings or turning rays), same pacing. The traveller never disappears and the world stays
@@ -37,7 +46,8 @@
  */
 import Phaser from 'phaser';
 import { audio, type Material } from '../audio/AudioDirector';
-import { leafSettle, poolGlint, warmBloom } from '../audio/synths/clearing';
+import { leafSettle, poolGlint } from '../audio/synths/clearing';
+import type { Finale } from '../audio/AudioDirector';
 import { BASE_ZOOM, CameraRig } from '../core/CameraRig';
 import type { CosmicOpts } from '../core/CosmicSky';
 import { Discovery } from '../core/Discovery';
@@ -98,6 +108,10 @@ export class ClearingScene extends WorldScene {
   private crig!: CameraRig;
   /** the ending's pending steps (the invitation after the release) */
   private token = 0;
+  /** the ending's music (from the sit to the invitation) */
+  private fin: Finale | null = null;
+  /** a choice was made at the invitation (the final line may go) */
+  private chosen = false;
 
   // pictures
   private veins: Phaser.GameObjects.Image | null = null;
@@ -127,6 +141,8 @@ export class ClearingScene extends WorldScene {
     super.init(data);
     this.after = !!data?.warm || gameState.warm;
     this.token = 0;
+    this.fin = null;
+    this.chosen = false;
     this.veins = null;
     this.vein = { v: 0 };
     this.share = { v: 0 };
@@ -305,16 +321,36 @@ export class ClearingScene extends WorldScene {
     // the frame closes in before the revelation begins (it keeps this framing through its release)
     this.frameEnding();
     this.tw(this.seatGlow, { alpha: 0 }, 2000);
+    // the finale's music begins as the traveller sits
+    this.fin = audio.finale();
+    this.chosen = false;
     return this.revelation.run({
       id: ID,
       hush: 2,
       sit: true,
       sr: CLEARING_TEXT.srReveal,
-      tune: { level: 'full', variant: 'clearing' },
+      // the finale is its own build-up (no shared lead-in); the tune returns once, slowly, as its climax
+      leadIn: false,
+      tune: { level: 'full', variant: 'finale' },
       unfold: (r) => this.unfoldAwakening(r),
-      wonder: 2.5,
+      // a clear pause after the bloom before the last line
+      wonder: 5,
       words: CLEARING_TEXT.words,
-      skip: { label: CLEARING_TEXT.skipReveal, onSkip: () => this.settled(false) },
+      // the last line arrives more slowly than the others, with its own cue, and stays until a choice
+      fadeIn: 3,
+      hold: 4,
+      holdUntil: () => this.chosen,
+      fadeOut: 2.6,
+      onWords: () => this.fin?.line(),
+      // the finale's glowing tail carries the line and the invitation (the clearing's music waits)
+      musicAfter: 'rest',
+      skip: {
+        label: CLEARING_TEXT.skipReveal,
+        onSkip: () => {
+          this.settled(false);
+          this.fin?.skipToTail();
+        },
+      },
       release: (r) => this.releaseAwakening(r),
     });
   }
@@ -322,6 +358,8 @@ export class ClearingScene extends WorldScene {
   /** Unfold (~8 s): leaves settle; stars in the pool, the veins; the light within; the awakening blooms (the peak). */
   private async unfoldAwakening(r: RevelationRun): Promise<void> {
     const reduced = r.reduced;
+    // the music: harp arpeggios begin, rising toward the bloom (~6.7 s)
+    this.fin?.gather(6.7);
     // Settle: a few leaves drift down
     audio.duck('ambience', 0.55, 4);
     this.dropLeaves();
@@ -341,7 +379,6 @@ export class ClearingScene extends WorldScene {
     if (!(await r.wait(4000))) return;
 
     // Recognize: a warm point within the traveller; small lights gather to it
-    audio.play('music', warmBloom);
     this.tw(this.inner, { intensity: 0.8 }, reduced ? 700 : 2600, 'Sine.easeOut');
     this.tw(this.share, { v: 0.6 }, 2600);
     let bloomAt = 1400;
@@ -349,6 +386,8 @@ export class ClearingScene extends WorldScene {
       const ms = this.awake.converge(this.rig.view());
       bloomAt = Math.max(2400, Math.min(3000, ms - 250));
     }
+    // the music draws its breath in with the converging lights
+    this.fin?.converge(bloomAt / 1000);
     if (!(await r.wait(bloomAt))) return;
 
     // the light of awakening: the warm point blooms (the peak: the tune in full, closing on a held G4)
@@ -356,7 +395,9 @@ export class ClearingScene extends WorldScene {
     this.tw(this.inner, { intensity: 1.25 }, 1200, 'Sine.easeOut');
     this.tw(this.share, { v: 1 }, 1600);
     this.tw(this.vein, { v: 1 }, 1400);
-    r.peak({ level: 'full', variant: 'clearing' });
+    // home: the full chord, the choir, the low bells; the tune slowly over it (r.peak)
+    this.fin?.bloom();
+    r.peak({ level: 'full', variant: 'finale' });
     if (!(await r.wait(reduced ? 1200 : 1400))) return;
     // nothing left to skip: the words arrive alone
     services.overlay.hideSkip();
@@ -374,8 +415,9 @@ export class ClearingScene extends WorldScene {
     this.player.sitting = true;
     save.setFinaleSeen();
     if (this.echo) this.echo.level = 0;
-    // the invitation follows the line ~1.5 s after it is fully in (control returns 0.6 s after it is in)
-    this.time.delayedCall(r.alive ? 900 : 600, () => token === this.token && this.sys.isActive() && this.invite());
+    // the invitation follows gently, ~3 s after the line is fully in (control returns 0.6 s after it is
+    // in); the line stays above it until a choice is made
+    this.time.delayedCall(r.alive ? 2400 : 600, () => token === this.token && this.sys.isActive() && this.invite());
   }
 
   /** The pool's stars glide into the journey constellation (mirrored, small), then relax. */
@@ -427,6 +469,7 @@ export class ClearingScene extends WorldScene {
   }
 
   private async beginMeditation(): Promise<void> {
+    this.chosen = true;
     services.overlay.finalLineHide();
     const r = await openMeditation();
     if (r === 'opened') return;
@@ -445,6 +488,7 @@ export class ClearingScene extends WorldScene {
 
   /** Stay in the clearing: movement returns; sitting is optional; the invitation waits near the tree. */
   private stay(): void {
+    this.chosen = true;
     services.overlay.finalLineHide();
     save.setAfter(true);
     gameState.warm = true;

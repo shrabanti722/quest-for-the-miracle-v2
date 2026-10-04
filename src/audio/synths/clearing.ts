@@ -1,7 +1,7 @@
 /**
- * The Clearing's own sounds: leaves settling, a glint for each star in the pool,
- * and a warm, restrained swell when the light becomes visible within the traveller.
- * Used via audio.play(bus, shot). The tune itself is shared (WorldScene.motif); all in G major / E minor.
+ * The Clearing's own sounds: leaves settling and a glint for each star in the pool. Used via
+ * audio.play(bus, shot). The awakening's music (from the sit to the invitation) is synths/finale.ts
+ * (audio.finale()); all in G major / E minor.
  */
 import type { OneShot } from '../AudioDirector';
 import { loopSource } from './noise';
@@ -33,41 +33,3 @@ export function leafSettle(pan = 0, gain = 0.01): OneShot {
     window.setTimeout(() => p.disconnect(), 4000);
   };
 }
-
-/** The light within: a G-major chord (G D G B D) that opens slowly under the awakening (the tune's key). */
-export const warmBloom: OneShot = (ctx, dest) => {
-  const t = ctx.currentTime + 0.05;
-  const attack = 3.5;
-  const hold = 4;
-  const rel = 7;
-  const lp = ctx.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.frequency.setValueAtTime(420, t);
-  lp.frequency.linearRampToValueAtTime(1800, t + attack + hold);
-  const m = ctx.createGain();
-  m.gain.setValueAtTime(0, t);
-  m.gain.linearRampToValueAtTime(0.04, t + attack);
-  m.gain.setValueAtTime(0.04, t + attack + hold);
-  m.gain.linearRampToValueAtTime(0, t + attack + hold + rel);
-  lp.connect(m).connect(dest);
-  const end = t + attack + hold + rel + 0.2;
-  for (const [f, a] of [
-    [196.0, 0.5],
-    [293.66, 0.32],
-    [392.0, 0.3],
-    [493.88, 0.16],
-    [587.33, 0.12],
-  ] as const) {
-    for (const det of [-0.0025, 0.0025]) {
-      const o = ctx.createOscillator();
-      o.type = 'sine';
-      o.frequency.value = f * (1 + det);
-      const g = ctx.createGain();
-      g.gain.value = a * 0.5;
-      o.connect(g).connect(lp);
-      o.start(t);
-      o.stop(end);
-    }
-  }
-  window.setTimeout(() => m.disconnect(), (end - ctx.currentTime + 0.5) * 1000);
-};

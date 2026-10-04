@@ -1,8 +1,7 @@
 /**
  * Valley of Thoughts sounds: muffled, intimate, never scary, never triumphant.
  * Everything pitched sits in G major / E minor (the recurring tune moves on G · D · B); no G♯.
- *   valleyPad     a slow, open pad under the recurring tune (Em7 · Cmaj7 · G add9 · Am7)
- *   valleyWind    low misty air
+ *   valleyWind    low misty air (the valley's music is the shared music layer's 'valley' colour)
  *   streamBed     the small stream by the stepping stones (level follows distance)
  *   echoStep      the subtle echo of the traveller's own footsteps (GDD §10: "the valley adds subtle footstep echoes")
  *   ghostStep     faint, low-passed footsteps of the doubles (out of step with the traveller)
@@ -15,7 +14,7 @@
  *  above play on the sfx bus, which the Revelation's hush leaves open)
  */
 import type { BedFactory, OneShot } from '../AudioDirector';
-import { pad, wind, type Bed } from './beds';
+import { wind, type Bed } from './beds';
 import { loopSource, rand } from './noise';
 
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
@@ -26,22 +25,6 @@ function panner(ctx: AudioContext, pan: number, dest: AudioNode): StereoPannerNo
   p.connect(dest);
   return p;
 }
-
-/** E minor / G major colours (Em7 · Cmaj7 · G add9 · Am7): consonant with the tune's G · D · B, still open. */
-export const valleyPad: BedFactory = (ctx, dest) =>
-  pad(
-    ctx,
-    dest,
-    [
-      [40, 47, 55, 62],
-      [36, 43, 52, 59],
-      [43, 50, 57, 59],
-      [45, 52, 55, 60],
-    ],
-    24,
-    0.026,
-    620,
-  );
 
 export const valleyWind: BedFactory = (ctx, dest, noise) => wind(ctx, dest, noise, 0.03, 240);
 

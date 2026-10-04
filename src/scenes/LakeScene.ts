@@ -26,12 +26,14 @@
  *     Trigger  Discovery 'lake-settle': 3 s still in the shoreline zone, or Sit, or Show the way →
  *              the Revelation (core/Revelation.ts; docs/CHANGES-v2.2.md §D), its peak after the words
  *              (`peakIn: 'release'`):
- *                Hush    2 s     the traveller sits; the world goes quiet; the camera frames the
+ *                Hush    1.6 s   the traveller sits; the world goes quiet; the camera frames the
  *                                shore and the water where the crossing will be
- *                Unfold  ~5.8 s  the water takes its time to become quiet: the breeze dies, the
+ *                Unfold  ~4.2 s  the water takes its time to become quiet: the breeze dies, the
  *                                ripples get smaller and slower, the reflection steadies and the
  *                                starfield in the water sharpens, until the lake is a still mirror
- *                Wonder  2 s     the held, near-silent mirror of stars
+ *                Wonder  1.4 s   the held, near-silent mirror of stars
+ *                        (v2.3, owner 4 October 2026: the wait before the words ~27 % shorter,
+ *                        hush → words 7.2 s instead of 9.8 s; the lead-in gathers under the calming)
  *                Words           "What you seek becomes visible" · "when you stop chasing it."
  *                Release ~2.7 s  then the stones come: the reflected star line draws itself along
  *                                the crossing one star at a time and the stepping stones surface one
@@ -58,7 +60,7 @@
  */
 import Phaser from 'phaser';
 import { audio, type Material } from '../audio/AudioDirector';
-import { droplet, lakePad, settleSwell, starGlint } from '../audio/synths/lake';
+import { droplet, settleSwell, starGlint } from '../audio/synths/lake';
 import { Discovery } from '../core/Discovery';
 import type { Zone } from '../core/Interactables';
 import type { RevelationRun } from '../core/Revelation';
@@ -105,7 +107,7 @@ interface Ring {
 const LIGHT_Y = 556;
 /** the restless lake's own agitation (the breeze), and how long it takes to die in the Unfold (ms) */
 const BREEZE = 0.62;
-const CALM_MS = 5600;
+const CALM_MS = 4000;
 /** the low sun in the sky layer (tools/art/lake.py L_SUN: y, r); its x is layout `sunX` */
 const SUN_Y = 410;
 const SUN_R = 22;
@@ -333,10 +335,6 @@ export class LakeScene extends WorldScene {
     ]);
   }
 
-  protected override onEnter(): void {
-    audio.addBed('music', lakePad);
-  }
-
   // ------------------------------------------------------------------ geometry
   /** Points the feet follow over the water (shore edge → stones → first far step → landing). */
   private linePts(): Pt[] {
@@ -396,7 +394,7 @@ export class LakeScene extends WorldScene {
     const mid = (first.x + last.x) / 2;
     return this.revelation.run({
       id: 'lake-settle',
-      hush: 2,
+      hush: 1.6,
       sit: true,
       // the traveller on the shore and the water where the crossing will be
       frame: { x: (this.player.x + mid) / 2 + 40 },
@@ -404,14 +402,14 @@ export class LakeScene extends WorldScene {
       tune: { x: mid },
       peakIn: 'release',
       unfold: (r) => this.unfoldSettle(r),
-      wonder: 2,
+      wonder: 1.4,
       words: LAKE_TEXT.words,
       release: (r) => this.releaseSettle(r),
     });
   }
 
   /**
-   * Unfold (~5.8 s): the water takes its time to become quiet. The breeze dies, the ripples get
+   * Unfold (~4.2 s): the water takes its time to become quiet. The breeze dies, the ripples get
    * smaller and slower (ambient rings thin out, the chop slows), the reflection steadies and the
    * starfield in the water sharpens, until the lake is a still mirror. Nothing else appears yet.
    * (Reduced motion: the frozen chop fades the same way.)

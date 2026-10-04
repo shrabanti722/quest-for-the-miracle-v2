@@ -7,8 +7,10 @@
  *                           near-silence; particles slow almost to a stop; the camera eases to `frame`;
  *                           input is held (the traveller stays, or sits with `sit: true`).
  *   2. Unfold  (4–8 s)      the scene's `unfold(r)` changes the world slowly, one focal thing at a time,
- *                           while a low swell rises underneath; at the "wow" it calls `r.peak()`: the
- *                           tune, once (if it forgets, the tune plays when unfold resolves).
+ *                           while a low swell rises underneath with the lead-in (v2.3: soft harp notes
+ *                           gathering and climbing toward the expected peak, `leadIn`); at the "wow"
+ *                           it calls `r.peak()`: the tune, once (if it forgets, the tune plays when
+ *                           unfold resolves), arriving as the lead-in's culmination.
  *   3. Wonder  (2–3 s)      nothing new; the image breathes over a held low pad (default 3 s).
  *   4. Words               `overlay.reveal(words)`: each beat fades in (~1.5 s), ~0.7 s between beats,
  *                           alone on screen. Control returns ~0.6 s after the last beat is in (owner
@@ -30,7 +32,7 @@
  * Reduced motion: no camera move, no blur or rise on the words, opacity fades only, same pacing.
  */
 import Phaser from 'phaser';
-import { audio, type MotifLevel, type RevelationPad, type TuneVariant } from '../audio/AudioDirector';
+import { audio, type LeadIn, type MotifLevel, type RevelationPad, type TuneVariant } from '../audio/AudioDirector';
 import { VISTA_ZOOM } from './CameraRig';
 import { gameState } from './GameState';
 import { services } from './services';
@@ -43,6 +45,29 @@ import type { WorldScene } from './WorldScene';
  * The other peaks keep only the low swell.
  */
 const TUNE_WORLDS: ReadonlySet<string> = new Set(['forest', 'valley', 'sky']);
+
+/**
+ * The lead-in under each world's Unfold (v2.3, owner 4 October 2026: "put some music before it and
+ * then the tune comes"): `peakAt` = seconds from the Unfold's start to its peak as built; `notes`
+ * the notes' level (0: none, the pad only). The sky's own star glints are its build-up (notes 0);
+ * the clearing has its own finale (synths/finale.ts). A script's `leadIn` overrides these.
+ */
+const LEAD_IN: Record<string, LeadInSpec> = {
+  forest: { peakAt: 3.9 },
+  lake: { peakAt: 4.2 },
+  valley: { peakAt: 4.9, notes: 1.25 },
+  mountain: { peakAt: 7.4 },
+  sky: { peakAt: 7.9, notes: 0 },
+};
+
+export interface LeadInSpec {
+  /** seconds from the Unfold's start to the expected peak */
+  peakAt: number;
+  /** the notes' level (1 = default, 0 = the pad only) */
+  notes?: number;
+  /** where there is no tune, close on a soft rolled chord at the peak (default true) */
+  arrival?: boolean;
+}
 
 /** after the last beat is fully in, this long before control returns (ms) */
 const WORDS_SETTLE_MS = 600;
@@ -74,6 +99,12 @@ export interface RevelationScript {
   peakIn?: 'unfold' | 'release';
   /** Wonder length in seconds (default 3: the tune's last note settles before the words) */
   wonder?: number;
+  /** the lead-in under the Unfold (default: the world's entry in LEAD_IN; false: none) */
+  leadIn?: LeadInSpec | false;
+  /** the music layer after the release: 'resume' (default) or 'rest' (the clearing: its finale carries on) */
+  musicAfter?: 'resume' | 'rest';
+  /** called as the words begin (e.g. the finale's line cue) */
+  onWords?: () => void;
   /** the words, one entry per beat (two beats where the line has a ·) */
   words?: string[];
   /** where the words sit: 'high' (the upper sky, default) or 'centre' */
@@ -84,6 +115,10 @@ export interface RevelationScript {
   hold?: number;
   /** keep the words after `hold` until the traveller moves (control has already returned) */
   holdUntilMove?: boolean;
+  /** keep the words after `hold` until this returns true (polled), e.g. "a choice was made" */
+  holdUntil?: () => boolean;
+  /** the words' fade-out in seconds (default 1.5) */
+  fadeOut?: number;
   /** Release: open the route, let the world breathe again (control has returned; ~2 s) */
   release?: (r: RevelationRun) => Promise<unknown> | void;
   /** offer a Skip pill: `onSkip` must put the world in its completed state at once */
@@ -137,6 +172,7 @@ export class Revelation {
   private token = 0;
   private script: RevelationScript | null = null;
   private pad: RevelationPad | null = null;
+  private lead: LeadIn | null = null;
   private peaked = false;
   private skipped = false;
   private moved = false;
@@ -191,6 +227,7 @@ export class Revelation {
     ov.clueClear();
     if (ov.clueHeld) ov.clueHide();
     audio.hush(HUSH_LEVEL, H);
+    audio.musicRest(true);
     this.hushSent = HUSH_LEVEL;
     this.particleTarget = HUSH_PARTICLES;
     sc.cosmicSky?.defer(90);
@@ -205,7 +242,9 @@ export class Revelation {
     // ---- 2. Unfold (the low swell rises underneath)
     this.mark('unfold');
     this.pad = audio.revelationPad();
-    this.pad?.to(0.7, 5.5);
+    const li = s.leadIn === undefined ? LEAD_IN[sc.world] : s.leadIn;
+    this.pad?.to(0.75, li ? Math.max(3, li.peakAt) : 5.5);
+    this.lead = li && (li.notes ?? 1) > 0 ? audio.revelationLeadIn({ peakAt: li.peakAt, notes: li.notes }) : null;
     if (s.sr) ov.announce(s.sr);
     try {
       await Promise.race([Promise.resolve(s.unfold(r)), this.cut]);
@@ -214,6 +253,8 @@ export class Revelation {
     }
     if (!this.alive(token)) return this.end(token, r);
     if (!this.peaked && s.peakIn !== 'release') r.peak();
+    // a deferred peak: the lead-in eases off (the words come first) and gathers again in the release
+    if (!this.peaked) this.lead?.settle();
 
     // ---- 3. Wonder
     this.mark('wonder');
@@ -222,6 +263,11 @@ export class Revelation {
     // ---- 4. Words: control returns once the last beat is in; the words then hold and fade on their own
     this.mark('words');
     this.pad?.to(0.28, 5);
+    try {
+      s.onWords?.();
+    } catch (e) {
+      console.error(e);
+    }
     if (s.words?.length) {
       let shown: () => void = () => {};
       const isShown = new Promise<void>((res) => (shown = res));
@@ -229,10 +275,16 @@ export class Revelation {
         fadeIn: (s.fadeIn ?? 1.5) * 1000,
         gap: (s.gap ?? 0.7) * 1000,
         hold: Math.max(2.5, s.hold ?? 3.5) * 1000,
+        fadeOut: s.fadeOut === undefined ? undefined : s.fadeOut * 1000,
         at: s.wordsAt,
         onShown: () => shown(),
-        // holdUntilMove: the words stay until the traveller walks on (or the run is gone)
-        until: s.holdUntilMove ? () => this.moved || token !== this.token : undefined,
+        // holdUntilMove: the words stay until the traveller walks on; holdUntil: until the scene says
+        // (or the run is gone)
+        until: s.holdUntilMove
+          ? () => this.moved || token !== this.token
+          : s.holdUntil
+            ? () => token !== this.token || !!s.holdUntil?.()
+            : undefined,
       });
       await Promise.race([Promise.race([isShown, words]).then(() => this.wait(WORDS_SETTLE_MS, token)), this.cut]);
       if (!this.alive(token)) return this.end(token, r);
@@ -249,6 +301,8 @@ export class Revelation {
     if (!this.active || this.skipped || !s?.skip) return;
     this.skipped = true;
     this.mark('end', 'skip');
+    this.lead?.stop(1);
+    this.lead = null;
     this.flush();
     services.overlay.revealClear();
     try {
@@ -268,6 +322,9 @@ export class Revelation {
     this.frame = null;
     this.pad?.stop(0.4);
     this.pad = null;
+    this.lead?.stop(0.4);
+    this.lead = null;
+    if (was) audio.musicRest(false);
     const ov = services.overlay;
     ov.hush(false);
     ov.setQuiet(0);
@@ -345,10 +402,17 @@ export class Revelation {
     // more slowly so the tune is heard
     const deferred = s.peakIn === 'release' && !this.peaked && !quick && this.alive(token);
     audio.hush(1, quick ? 1 : deferred ? 4.5 : 2.6);
+    if (s.musicAfter !== 'rest') audio.musicRest(false);
     this.hushSent = 1;
     if (!deferred) {
       this.pad?.stop(quick ? 1.2 : 4);
       this.pad = null;
+      // (after a peak the lead-in rings out and frees itself)
+      if (!this.peaked) this.lead?.stop(quick ? 1 : 3);
+      this.lead = null;
+    } else {
+      // gather again into the peak the scene's release brings (the lake's stones)
+      this.lead?.regather(0.5);
     }
     ov.hush(false);
     sc.reofferWay();
@@ -362,6 +426,7 @@ export class Revelation {
       if (!this.peaked) r.peak();
       this.pad?.stop(4);
       this.pad = null;
+      this.lead = null;
     }
     if (!quick) await this.sleep(2000, token);
     if (token !== this.token) return 'aborted';
@@ -429,10 +494,15 @@ export class Revelation {
     const t = { ...this.script?.tune, ...o };
     const pan = t.x === undefined ? 0 : Phaser.Math.Clamp((t.x - sc.player.x) / 700, -0.8, 0.8);
     const id = this.script?.id ?? sc.world;
-    // the tune itself only where the owner wants it (forest, valley, sky); elsewhere just the swell
-    const played = TUNE_WORLDS.has(sc.world)
+    // the tune itself only where the owner wants it (forest, valley, sky) and as the finale's own
+    // statement (the clearing's 'finale' variant); elsewhere just the swell
+    const tuned = TUNE_WORLDS.has(sc.world) || t.variant === 'finale';
+    const played = tuned
       ? audio.motif(t.level ?? 'soft', pan, { world: sc.world, trigger: `${id} (revelation peak)` }, t.variant ?? 'default')
       : (audio.peakSwell(t.level === 'full' ? 1 : 0.7), false);
+    // the lead-in culminates: its last notes ring under the tune (or a soft rolled chord, no tune)
+    const li = this.script?.leadIn === undefined ? LEAD_IN[sc.world] : this.script.leadIn;
+    this.lead?.peak(!tuned && !!li && li.arrival !== false);
     this.mark('peak');
     // the swell crests with the tune, then settles into the held pad of Wonder
     this.pad?.to(1, 1.4);

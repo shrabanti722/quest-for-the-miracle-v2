@@ -9,7 +9,8 @@
  *            earlier: v3's bell was too high). Soft-mallet strikes, a hum an octave below, a slow
  *            beat between twin partials, upper partials that die quickly, low-passed, open-air echo.
  *            Heard only three times: the forest chime, the valley, the Silent Sky (Revelation).
- *            The clearing variant closes the phrase on a held G4.
+ *            The clearing variant closes the phrase on a held G4; the 'finale' variant (the clearing's
+ *            awakening, v2.3) plays it slowly, an octave doubled below, closing on a long G.
  *   swell    a low, slow G–D–G–B pad (G2 · D3 · G3 · B3) under the tune at the peak (music volume)
  *   pad      revelationPad(): the low swell rising under a Revelation's Unfold (music volume, never
  *            ducked or hushed); the Revelation drives it (to(level, s), stop(s))
@@ -22,7 +23,12 @@
 import type { NoiseBank } from './noise';
 
 export type MotifLevel = 'faint' | 'soft' | 'full';
-export type TuneVariant = 'default' | 'clearing';
+/**
+ * 'clearing' closes on a held G4; 'finale' (v2.3, the clearing's awakening, the journey's last and
+ * grandest statement): slower (≈1.1 s a note, entering ~0.9 s after the bloom's chord), doubled an
+ * octave below, closing on a long held G, a little louder.
+ */
+export type TuneVariant = 'default' | 'clearing' | 'finale';
 
 /** G4 · D5 · B4 (v3's MOTIF, an octave lower). */
 export const TUNE = [392.0, 587.33, 493.88];
@@ -44,14 +50,33 @@ export const MOTIF_LEVEL: Record<MotifLevel, number> = { faint: 0.6, soft: 0.8, 
 const CUE_MIX = 0.9 / (0.8 * 0.8 * 0.9);
 const MUSIC_MIX = (0.7 * 0.55) / (0.8 * 0.8 * 0.9);
 
-interface Note {
+export interface Note {
   f: number;
   /** seconds from the phrase start */
   at: number;
   dur: number;
+  /** gain multiplier (default 1) */
+  g?: number;
 }
 
+/** the finale's slow statement: [seconds from the bloom, note, length] */
+const FINALE: [number, number, number][] = [
+  [0.9, TUNE[0], 1.15],
+  [2.05, TUNE[1], 1.15],
+  [3.2, TUNE[2], 1.6],
+  [4.85, G4, 5],
+];
+
 function phrase(variant: TuneVariant): Note[] {
+  if (variant === 'finale') {
+    const n: Note[] = [];
+    for (const [at, f, dur] of FINALE) {
+      n.push({ f, at, dur });
+      // the octave below, softer: the fuller form
+      n.push({ f: f / 2, at: at + 0.012, dur, g: 0.5 });
+    }
+    return n;
+  }
   const n: Note[] = [
     { f: TUNE[0], at: 0, dur: STEP },
     { f: TUNE[1], at: STEP, dur: STEP },
@@ -63,9 +88,7 @@ function phrase(variant: TuneVariant): Note[] {
 
 /** How long the tune sounds (last note + its release + the room), seconds. */
 export function tuneSeconds(variant: TuneVariant = 'default'): number {
-  const p = phrase(variant);
-  const last = p[p.length - 1];
-  return last.at + last.dur + 1.8;
+  return Math.max(...phrase(variant).map((n) => n.at + n.dur)) + 1.8;
 }
 export const TUNE_SECONDS = tuneSeconds();
 
@@ -140,7 +163,7 @@ export function bellPhrase(ctx: BaseAudioContext, dest: AudioNode, notes: Note[]
       const d = decay * k;
       g.gain.setValueAtTime(0, at);
       // a soft mallet: a 14 ms rise, no click
-      g.gain.linearRampToValueAtTime(gain * w, at + 0.014);
+      g.gain.linearRampToValueAtTime(gain * w * (n.g ?? 1), at + 0.014);
       g.gain.setTargetAtTime(0, at + 0.014, d / 4.6);
       o.connect(g).connect(lp);
       o.start(at);
@@ -157,7 +180,7 @@ export function bellPhrase(ctx: BaseAudioContext, dest: AudioNode, notes: Note[]
 
 /** The tune: G4 → D5 → B4 on a warm low bell (cues bus); the clearing variant closes on a held G4. */
 export function motif(ctx: BaseAudioContext, dest: AudioNode, _noise: NoiseBank | null, level: MotifLevel, pan = 0, variant: TuneVariant = 'default'): void {
-  bellPhrase(ctx, dest, phrase(variant), GAIN * MOTIF_LEVEL[level] * CUE_MIX, pan);
+  bellPhrase(ctx, dest, phrase(variant), GAIN * MOTIF_LEVEL[level] * CUE_MIX * (variant === 'finale' ? 1.3 : 1), pan);
 }
 
 /** A slow low pad under the tune at the peak (G2 · D3 · G3 · B3), ~7 s (music volume). */
