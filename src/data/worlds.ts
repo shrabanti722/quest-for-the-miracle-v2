@@ -170,11 +170,11 @@ const DEFAULTS: Record<WorldKey, Omit<WorldLayout, 'fromFile'>> = {
     points: { ...LAKE_POINTS },
   }),
   mountain: world('mountain', {
-    width: 2600,
+    width: 3200,
     height: 720,
     band: [596, 640],
     spawn: { x: 90, y: 618 },
-    exit: { x: 2330 },
+    exit: { x: 2760 },
     tint: { ambient: '#ffe6c8', shadow: '#2e2a62' },
     points: {}, // MountainScene defaultPoints()
   }),
@@ -190,11 +190,11 @@ const DEFAULTS: Record<WorldKey, Omit<WorldLayout, 'fromFile'>> = {
   sky: world('sky', {
     width: 1500,
     height: 720,
-    band: [562, 632],
-    spawn: { x: 560, y: 600 },
+    band: [292, 336],
+    spawn: { x: 560, y: 314 },
     exit: { x: 99999 },
-    tint: { ambient: '#f6e6ee', shadow: '#2e2a62' },
-    points: {}, // v2.2 the cliff: SkyScene CLIFF_DEFAULTS
+    tint: { ambient: '#ffe6c8', shadow: '#2e2a62' },
+    points: {}, // v2.2 the cliff (4 October 2026: the mountain's ridge, further along): SkyScene CLIFF_DEFAULTS
   }),
   clearing: world('clearing', {
     width: 1800,

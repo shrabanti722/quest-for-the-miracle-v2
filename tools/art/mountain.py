@@ -1,11 +1,14 @@
-# World 3 - Mountain of Echoes (v2.1: cosmic-day sky, nature only, 2600 px; v2.2: the summit is a
-# dead end at the lip of the massif, the descent hidden in cloud until the summit is understood).
+# World 4 - Mountain of Echoes (v2.1: cosmic-day sky, nature only; v2.2: the summit is a dead end
+# at the lip of the massif in cloud; owner 4 October 2026: no descent - when the cloud clears it
+# reveals a level ridge path running on along the mountain's crest toward the sun: the light leads
+# the traveller along it at their own pace, and its far end becomes the cliff (the Silent Sky)).
 #
 # Executed inside gen-art.py's namespace (every helper there is a global here).
-# Defines build_mountain() -> (layers, layout).
+# Defines build_mountain() -> (layers, layout). tools/art/sky.py executes this file too, to paint the
+# cliff in the same rock language (the ridge, further along).
 #
-# One source of truth for the trail: MT_SEGS (slopes, a crown and runs of natural rock
-# ledges) -> tread(x); the band is [tread - 22, tread + 22 + lip(x)] (overlook shelves jut
+# One source of truth for the trail: MT_SEGS (slopes, a crown, runs of natural rock ledges and the
+# ridge) -> tread(x); the band is [tread - 22, tread + 22 + lip(x)] (overlook shelves jut
 # forward). It is sampled every 5 px and exported as layout.points.path =
 # [[x, yCentre, halfDepth], ...]; the scene interpolates those samples linearly, so the
 # traveller steps up every painted ledge.
@@ -17,10 +20,11 @@
 # from a sea of clouds; a river valley glimpsed far below. A natural rocky trail of rock
 # ledges climbs a mountainside of alpine grass, weathered boulders, windswept pines and
 # flowering shrubs (their petals carry the wind), with sparse cyan mineral threads in a few
-# rocks. The summit: the top of a great rock massif; the trail ends at its lip (MT_EDGE_X),
-# where a small blossom tree leans over the drop. Beyond the lip the scene lays a bank of
-# cloud (mountain/cloud.svg, drawn by MountainScene) over the far side: the descent down the
-# massif's shoulder only shows when that cloud clears.
+# rocks. The summit: the top of a great rock massif; the trail seems to end at its lip
+# (MT_EDGE_X), where a small blossom tree leans out. Beyond the lip the scene lays a bank of
+# cloud (mountain/cloud.svg, drawn by MountainScene) over the far side: the ridge running on
+# along the crest (rounded rock columns under it dissolving into luminous air, low rocks and
+# cushions of flowers on it, windswept pines further along) only shows when that cloud clears.
 # Nothing built (rule 4). Wind blows from the right: pines lean left, petals stream left.
 #
 # Cosmic day, not night: land values mid to high and saturated; lit planes take the band's
@@ -35,10 +39,11 @@
 #   1240  the second gust                                                    ~2.5 s
 #   1385  overlook 2: the river far below                                    ~1.5 s
 #   1690  the summit; the lip at 1990 (the walk stops at 1982)              ~5 s
-#   1990  after the summit: the descent down the shoulder -> exit 2330      ~3 s
+#   1990  after the summit: the ridge, level along the crest -> exit 2760   ~5 s
+#         (it runs on past the world's end: the cliff is further along)
 import bisect
 
-MT_W = 2600
+MT_W = 3200
 MT_HAZE = '#fde0c8'          # luminous peach-ivory air (the band's lower colours)
 MT_HAZE_FAR = '#f4d0d4'      # the far ranges sink into a rosier glow
 MT_CLOUD_LIT = '#fff1e2'     # sunlit cloud tops
@@ -68,9 +73,8 @@ MT_SEGS = [
     (920, 1320, 512, 406, 'ledges'),
     (1320, 1450, 406, 400, 'slope'),      # overlook 2
     (1450, 1690, 400, 312, 'ledges'),
-    (1690, 1990, 312, 312, 'crown'),      # the summit: the trail ends at the lip (1990)
-    (1990, 2215, 312, 556, 'ledges'),     # the descent: steeply down the cliff's shoulder (in cloud until revealed)
-    (2215, MT_W, 556, 600, 'slope'),      # then gently into the valley mist
+    (1690, 1990, 312, 312, 'crown'),      # the summit: the trail seems to end at the lip (1990)
+    (1990, MT_W, 312, 317, 'ridge'),      # the ridge along the crest (in cloud until revealed), on past the end
 ]
 MT_RAMP = 14
 MT_HALF = 22
@@ -80,14 +84,14 @@ MT_SEAT_X = 1770
 MT_SEAT = 14
 MT_SUM_X0, MT_SUM_X1 = 1690, 1990
 MT_EDGE_X = 1982                     # the walk stops here (the lip) until the summit is understood
-MT_SHRUBS = [330, 720, 1150, 1520]   # flowering shrubs whose petals carry the wind
+MT_SHRUBS = [330, 720, 1150, 1520, 2830]   # flowering shrubs whose petals carry the wind
 MT_GUIDE_X = 1944                    # the small blossom tree at the lip, leaning over the drop
 MT_NPC_X = 740                       # the older traveller beside the trail as the climb begins (v2.2 §C)
 MT_SPAWN_X = 90
 MT_GUSTS = (960, 1240)               # exactly two gusts during the climb (v2.2 point 4)
-MT_CLOUD = (1920, 280, 880, 470)     # the cloud bank over the far side: world x, y, w, h (mountain/cloud.svg)
-MT_EXIT = 2330
-MT_EXIT_MIST = (2330, 548)
+MT_CLOUD = (1920, 186, 900, 574)     # the cloud bank over the far side: world x, y, w, h (mountain/cloud.svg)
+MT_RIDGE_LOW = 2650                  # the ridge's props stay low (under the cloud's top) up to here
+MT_EXIT = 2760                       # the scene changes here (the light a step ahead, the ridge running on)
 
 
 def _make_ledges():
@@ -124,6 +128,11 @@ def tread(x):
         if kind == 'crown':
             u = (x - x0) / (x1 - x0)
             return y0 - 5 * math.sin(math.pi * u)
+        if kind == 'ridge':
+            # level along the crest: a shallow neck past the lip, then the slightest roll
+            neck = 3.5 * math.exp(-((x - 2040) / 44.0) ** 2)
+            roll = 2.2 * math.sin((x - x0) / 120.0) * smoothstep(x0, x0 + 160, x)
+            return y0 + (y1 - y0) * smoothstep(x0, x1, x) + neck + roll
         xs, rises, cum = MT_LEDGES[x0]
         k = max(0, min(len(rises) - 1, bisect.bisect_right(xs, x) - 1))
         frac = x - xs[k]
@@ -176,7 +185,7 @@ def meadow_k(x):
 
 
 def massif_k(x):
-    """The summit massif: solid rock down to the bottom edge under the summit and the upper descent."""
+    """The summit massif: solid rock down to the bottom edge under the summit and the ridge's start."""
     return smoothstep(1480, 1600, x) * (1 - smoothstep(2030, 2160, x))
 
 
@@ -186,7 +195,8 @@ def face_depth(x):
     d = 128 + 26 * math.sin(x / 170.0)
     for a, b in MT_OVERLOOKS:
         d -= 56 * smoothstep(a - 60, a + 40, x) * (1 - smoothstep(b - 40, b + 60, x))
-    d -= 74 * smoothstep(2180, 2300, x)
+    # the ridge: a deeper crest of rock, its columns hanging a little lower here and there
+    d += (22 + 26 * math.sin(x / 97.0) * math.sin(x / 41.0)) * smoothstep(2060, 2200, x)
     k = max(meadow_k(x), massif_k(x))
     return full * k + d * (1 - k)
 
@@ -644,6 +654,11 @@ def mountain_near():
     r9 = random.Random('npil-edge')
     pillar(s, sunx + 262, 760, 140, 760 - 290, r9, PR, -1, lod=0.9, shoulder=False,
            cap=(lambda px, py: wind_pine(s, px, py + 6, 120, r9, P, lod=0.8, lean=-0.6)))
+    # along the ridge: rounded pillars rising from the cloud sea below the crest
+    for X, top_y, w, sd in ((2400, 452, 120, 'rpil1'), (2780, 430, 150, 'rpil2'), (3060, 470, 110, 'rpil3')):
+        r8 = random.Random(sd)
+        pillar(s, to_layer(X, sf), 760, w, 760 - top_y, r8, PR, 1, lod=0.8, shoulder=False,
+               cap=(lambda px, py, r8=r8: wind_pine(s, px, py + 4, r8.uniform(44, 64), r8, P, lod=0.5)))
     vband(s, lw, 560, 700, MT_HAZE, 0, 0.3)
     # luminous cloud along the bottom
     items = [(lx, rng.uniform(668, 706), rng.uniform(220, 360), rng.uniform(16, 24))
@@ -662,9 +677,9 @@ def mountain_ground():
     threads_out, tufts_out, sprigs_out, shrubs_out = [], [], [], []
 
     def btop(x):
-        """Top of the bank behind the trail (low on the summit and the descent: the vista shows)."""
+        """Top of the bank behind the trail (low on the summit and along the ridge: the vista shows)."""
         hgt = 30 + 56 * (0.5 + 0.5 * nz.fbm(x / 170)) * (0.6 + 0.5 * smoothstep(500, 1100, x))
-        hgt *= 1 - 0.82 * smoothstep(1690, 1800, x) * (1 - smoothstep(2440, 2580, x))
+        hgt *= 1 - 0.82 * smoothstep(1690, 1800, x)
         return ptop(x) - hgt
 
     fd = lambda x: pbot(x) + face_depth(x)
@@ -703,6 +718,29 @@ def mountain_ground():
     for x in place_along(rng, 470, 1500, lambda x: rng.uniform(70, 140)):
         y = pbot(x) + face_depth(x) * rng.uniform(0.15, 0.45)
         stone(s, x, y, rng.uniform(34, 70), rng.uniform(20, 36), rng, P, 1, lod=0.6, moss=rng.random() < 0.6)
+    # the ridge: the crest of the massif, rounded rock columns under the path (v1's rock language)
+    # fusing into one another and dissolving into luminous air a little way down
+    rr = random.Random('mt-ridge-cols')
+    PR2 = dict(PM)
+    PR2.update({'rock_dd': '#7a6eb6', 'rock_d': '#9c8ecc', 'rock_m': '#f2bea6', 'rock_l': '#ffe6ce'})
+    rcols = []
+    for x in place_along(rr, 2120, W + 80, lambda v: rr.uniform(56, 96)):
+        rcols.append((x, pbot(x) + rr.uniform(-4, 18), rr.uniform(96, 150)))
+    for x, top, w in sorted(rcols, key=lambda c: -c[0]):
+        pillar(s, x, 790, w, 790 - top, random.Random('rcol%d' % x), PR2, 1, lod=0.9, shoulder=False)
+    for x, top, w in rcols:
+        r7 = random.Random('rtop%d' % x)
+        if r7.random() < 0.55:
+            s.path(scallop(x + 6, top + 9, w * 0.26, 5, r7, 12, 0.3), P['gr_m'], 0.9)
+            flower_dots(s, [(x + r7.uniform(-w * 0.25, w * 0.25), top + r7.uniform(2, 8), r7.uniform(1.3, 2.2))
+                            for _ in range(3)], '#fff6f0', '#ffd27a')
+    # grass ledges and a clinging pine on the ridge's face
+    led2 = [(x, rr.uniform(pbot(x) + 40, pbot(x) + 120), rr.uniform(16, 36))
+            for x in place_along(rr, 2160, W, lambda v: rr.uniform(90, 170))]
+    s.path(''.join('M%s %sQ%s %s %s %sQ%s %s %s %sZ' % (f(x - w), f(y), f(x), f(y - 7), f(x + w), f(y), f(x), f(y + 3),
+                                                       f(x - w), f(y)) for x, y, w in led2), P['gr_l'], 0.85)
+    for x, y, h, sd in ((2470, pbot(2470) + 96, 96, 'rp1'), (2890, pbot(2890) + 84, 110, 'rp2')):
+        wind_pine(s, x, y, h, random.Random(sd), P, lod=0.6, lean=-0.6)
     # ---- the summit massif: tall rounded rock columns fused into a cliff under the summit
     cols = []
     PM2 = dict(PM)
@@ -858,7 +896,7 @@ def mountain_ground():
     pines = []
     for x in place_along(rng, 60, W - 120, lambda x: rng.uniform(120, 230)):
         if any(a < x < b for a, b in keep_clear) or 1560 < x < 1700 or x > 2050:
-            continue
+            continue   # (the ridge has its own, below)
         r = rng.random()
         yb = ptop(x) - rng.uniform(2, 8)
         if r < 0.32:
@@ -950,7 +988,7 @@ def mountain_ground():
     flower_dots(s, [(bx - 58 + r5.uniform(-6, 6), by - r5.uniform(0, 6), r5.uniform(1.6, 2.4)) for _ in range(5)] +
                 [(bx + 58 + r5.uniform(-6, 6), by - r5.uniform(0, 6), r5.uniform(1.6, 2.4)) for _ in range(4)],
                 '#fff6f0', '#ffd27a')
-    # the small blossom tree at the top of the descent (its petals will turn toward the valley)
+    # the small blossom tree at the lip, leaning out over the cloud (later: over the ridge)
     r6 = random.Random('guide-tree3')
     gb = ptop(MT_GUIDE_X) - 2
     clusters = blossom_tree(s, MT_GUIDE_X, gb, 128, r6, P, 1, depth=2, lod=0.95, spread=0.85, lean=-0.32, crown=0.95)
@@ -983,21 +1021,42 @@ def mountain_ground():
         side = rng.random() < 0.6
         y = ptop(x) - rng.uniform(1, 5) if side else pbot(x) + rng.uniform(1, 4)
         tufts_out.append([round(x), round(y, 1), round(rng.uniform(0.8, 1.25), 2), 0 if side else 1])
-    # ---- the descent: the valley's mist (pale periwinkle) swallowing the trail
-    ex, ey = MT_EXIT_MIST
-    s.circle(ex + 130, ey - 10, 230, glow_grad(s, '#fff4ec', 0.75))
-    s.circle(ex + 170, ey - 60, 160, glow_grad(s, '#e2e4ff', 0.45))
-    s.rect(ex - 110, 470, W - ex + 110, 250, s.lin([(0, MT_HAZE, 0), (1, '#f4ecf6', 0.55)], ex - 110, 0, W, 0, user=True))
+    # ---- the ridge (revealed when the cloud clears): low rocks and cushions of flowers near the lip
+    # (they stay under the cloud's top), then windswept pines, a veined crag and a flowering shrub
+    # further along, and the crest running on into luminous air past the end (the way on: the cliff)
+    rp = random.Random('mt-ridge-props')
+    for x in place_along(rp, 2090, MT_RIDGE_LOW, lambda v: rp.uniform(90, 160)):
+        yb = ptop(x) - rp.uniform(1, 5)
+        if rp.random() < 0.55:
+            stone(s, x, yb, rp.uniform(30, 52), rp.uniform(14, 26), rp, P, 1, lod=0.7)
+        else:
+            bush(s, x, yb + 2, rp.uniform(34, 52), rp.uniform(14, 22), rp, P, 1,
+                 flowers=rp.choice(['#fff4fb', P['bl_l'], '#ffe9a8']))
+    for x, h in ((2870, 220), (3010, 270), (3170, 230)):
+        pads = wind_pine(s, x, ptop(x) - 6, h, random.Random('ridge-pine%d' % x), P, lod=0.8, lean=-0.5)
+        for px, py, pw in sorted(pads, key=lambda p: -p[1])[:2]:
+            sprigs_out.append([round(px - pw * 0.5, 1), round(py - 2, 1), round(min(1.3, pw / 70), 2)])
+    r3 = random.Random('ridge-crag')
+    out = crag(s, 2790, ptop(2790) - 2, 70, 92, r3, P, 1)
+    cx, yb, bw, bh = out[0]
+    pts = thread_pts(cx - bw * 0.2, yb - bh * 0.8, cx + bw * 0.1, yb - bh * 0.2, r3, 6, 4)
+    thread(s, pts, 0.8)
+    threads_out.append([[round(px, 1), round(py, 1)] for px, py in pts])
+    for x in (2700, 2930, 3090):
+        stone(s, x, ptop(x) - 2, rp.uniform(40, 60), rp.uniform(22, 30), rp, P, 1, lod=0.8)
+    # the crest running on past the end, into the luminous air toward the sun
+    s.circle(W + 60, ptop(W) - 20, 260, glow_grad(s, '#fff2e0', 0.5))
+    s.rect(W - 260, 200, 260, 330, s.lin([(0, MT_HAZE, 0), (1, '#fff0e2', 0.4)], W - 260, 0, W, 0, user=True))
     return s, threads_out, tufts_out, sprigs_out, shrubs_out, guide
 
 
 def summit_cloud():
     """The bank of cloud over the far side of the summit (mountain/cloud.svg, MT_CLOUD[2] x MT_CLOUD[3]):
     the scene lays it beyond the lip (world MT_CLOUD[0], MT_CLOUD[1]) until the summit is understood.
-    Luminous billows on top at the trail's level (the sun is to the right), lavender undersides, a
-    dense soft body that fills down past the bottom of the frame. Its left side is soft and lumpy:
-    nothing above the lip's level left of the lip, a few billows leaning over the massif's shoulder
-    lower down (the cliff face falls into it)."""
+    Luminous billows on top a little above the trail's level, high enough to hide the ridge running on
+    and its low rocks (the sun is to the right), lavender undersides, a dense soft body that fills down
+    past the bottom of the frame. Its left side is soft and lumpy: nothing above the lip's level left
+    of the lip, a few billows leaning over the massif's shoulder lower down."""
     X0, Y0, W, H = MT_CLOUD
     lip = MT_SUM_X1 - X0                      # the lip in local px
     s = Svg(W, H)
@@ -1103,7 +1162,7 @@ def build_mountain():
         path.append([x, round((a + b) / 2, 1), round((b - a) / 2, 1)])
     bx = MT_SEAT_X
     sunx_far = MT_SUN[0] + frame_off(0.12)
-    # the descent the guiding petals follow: from the blossom tree down the trail into the valley mist
+    # the way the guiding petals would follow: from the blossom tree along the ridge
     descent = [[guide['x'], guide['y']]] + [[x, round(tread(x) - 30, 1)] for x in range(2030, MT_EXIT + 1, 30)]
     layout = {
         'world': 'mountain', 'width': MT_W, 'height': VH,
@@ -1117,8 +1176,8 @@ def build_mountain():
             'npc': {'x': MT_NPC_X, 'y': round(ptop(MT_NPC_X) + 5, 1)},
             'gusts': list(MT_GUSTS),
             'cloud': {'x': MT_CLOUD[0], 'y': MT_CLOUD[1], 'w': MT_CLOUD[2], 'h': MT_CLOUD[3]},
-            # the light leads down the descent along these points (feet level - 34)
-            'lead': [[x, round(tread(x) - 34, 1)] for x in range(MT_EDGE_X, MT_EXIT + 101, 10)],
+            # the light leads along the ridge at these heights (a little above the traveller's head), on past the exit
+            'lead': [[x, round(tread(x) - 72, 1)] for x in range(MT_EDGE_X, MT_W + 1, 10)],
             'seat': {'x': bx, 'y': round(ptop(bx) - 1, 1), 'seat': MT_SEAT},
             'lookout': {'x': (MT_LOOKOUT[0] + MT_LOOKOUT[1]) // 2,
                         'y': round(pbot((MT_LOOKOUT[0] + MT_LOOKOUT[1]) / 2) - 6, 1)},
@@ -1133,7 +1192,8 @@ def build_mountain():
             'glints': {'sf': 0.12, 'pts': [[round(sunx_far + 40), 450], [round(sunx_far + 120), 478],
                                            [round(sunx_far + 230), 576]]},
             'sun': {'x': MT_SUN[0], 'y': MT_SUN[1]},
-            'exitMist': {'x': MT_EXIT_MIST[0], 'y': MT_EXIT_MIST[1]},
+            # the camera's centre while the summit is framed (the layers are composed for it)
+            'frameX': MT_FRAME,
         },
         'cosmic': cosmic,
     }

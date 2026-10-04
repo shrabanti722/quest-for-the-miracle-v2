@@ -1,7 +1,8 @@
 /**
  * The journey constellation (GDD §6 "The Silent Sky"): abstract shapes that loosely
- * trace the route — a branching forest form, the lake's curve, a peak, the valley's
- * loop — drawn star by star with fine lines and ending in the warm ivory star.
+ * trace the route in the journey's order (owner, 4 October 2026: forest → lake → valley →
+ * mountain) — a branching forest form, the lake's curve, the valley's loop, a peak — drawn
+ * star by star with fine lines and ending in the warm ivory star.
  * Not a map and not a quiz: nothing is clickable.
  *
  * Used by SkyScene (in the sky, full size; a smaller copy near the exit) and by
@@ -27,29 +28,29 @@ export const JOURNEY_STARS: Pt[] = [
   { x: 150, y: 252 }, { x: 178, y: 190 }, { x: 142, y: 138 }, { x: 194, y: 118 }, { x: 236, y: 160 },
   // the lake's curve
   { x: 284, y: 214 }, { x: 346, y: 248 }, { x: 410, y: 254 }, { x: 468, y: 232 },
-  // a peak
-  { x: 538, y: 214 }, { x: 606, y: 282 },
-  // the valley's loop
-  { x: 660, y: 318 }, { x: 722, y: 334 }, { x: 768, y: 300 }, { x: 746, y: 256 }, { x: 690, y: 262 },
+  // the valley's loop (entered from the lake; it closes on itself)
+  { x: 514, y: 248 }, { x: 560, y: 280 }, { x: 622, y: 296 }, { x: 666, y: 262 }, { x: 644, y: 218 }, { x: 588, y: 222 },
+  // a peak (the mountain), out of the loop
+  { x: 726, y: 196 }, { x: 790, y: 272 },
   // on toward the warm star
-  { x: 842, y: 334 }, { x: 908, y: 358 }, { x: 962, y: 380 },
+  { x: 874, y: 336 }, { x: 962, y: 380 },
 ];
 
 /** Drawing order: each segment's end star appears when the line reaches it. */
 export const JOURNEY_SEGMENTS: [number, number][] = [
   [0, 1], [1, 2], [1, 3], [1, 4],
   [4, 5], [5, 6], [6, 7], [7, 8],
-  [8, 9], [9, 10],
-  [10, 11], [11, 12], [12, 13], [13, 14], [14, 15], [15, 11],
-  [13, 16], [16, 17], [17, 18],
+  [8, 9], [9, 10], [10, 11], [11, 12], [12, 13], [13, 14], [14, 10],
+  [12, 15], [15, 16],
+  [16, 17], [17, 18],
 ];
 
-/** Segment groups for the reduced-motion fades (forest, lake, peak, valley, the way on). */
-const GROUPS = [4, 8, 10, 16, 19];
+/** Segment groups for the reduced-motion fades (forest, lake, valley, peak, the way on). */
+const GROUPS = [4, 8, 15, 17, 19];
 
 export const WARM_INDEX = JOURNEY_STARS.length - 1;
-/** Slightly brighter anchor stars: the fork, the peak, the loop. */
-const BRIGHT = new Set([1, 9, 13]);
+/** Slightly brighter anchor stars: the fork, the loop, the peak. */
+const BRIGHT = new Set([1, 12, 15]);
 
 /** Scale `pts` by (sx, sy) about `about`, then move `about` to `to` (sy < 0 mirrors). */
 export function transform(pts: Pt[], about: Pt, to: Pt, sx: number, sy = sx): Pt[] {

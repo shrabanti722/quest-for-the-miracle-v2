@@ -1,13 +1,21 @@
 /**
- * The Silent Sky (GDD §6; v2.1 cosmic day; v2.2 docs/CHANGES-v2.2.md point 4: the cliff).
+ * The Silent Sky (GDD §6; v2.1 cosmic day; v2.2 docs/CHANGES-v2.2.md point 4: the cliff; owner,
+ * 4 October 2026: the cliff is an extension of the mountain).
  *
- * v1 had a cliff: the traveller arrives a few steps from it, on a short high grassy plateau with
- * white flowers that simply ends at a broken rocky lip above a sea of luminous cloud. Past the lip
- * there is only air and the deepest sky of the journey (the Milky Way kept to the upper left, so
- * the sky past the cliff is dark and clear). Nothing built (rule 4). 1500 px:
- *   spawn 560 → the older traveller 800 (sitting at the back of the trail, gazing up, visible on
- *   arrival; he speaks once the traveller is within 150 px, after the title card: "I have walked
- *   every road there is." / "This is where they all end.") → the edge ~925 (~2.5 s).
+ * The same mountain ridge, further along: the level crest path at the mountain's height with its low
+ * bank of alpine grass, the massif's rounded rock columns under it dissolving into luminous air,
+ * windswept pines, weathered boulders, flowering shrubs whose petals carry the wind (mountain/Petals),
+ * swaying grass (mountain/Foliage), and the mountain's peach-gold horizon carried on under the deepest,
+ * richest sky of the journey (tools/art/sky.py paints it with tools/art/mountain.py's own parts). The
+ * crest simply ends: the last rounded column falls sheer into a sea of luminous cloud. Past the lip
+ * there is only air. Nothing built (rule 4). 1500 px:
+ *   spawn 560 → the older traveller 812 (sitting on a low flat rock at the back of the path, gazing up,
+ *   visible on arrival; he speaks once the traveller is within 150 px, after the title card: "I have
+ *   walked every road there is." / "This is where they all end.") → the edge ~965 (~2.7 s).
+ *
+ * The warm light arrives with the traveller (it fades in a step ahead as the veil lifts: they came
+ * along the ridge together, mountain/GuideLight.ts) and leads at their pace to the edge, where it
+ * stops, hovering just out over the drop, a little above the first star of what is to come.
  *
  * At the edge the path ends: walking on stops the traveller a step before the lip, a pebble falls
  * away and they step back a little. Once the older traveller's last line ("This is where they all
@@ -15,20 +23,22 @@
  * or Show the way), the traveller looks up:
  *
  * The Revelation 'sky-constellation' (core/Revelation.ts):
- *   Hush    2 s     the camera eases up toward the sky past the cliff (none with reduced motion);
+ *   Hush    2 s     the camera eases toward the sky past the cliff (none with reduced motion);
  *                   the traveller leans back a little, looking up
- *   Unfold  ~7.9 s  past where the cliff ends, a little way out into the sky, stars appear one by
- *                   one and the journey constellation draws itself (a forest form, the lake's
- *                   curve, a peak, the valley's loop), rising toward the upper right and ending in
- *                   the warm ivory star; the peak (the tune) as the warm star opens
+ *   Unfold  ~7.9 s  the light rises softly from the edge, up and out into the sky (4 s, a faint
+ *                   trail), and settles as the warm star; meanwhile, from 1.6 s, stars appear one by
+ *                   one past the cliff and the journey constellation draws itself (a forest form,
+ *                   the lake's curve, a peak, the valley's loop), rising toward the upper right and
+ *                   ending at the light, now the warm star, which opens; the peak (the tune)
  *   Wonder  2.5 s
- *   Words           "You have looked everywhere." · "Now it's time to look within." (centred: the
- *                   constellation holds the upper right)
+ *   Words           "You have looked everywhere." · "Now it's time to look within." (in the upper
+ *                   sky: the crest holds the middle of the frame, the constellation lies past the cliff)
  *   Release         no walking: 2.6 s later (the words begin to fade) the scene slowly fades (a long,
  *                   gentle veil, 3.6 s) into the clearing.
- * Restore (reload after it began): the constellation and the warm star are there; after a moment
- * the same slow fade carries on into the clearing.
- * Reduced motion: no camera move or lean; the constellation fades in shape by shape; same pacing.
+ * Restore (reload after it began): the constellation and the warm star are there (no light at the
+ * edge); after a moment the same slow fade carries on into the clearing.
+ * Reduced motion: no camera move or lean; the light glides at walking pace, then fades at the edge as
+ * the constellation fades in shape by shape and the warm star fades in; same pacing.
  */
 import Phaser from 'phaser';
 import { audio, type Material } from '../audio/AudioDirector';
@@ -47,6 +57,10 @@ import { CHAPTERS } from '../data/chapters';
 import { LINES } from '../data/lines';
 import { SKY_TEXT } from '../data/text/sky';
 import type { Pt } from '../data/worlds';
+import { Threads, Tufts, type TuftDef } from './mountain/Foliage';
+import { GuideLight, LEAD_AHEAD } from './mountain/GuideLight';
+import { Petals, type PetalSource } from './mountain/Petals';
+import { Sprigs, type SprigDef } from './mountain/Wind';
 import { Constellation, ensureStarTextures, JOURNEY_STARS, WARM_INDEX } from './sky/constellation';
 
 interface CliffPoints {
@@ -57,21 +71,37 @@ interface CliffPoints {
   /** the older traveller, sitting a little way back from the edge */
   npc: Pt;
   horizonY: number;
+  /** the light's height over the path (world y; as on the mountain's ridge: just above the head) */
+  lightY: number;
+  /** the mountain's living details: swaying grass, pine needles, the cyan threads, the flowering shrubs */
+  tufts: TuftDef[];
+  sprigs: SprigDef[];
+  threads: [number, number][][];
+  shrubs: PetalSource[];
 }
 
 /** Mirrors tools/art/sky.py (used when layout.json is missing, e.g. ?art=0). */
 const CLIFF_DEFAULTS: CliffPoints = {
-  lip: { xb: 984, yb: 520, xf: 896, yf: 720 },
+  lip: { xb: 994, yb: 290, xf: 982, yf: 340 },
   edgePad: 24,
-  npc: { x: 800, y: 566 },
-  horizonY: 452,
+  npc: { x: 812, y: 295 },
+  horizonY: 392,
+  lightY: 242,
+  tufts: [],
+  sprigs: [],
+  threads: [],
+  shrubs: [],
 };
+
+type LightMode = 'off' | 'enter' | 'lead' | 'rise' | 'star' | 'fade';
 
 /**
  * Where the journey constellation sits (sky-layer px, the fixed sky layer): JOURNEY_STARS scaled,
- * turned to rise from just past the lip toward the upper right, ending in the warm star.
+ * turned to rise from a little way out past the lip toward the upper right, ending in the warm star
+ * (4 October 2026: the crest is high in the frame now, so it sits low in the open sky past the cliff,
+ * clear of the words above it: "past where the cliff ends, a little way into the sky").
  */
-const PLACE = { cx: 960, cy: 168, scale: 0.52, angle: -0.38 };
+const PLACE = { cx: 1040, cy: 226, scale: 0.42, angle: -0.4 };
 /** The constellation reads clearly against the deep sky: fine cyan-white lines, bright stars. */
 const LINE_COLOR = 0xd2f2ff;
 const STAR_TINT = 0xeefcff;
@@ -79,6 +109,8 @@ const STAR_TINT = 0xeefcff;
 const LOOK_ZOOM = 1.12;
 /** the long, gentle veil into the clearing (ms) */
 const SLOW_VEIL = 3600;
+/** the light hovers this far out past the lip (over the drop) */
+const HOVER_OUT = 22;
 
 function placeStars(): Pt[] {
   let x0 = Infinity;
@@ -112,6 +144,16 @@ export class SkyScene extends WorldScene {
   private stars: Pt[] = [];
   private full!: Constellation;
   private warmStar!: WarmLight;
+  /** the warm light that came along the ridge with the traveller */
+  private guide: GuideLight | null = null;
+  private lightMode: LightMode = 'off';
+  private lightT = 0;
+  private lightFrom = { x: 0, y: 0 };
+  // the mountain's living details
+  private tufts: Tufts | null = null;
+  private sprigs: Sprigs | null = null;
+  private threads: Threads | null = null;
+  private petals: Petals | null = null;
   private drone: Bed | null = null;
   private padOn = false;
   private lureT = 0;
@@ -134,6 +176,14 @@ export class SkyScene extends WorldScene {
     super.init(data);
     this.npc = null;
     this.stars = [];
+    this.guide = null;
+    this.lightMode = 'off';
+    this.lightT = 0;
+    this.lightFrom = { x: 0, y: 0 };
+    this.tufts = null;
+    this.sprigs = null;
+    this.threads = null;
+    this.petals = null;
     this.drone = null;
     this.padOn = false;
     this.lureT = 0;
@@ -225,15 +275,26 @@ export class SkyScene extends WorldScene {
     const raw = (this.layout.points ?? {}) as Partial<CliffPoints>;
     this.P = { ...CLIFF_DEFAULTS, ...raw } as CliffPoints;
     const P = this.P;
+    const reduced = this.reduced;
     ensureStarTextures(this, this.Q);
     this.player.constrain = (x, y, px, py) => this.moveConstrain(x, y, px, py);
     this.exitOpen = false;
+    // the camera sits as it did on the mountain's ridge (the crest high in the frame, the sky above)
+    this.rig.followY = 1;
 
-    // cosmic day: the default airglow and light violet vignette (core/WorldScene)
-    this.particles.wind = 6;
-    // the last of the valley's mist (luminous), thinning around the arrival point
-    for (const m of this.particles.mist(this.layout.spawn.x - 60, 572, 4, 360, 1.2, 0.2, 56)) {
-      m.img.setTint(0xf4e8f4);
+    // cosmic day: the default airglow and light violet vignette (core/WorldScene); the mountain's wind,
+    // gentler now, still from the right: petals from the flowering shrubs, swaying grass, pine needles
+    this.particles.wind = -22;
+    this.particles.setPetals(reduced ? 1 : 2);
+    this.petals = new Petals(this, this.Q, P.shrubs ?? [], { x: -9999, y: 0, r: 1 }, []);
+    this.petals.wind = 0.3;
+    this.tufts = new Tufts(this, P.tufts ?? []);
+    this.sprigs = new Sprigs(this, P.sprigs ?? []);
+    this.threads = new Threads(this, P.threads ?? []);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.petals?.destroy());
+    // the last of the mountain's luminous air, thinning around the arrival point
+    for (const m of this.particles.mist(this.layout.spawn.x - 60, this.bandMid(0) + 20, 4, 360, 1.2, 0.2, 56)) {
+      m.img.setTint(0xfff0e4);
       m.converges = false;
       m.life = 14;
     }
@@ -257,6 +318,11 @@ export class SkyScene extends WorldScene {
     });
     const w = this.stars[WARM_INDEX];
     this.warmStar = this.warmLight(w.x, w.y, { size: 70, depth: 3.5, intensity: 0, pulse: 0.18 });
+
+    // the warm light came along the ridge with the traveller: it shows a step ahead as the veil lifts
+    // (restore: it is already the warm star, so there is none; showSettled runs after setup)
+    this.guide = new GuideLight(this, this.Q, this.layout.spawn.x + 70, P.lightY);
+    this.setLight('enter');
 
     const ex = this.edgeMidX;
     this.found = new Discovery(this, {
@@ -320,33 +386,40 @@ export class SkyScene extends WorldScene {
       tune: { x: this.rig.D + w.x },
       unfold: (r) => this.unfoldSky(r),
       wonder: 2.5,
+      // the upper sky (the default): the crest holds the middle of the frame, the constellation lies below-right
       words: SKY_TEXT.words,
-      wordsAt: 'centre',
       release: (r) => this.releaseSky(r),
     });
   }
 
-  /** Unfold (~7.9 s): stars appear one by one past the cliff and draw the way you came; the warm star opens. */
+  /**
+   * Unfold (~7.9 s): the light rises from the edge out into the sky and settles as the warm star, while
+   * stars appear one by one past the cliff and draw the way you came, ending at it; the warm star opens.
+   */
   private async unfoldSky(r: RevelationRun): Promise<void> {
     const reduced = r.reduced;
     // the hush has already eased the camera up toward the sky (see hushTilt); the drone breathes in
     this.drone = audio.addBed('music', skyDrone);
     this.drone?.setLevel?.(0.02);
+    // the light leads the eye up: it rises softly from the edge (reduced motion: it fades where it is)
+    if (reduced) this.setLight('fade');
+    else r.at(200, () => this.setLight('rise'));
     this.full.lure(0, 1);
-    if (!(await r.wait(500))) return;
+    if (!(await r.wait(1600))) return;
     let n = 0;
     const onStar = (i: number) => {
       if (i === WARM_INDEX) return;
       const p = this.stars[i];
       audio.play('sfx', starGlint((this.rig.D + p.x - this.player.x) / 700, 0.006, n++));
     };
-    await this.full.play({ segDur: 0.3, reduced, onStar });
+    await this.full.play({ segDur: 0.27, reduced, onStar });
     if (!r.alive) return;
-    // the warm star, where the lines end
+    // the warm star, where the lines end: the light, settled there, opens
     const w = this.stars[WARM_INDEX];
-    this.tweens.add({ targets: this.warmStar, intensity: 1, duration: reduced ? 900 : 1800, ease: 'Sine.easeOut' });
+    this.tweens.killTweensOf(this.warmStar);
+    this.tweens.add({ targets: this.warmStar, intensity: 1, duration: reduced ? 900 : 1200, ease: 'Sine.easeOut' });
     if (!reduced) this.lightRing(this.rig.D + w.x, w.y, 1.6, 2800, 3.6, 0xfff1cf);
-    if (!(await r.wait(1100))) return;
+    if (!(await r.wait(900))) return;
     // the peak: the whole shape glows a little brighter, the tune
     this.tweens.add({ targets: this.full, level: 1.25, duration: 1400, yoyo: true, hold: 800, ease: 'Sine.easeInOut' });
     r.peak({ x: this.rig.D + w.x });
@@ -367,11 +440,12 @@ export class SkyScene extends WorldScene {
     this.time.delayedCall(2600, () => this.next && this.goTo(this.next));
   }
 
-  /** Restore: the constellation and the warm star are already in the sky; the traveller is at the edge. */
+  /** Restore: the constellation and the warm star (the light) are already in the sky; the traveller is at the edge. */
   private showSettled(): void {
     const pl = this.player;
     this.full.showAll(0.85);
     this.warmStar.intensity = 1;
+    this.setLight('off');
     pl.x = this.edgeMidX - 30;
     pl.y = this.bandMid(pl.x);
     pl.facing = 1;
@@ -395,6 +469,96 @@ export class SkyScene extends WorldScene {
     });
   }
 
+  // ---------------------------------------------------------------- the light
+  /** Where the light hovers at the end: just out over the drop past the lip. */
+  private get hoverX(): number {
+    return this.lipX(this.bandMid(0)) + HOVER_OUT;
+  }
+
+  private setLight(mode: LightMode): void {
+    this.lightMode = mode;
+    this.lightT = 0;
+    const g = this.guide;
+    if (!g) return;
+    this.lightFrom = { x: g.x, y: g.y };
+    if (mode === 'off') {
+      g.k.v = 0;
+      g.k.aura = 0;
+    }
+  }
+
+  private updateLight(dt: number): void {
+    const g = this.guide;
+    if (!g) return;
+    const pl = this.player;
+    const reduced = this.reduced;
+    const ease = (u: number) => Phaser.Math.Easing.Sine.InOut(Phaser.Math.Clamp(u, 0, 1));
+    this.lightT += dt;
+    const t = this.lightT;
+    const y0 = this.P.lightY;
+    g.depth = 50.6;
+    g.scale = 1;
+    switch (this.lightMode) {
+      case 'enter': {
+        // a step ahead as the veil lifts: it fades in, drifting on to its place (it came along the ridge too)
+        const u = ease(t / 2.2);
+        g.x = Phaser.Math.Linear(this.lightFrom.x, Math.max(this.lightFrom.x, pl.x + LEAD_AHEAD), u);
+        g.y = y0 + (reduced ? 0 : Math.sin(this.sceneTime * 1.8) * 3);
+        g.k.v = Math.min(1, t / 1.6);
+        g.k.aura = 0.55 * g.k.v;
+        g.dropTrail(dt, 0.12);
+        if (t >= 2.2) {
+          g.startLead(pl.x);
+          this.setLight('lead');
+        }
+        break;
+      }
+      case 'lead': {
+        // at the traveller's pace to the edge, where it stops, out over the drop
+        g.lead(dt, { px: pl.x, pvx: pl.vx, yAt: () => y0, maxX: this.hoverX }, this.sceneTime);
+        if (this.revelation.active) g.k.v += (1.15 - g.k.v) * Math.min(1, dt);
+        else g.k.v += (1 - g.k.v) * Math.min(1, dt * 1.5);
+        break;
+      }
+      case 'rise': {
+        // up and out into the sky, slowly, to the place where the lines will end; smaller as it goes
+        const w = this.stars[WARM_INDEX];
+        const tx = this.rig.D + w.x;
+        const ty = w.y;
+        const D = 4.0;
+        const u = Phaser.Math.Clamp(t / D, 0, 1);
+        g.x = Phaser.Math.Linear(this.lightFrom.x, tx, ease(u));
+        g.y = Phaser.Math.Linear(this.lightFrom.y, ty, ease(u)) - Math.sin(Math.PI * Math.pow(u, 0.8)) * 76;
+        g.scale = 1 - 0.32 * ease(u);
+        g.k.aura += (0.7 - g.k.aura) * Math.min(1, dt);
+        g.dropTrail(dt, 0.1);
+        if (t >= D) {
+          // it settles there: the warm star takes its light
+          this.tweens.add({ targets: this.warmStar, intensity: 0.6, duration: 1300, ease: 'Sine.easeInOut' });
+          this.tweens.add({ targets: g.k, v: 0, aura: 0, duration: 1500, ease: 'Sine.easeInOut' });
+          this.setLight('star');
+        }
+        break;
+      }
+      case 'fade': {
+        // reduced motion: it fades where it is, out over the drop (the warm star fades in at the end)
+        g.k.v = Math.max(0, 1 - t / 1.4);
+        g.k.aura = 0.55 * g.k.v;
+        break;
+      }
+      case 'star': {
+        const w = this.stars[WARM_INDEX];
+        g.x = this.rig.D + w.x;
+        g.y = w.y;
+        g.scale = 0.68;
+        break;
+      }
+      default:
+        break;
+    }
+    g.render(dt, this.sceneTime);
+  }
+
   // ---------------------------------------------------------------- loop
   protected sceneUpdate(dt: number): void {
     const D = this.rig.D;
@@ -402,6 +566,19 @@ export class SkyScene extends WorldScene {
     const reduced = this.reduced;
 
     if (!this.padOn && audio.ready && this.entered) this.padOn = !!audio.addBed('music', skyPad);
+
+    // the light, and the mountain's living details (the wind gentler here)
+    this.updateLight(dt);
+    const view = this.rig.view();
+    const calm = this.revelation.active || this.found.resolved ? 0.6 : 0;
+    const wind = 0.24 * (1 - calm);
+    if (this.petals) {
+      this.petals.wind = 0.2 + wind;
+      this.petals.update(dt, view, reduced);
+    }
+    this.tufts?.draw(this.sceneTime, 0.2 + wind, view);
+    this.sprigs?.draw(this.sceneTime, wind, view, reduced);
+    this.threads?.update(dt, reduced);
 
     // sky objects live in the fixed sky layer: follow the design window
     this.full.setOffset(D, 0);
@@ -462,6 +639,7 @@ export class SkyScene extends WorldScene {
   }
 
   protected override debugText(): string {
-    return `${super.debugText()}\nconstellation ${this.found?.state}  edge ${this.edgeT.toFixed(2)} (x ≥ ${this.edgeMidX.toFixed(0)})  tilt ${this.tilt.v.toFixed(2)}  npc ${this.npc?.told ? 'told' : this.npc?.next}`;
+    const g = this.guide;
+    return `${super.debugText()}\nconstellation ${this.found?.state}  edge ${this.edgeT.toFixed(2)} (x ≥ ${this.edgeMidX.toFixed(0)})  tilt ${this.tilt.v.toFixed(2)}  npc ${this.npc?.told ? 'told' : this.npc?.next}\nlight ${this.lightMode} ${g ? `${g.L.x.toFixed(0)} gap ${(g.L.x - this.player.x).toFixed(0)} v ${g.L.v.toFixed(0)} k ${g.k.v.toFixed(2)}` : ''}`;
   }
 }

@@ -7,8 +7,8 @@ export const SKY_TEXT = {
   hint: 'Look up.',
   edgeName: 'the edge of the cliff',
   // screen readers only (nothing visible during a revelation)
-  srEdge: 'The plateau ends here, at the edge of a cliff above a sea of cloud. A pebble falls away.',
-  srReveal: 'You look up. Past the edge of the cliff, stars appear one by one and draw the way you came: a forest, a lake, a peak, a loop through a valley, ending in a warm star.',
+  srEdge: 'The ridge ends here, at the edge of a cliff above a sea of cloud. A pebble falls away.',
+  srReveal: 'You look up. The small warm light rises from the edge into the sky. Past the cliff, stars appear one by one and draw the way you came: a forest, a lake, a loop through a valley, a peak, ending where the light has settled, a warm star.',
   srRelease: 'The sky slowly fades into light.',
   srRestored: 'The way you came still shines in the sky past the cliff.',
 };

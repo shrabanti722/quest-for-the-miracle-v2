@@ -13,9 +13,9 @@
 JOURNEY_STARS = [
     (150, 252), (178, 190), (142, 138), (194, 118), (236, 160),  # a branching forest form
     (284, 214), (346, 248), (410, 254), (468, 232),  # the lake's curve
-    (538, 214), (606, 282),  # a peak
-    (660, 318), (722, 334), (768, 300), (746, 256), (690, 262),  # the valley's loop
-    (842, 334), (908, 358), (962, 380),  # on toward the warm star
+    (514, 248), (560, 280), (622, 296), (666, 262), (644, 218), (588, 222),  # the valley's loop
+    (726, 196), (790, 272),  # a peak (the mountain; journey order since 4 October 2026)
+    (874, 336), (962, 380),  # on toward the warm star
 ]
 
 
