@@ -22,7 +22,7 @@
 import Phaser from 'phaser';
 import { SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT, travellerKey } from '../../core/Player';
 import { depthScale, type NetPt } from './net';
-import { makeThoughtTextures, ThoughtBubble, type ThoughtIcon } from './thoughts';
+import { makeThoughtTextures, ThoughtBubble } from './thoughts';
 
 export type DoubleKind = 'hurried' | 'returning' | 'uncertain' | 'quiet';
 
@@ -271,10 +271,8 @@ export class Double {
   private arcSide = 1;
   private lastTrail: NetPt;
   private twinkles: { img: Phaser.GameObjects.Image; ox: number; oy: number; ph: number }[] = [];
-  /** its thought bubble (v2.5): what pulls it, in a tiny wordless icon */
+  /** its thought bubble (v2.5): an empty cartoon thought cloud over its head */
   readonly thought: ThoughtBubble;
-  /** the way it last walked (the bubble's arrow points along it) */
-  private heading = 1;
   /** how present its thought is: full; quieted (halted before the light); faint (drifting on after) */
   private mind: 'full' | 'hushed' | 'faint' = 'full';
 
@@ -392,7 +390,6 @@ export class Double {
     this.born = 0;
     this.peelT = 0;
     this.flash = reduced ? 0 : 1;
-    this.heading = this.facing;
     // (a thought arises again on every peel; after the realization it stays faint)
     if (this.mind === 'hushed') this.setMind('full');
     if (this.kind === 'quiet') {
@@ -450,17 +447,6 @@ export class Double {
     const b = this.thought;
     b.presenceTo = m === 'full' ? 1 : m === 'hushed' ? 0 : 0.92;
     b.sizeTo = m === 'full' ? 1 : m === 'hushed' ? 0.35 : 0.64;
-  }
-
-  /** the icon in its bubble now */
-  private get thoughtIcon(): ThoughtIcon {
-    if (this.kind === 'hurried') return 'ahead';
-    if (this.kind === 'returning') return 'back';
-    if (this.kind === 'uncertain') {
-      const s = this.halted ? undefined : this.step;
-      return s?.kind === 'pause' && s.act === 'around' ? 'ask' : 'fork';
-    }
-    return 'none';
   }
 
   get paused(): boolean {
@@ -540,7 +526,7 @@ export class Double {
     const mv = Math.min(dist, v * dt);
     this.x += (dx / dist) * mv;
     this.y += (dy / dist) * mv;
-    if (Math.abs(dx) > 1.5) this.facing = this.heading = Math.sign(dx);
+    if (Math.abs(dx) > 1.5) this.facing = Math.sign(dx);
     this.moving = true;
     this.phase += (mv / this.k) / 44;
     const sIdx = Math.floor(this.phase * 2);
@@ -629,7 +615,7 @@ export class Double {
       this.thought.presenceTo = 0;
       this.thought.sizeTo = 0.5;
     }
-    this.thought.update(dt, { age: this.peelT, time: env.time, reduced: env.reduced, a, bodyY: this.body.y, heading: this.heading, icon: this.thoughtIcon });
+    this.thought.update(dt, { age: this.peelT, time: env.time, reduced: env.reduced, a, bodyY: this.body.y });
     this.root.setPosition(this.x, this.y).setScale(k).setDepth(50 + (this.y - 540) / 1000 - 0.0003);
   }
 

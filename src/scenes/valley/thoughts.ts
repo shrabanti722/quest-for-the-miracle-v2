@@ -3,11 +3,8 @@
  * look like ghosts; add thought bubbles to make it clear they are thoughts").
  *
  * Every moving copy carries the classic cartoon thought cloud above and a little to one side of its
- * head, joined to it by three small trailing circles. Inside, a tiny wordless icon for its impulse:
- *
- *   hurried    an arrow pointing ahead to a small star ("it's just ahead")
- *   returning  a curved back-arrow ("something was missed")
- *   uncertain  a forked path, the branch it is taking brighter; a "?" while it stops and looks about
+ * head, joined to it by three small trailing circles. The bubble is empty (owner, 5 October: the
+ * icons inside didn't sit well; "just the thought bubble would do").
  *
  * Life of a bubble: a beat after a copy peels out of the traveller the circles appear one by one
  * from the head upward and the cloud pops in with a soft bounce ("a thought arises"); it bobs gently
@@ -16,12 +13,10 @@
  * figure carries at most an empty, very faint cloud while it walks to its rock, which dissolves as
  * it sits. Reduced motion: no bounce or bob, the bubbles simply fade in and out.
  *
- * Textures are drawn once on canvases (R px per design unit) and shared; each bubble is five images
+ * Textures are drawn once on canvases (R px per design unit) and shared; each bubble is four images
  * inside the copy's container (so it follows it, scales with depth and sits under the same fog).
  */
 import Phaser from 'phaser';
-
-export type ThoughtIcon = 'ahead' | 'back' | 'fork' | 'ask' | 'none';
 
 /** px per design unit in the bubble textures (the root is scaled by depth and the camera zooms in) */
 const OVER = 3;
@@ -101,43 +96,7 @@ function drawPuffs(ctx: CanvasRenderingContext2D, lobes: [number, number, number
   layer(0.55 * line, -0.15 * line, 'rgb(250,253,255)', 0.95);
 }
 
-/** stroke helper for the icons (the copies' glow blue, softened; round ends, a pale glow under it) */
-function iconCanvas(R: number, draw: (c: CanvasRenderingContext2D) => void): HTMLCanvasElement | null {
-  const made = canvasFor(22, 16, R);
-  if (!made) return null;
-  const [cv, c] = made;
-  c.scale(R, R);
-  c.translate(11, 8);
-  c.lineCap = 'round';
-  c.lineJoin = 'round';
-  // pass 1: a pale halo; pass 2: the mark, in the copies' aura blue (0x5d8cf0) lifted toward their tint
-  for (const pass of [0, 1]) {
-    c.save();
-    c.strokeStyle = pass ? 'rgb(102,158,232)' : 'rgba(222,242,255,0.9)';
-    c.fillStyle = c.strokeStyle;
-    c.lineWidth = pass ? 1.7 : 3.2;
-    if (!pass) c.globalAlpha = 0.7;
-    draw(c);
-    c.restore();
-  }
-  return cv;
-}
-
-function star(c: CanvasRenderingContext2D, x: number, y: number, r: number): void {
-  c.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
-    const rr = i % 2 === 0 ? r : r * 0.38;
-    const px = x + Math.cos(a) * rr;
-    const py = y + Math.sin(a) * rr;
-    if (i === 0) c.moveTo(px, py);
-    else c.lineTo(px, py);
-  }
-  c.closePath();
-  c.fill();
-}
-
-/** Draw the shared bubble textures once (cloud, trailing circle, the icons). */
+/** Draw the shared bubble textures once (cloud, trailing circle). */
 export function makeThoughtTextures(scene: Phaser.Scene, Q: number): void {
   const tx = scene.textures;
   if (tx.exists(tbKey('cloud'))) return;
@@ -151,64 +110,6 @@ export function makeThoughtTextures(scene: Phaser.Scene, Q: number): void {
   if (dot) {
     drawPuffs(dot[1], [[0, 0, DOT_R]], DOT_R + 3, DOT_R + 3, R, 1.25);
     tx.addCanvas(tbKey('dot'), dot[0]);
-  }
-  const icons: Record<Exclude<ThoughtIcon, 'none'>, (c: CanvasRenderingContext2D) => void> = {
-    // an arrow pointing ahead (right) to a small star
-    ahead: (c) => {
-      c.beginPath();
-      c.moveTo(-8.5, 1.2);
-      c.lineTo(1.6, 1.2);
-      c.moveTo(-1.6, -2.2);
-      c.lineTo(1.9, 1.2);
-      c.lineTo(-1.6, 4.6);
-      c.stroke();
-      star(c, 7.2, 0.4, 3.6);
-    },
-    // a curved back-arrow: up and over, and back down to the left (it faces right; flipped to face left)
-    back: (c) => {
-      c.beginPath();
-      c.moveTo(6.5, 5);
-      c.lineTo(6.5, 1);
-      c.arc(1, 1, 5.5, 0, Math.PI, true);
-      c.lineTo(-4.5, 3.4);
-      c.stroke();
-      c.beginPath();
-      c.moveTo(-7.8, 0.6);
-      c.lineTo(-4.5, 4.6);
-      c.lineTo(-1.2, 0.6);
-      c.stroke();
-    },
-    // a forked path: the stem and the right branch firm, the left one dotted (flipped for the other)
-    fork: (c) => {
-      c.beginPath();
-      c.moveTo(-1, 6.2);
-      c.lineTo(-1, 1.4);
-      c.lineTo(6, -4.8);
-      c.stroke();
-      c.setLineDash([0.1, 2.4]);
-      c.beginPath();
-      c.moveTo(-1, 1.4);
-      c.lineTo(-8, -4.8);
-      c.stroke();
-      c.setLineDash([]);
-      c.beginPath();
-      c.arc(6, -4.8, 1.3, 0, Math.PI * 2);
-      c.fill();
-    },
-    // a question mark
-    ask: (c) => {
-      c.beginPath();
-      c.arc(0, -2.4, 3.4, Math.PI * 1.05, Math.PI * 0.42, false);
-      c.quadraticCurveTo(0, 0.6, 0, 2.6);
-      c.stroke();
-      c.beginPath();
-      c.arc(0, 5.6, 1.15, 0, Math.PI * 2);
-      c.fill();
-    },
-  };
-  for (const [name, draw] of Object.entries(icons)) {
-    const cv = iconCanvas(R, draw);
-    if (cv) tx.addCanvas(tbKey(name), cv);
   }
 }
 
@@ -234,15 +135,11 @@ export interface ThoughtFrame {
   a: number;
   /** the body's vertical offset (walk bob, beckon lift, sitting on the rock) */
   bodyY: number;
-  /** which way the icon points (the way it is going) */
-  heading: number;
-  icon: ThoughtIcon;
 }
 
 export class ThoughtBubble {
   readonly parts: Phaser.GameObjects.Image[];
   private cloud: Phaser.GameObjects.Image;
-  private icon: Phaser.GameObjects.Image;
   private dots: Phaser.GameObjects.Image[];
   private R: number;
   /** which side of the head it floats on */
@@ -255,9 +152,6 @@ export class ThoughtBubble {
   sizeTo = 1;
   /** an empty cloud (the quiet one) */
   empty = false;
-  private shownIcon: ThoughtIcon = 'none';
-  private iconPop = 1;
-  private iconFlip = 1;
   /** the bubble's opacity last frame (the fog pocket over it) */
   shown = 0;
 
@@ -266,8 +160,7 @@ export class ThoughtBubble {
     this.side = side;
     this.dots = DOTS.map(() => scene.add.image(0, 0, tbKey('dot')).setAlpha(0));
     this.cloud = scene.add.image(0, 0, tbKey('cloud')).setAlpha(0);
-    this.icon = scene.add.image(0, 0, tbKey('ahead')).setAlpha(0);
-    this.parts = [...this.dots, this.cloud, this.icon];
+    this.parts = [...this.dots, this.cloud];
   }
 
   /** where the cloud's centre is relative to the copy's feet (design units, before depth scale) */
@@ -321,24 +214,6 @@ export class ThoughtBubble {
       .setScale(Math.max(0.001, ck) * sz * unit)
       .setAlpha(A * ca * (this.empty ? 0.75 : 1));
     this.shown = A * ca * sz;
-    // and the icon inside it (its own little pop; a pop again when it changes)
-    if (f.icon !== this.shownIcon || (f.icon !== 'ask' && Math.sign(f.heading || 1) !== this.iconFlip)) {
-      if (f.icon !== 'none') this.icon.setTexture(tbKey(f.icon));
-      this.iconPop = this.shownIcon === 'none' || f.reduced ? 1 : 0;
-      this.shownIcon = f.icon;
-      this.iconFlip = Math.sign(f.heading || 1);
-    }
-    this.iconPop = Math.min(1, this.iconPop + dt / 0.3);
-    const it = t - 0.62;
-    const ik = f.reduced ? 1 : back(it / 0.3, 2.4) * back(this.iconPop, 2.6);
-    const ia = this.empty || f.icon === 'none' ? 0 : f.reduced ? ca : Phaser.Math.Clamp(it / 0.12, 0, 1) * Math.min(1, 0.3 + this.iconPop);
-    // the icon goes a beat before the cloud as the thought quiets
-    const iq = Phaser.Math.Clamp((this.presence - 0.15) / 0.5, 0, 1);
-    this.icon
-      .setPosition(this.cloud.x + s * 0.6 * sz, this.cloud.y + 0.4 * sz)
-      .setFlipX(this.iconFlip < 0)
-      .setScale(Math.max(0.001, ik) * sz * unit)
-      .setAlpha(A * ia * iq);
   }
 
   hide(): void {
