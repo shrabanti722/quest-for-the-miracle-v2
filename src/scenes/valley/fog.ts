@@ -64,7 +64,7 @@ export interface FogPockets {
   stone: NetPt;
   quiet: NetPt;
   /** the walking doubles: feet, perspective scale, how clearly they show through (0..1) */
-  figures: { x: number; y: number; k: number; a: number }[];
+  figures: { x: number; y: number; k: number; a: number; bubble?: { x: number; y: number; a: number } }[];
 }
 
 export class ValleyFog {
@@ -254,7 +254,12 @@ export class ValleyFog {
     hole(pl.x, pl.y - 26, pr * 1.3, pr * 0.9, 0.95 * open);
     hole(pk.stone.x, pk.stone.y - 150, 118, 175, (0.56 - 0.3 * st.press) * open);
     if (st.patch > 1) hole(pk.quiet.x - 8, pk.quiet.y - 30, st.patch * 1.45, st.patch * 1.15, 0.95 * open);
-    for (const f of pk.figures) hole(f.x, f.y - 22 * f.k, 38 * f.k, 50 * f.k, f.a * open);
+    for (const f of pk.figures) {
+      hole(f.x, f.y - 22 * f.k, 38 * f.k, 50 * f.k, f.a * open);
+      // its thought bubble (offset from the feet, design units) shows through with it
+      const b = f.bubble;
+      if (b && b.a > 0.01) hole(f.x + b.x * f.k, f.y + b.y * f.k, 30 * f.k, 24 * f.k, f.a * b.a * open);
+    }
 
     // 4. the low bank over the fourth path (not cleared by the pockets; the wave clears it)
     const wave = st.wave;

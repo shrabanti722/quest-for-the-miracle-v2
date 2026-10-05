@@ -1549,6 +1549,7 @@ export class ValleyScene extends WorldScene {
       m.skip(this.spread.get(m) ?? 5, env);
       m.alpha = 0.5;
       m.speedK = 0.75;
+      m.calm();
     }
     this.exitOpen = true;
   }
@@ -1678,7 +1679,7 @@ export class ValleyScene extends WorldScene {
 
     // the copies (glimpsed through the fog near the traveller; lost in it further away)
     const env = this.doubleEnv(1);
-    const figures: { x: number; y: number; k: number; a: number }[] = [];
+    const figures: { x: number; y: number; k: number; a: number; bubble?: { x: number; y: number; a: number } }[] = [];
     for (const m of this.movers) {
       env.vis = 0.78 + 0.22 * Phaser.Math.Clamp((depthScale(m.y) - 0.72) / 0.28, 0, 1);
       m.update(dt, env);
@@ -1698,10 +1699,10 @@ export class ValleyScene extends WorldScene {
         m.absorb();
         continue;
       }
-      if (a > 0.02) figures.push({ x: m.x, y: m.y, k: m.k, a });
+      if (a > 0.02) figures.push({ x: m.x, y: m.y, k: m.k, a, bubble: { ...m.thought.offset, a: Math.min(1, m.thought.shown * 1.3) } });
     }
     // the quiet one walking to its rock is seen like the other copies (its pocket fades as it sits)
-    if (this.quietPocket.v > 0.01) figures.push({ x: this.quiet.x, y: this.quiet.y, k: this.quiet.k, a: 0.78 * this.quietPocket.v * this.quiet.born });
+    if (this.quietPocket.v > 0.01) figures.push({ x: this.quiet.x, y: this.quiet.y, k: this.quiet.k, a: 0.78 * this.quietPocket.v * this.quiet.born, bubble: { ...this.quiet.thought.offset, a: Math.min(1, this.quiet.thought.shown * 1.3) } });
     // the older traveller stands in the entrance's thin fog, clear enough to be seen
     if (this.entryK > 0.02) figures.push({ x: this.npc.x, y: this.npc.y, k: 1.15, a: 0.7 * this.entryK });
     env.vis = 1;

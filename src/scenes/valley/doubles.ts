@@ -22,6 +22,7 @@
 import Phaser from 'phaser';
 import { SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT, travellerKey } from '../../core/Player';
 import { depthScale, type NetPt } from './net';
+import { makeThoughtTextures, ThoughtBubble, type ThoughtIcon } from './thoughts';
 
 export type DoubleKind = 'hurried' | 'returning' | 'uncertain' | 'quiet';
 
@@ -166,7 +167,11 @@ export function makeDoubleTextures(scene: Phaser.Scene, Q: number): void {
     }
     tx.addCanvas(key, canvas);
   }
+  makeThoughtTextures(scene, Q);
 }
+
+/** the copies' thought bubbles float on alternate sides of their heads */
+let bubbleSide = 1;
 
 interface Spark {
   img: Phaser.GameObjects.Image;
@@ -266,6 +271,12 @@ export class Double {
   private arcSide = 1;
   private lastTrail: NetPt;
   private twinkles: { img: Phaser.GameObjects.Image; ox: number; oy: number; ph: number }[] = [];
+  /** its thought bubble (v2.5): what pulls it, in a tiny wordless icon */
+  readonly thought: ThoughtBubble;
+  /** the way it last walked (the bubble's arrow points along it) */
+  private heading = 1;
+  /** how present its thought is: full; quieted (halted before the light); faint (drifting on after) */
+  private mind: 'full' | 'hushed' | 'faint' = 'full';
 
   constructor(scene: Phaser.Scene, kind: DoubleKind, start: NetPt, script: Step[], Q: number) {
     this.kind = kind;
@@ -310,6 +321,15 @@ export class Double {
       this.twinkles.push({ img, ox: (Math.random() - 0.5) * 30, oy: -6 - Math.random() * 40, ph: Math.random() * 6 });
       parts.push(img);
     }
+    this.thought = new ThoughtBubble(scene, Q, (bubbleSide = -bubbleSide));
+    if (kind === 'quiet') {
+      // the still one is not thinking: at most an empty, very faint cloud while it walks to its rock
+      this.thought.empty = true;
+      this.thought.presenceTo = 0.42;
+      this.thought.sizeTo = 0.82;
+      this.thought.snap();
+    }
+    parts.push(...this.thought.parts);
     this.root = scene.add.container(this.x, this.y, parts);
     if (kind === 'hurried') {
       for (let i = 0; i < 26; i++) {
@@ -372,6 +392,15 @@ export class Double {
     this.born = 0;
     this.peelT = 0;
     this.flash = reduced ? 0 : 1;
+    this.heading = this.facing;
+    // (a thought arises again on every peel; after the realization it stays faint)
+    if (this.mind === 'hushed') this.setMind('full');
+    if (this.kind === 'quiet') {
+      // (an empty, faint cloud only while it walks to its rock: none when it is simply there)
+      this.thought.presenceTo = this.walking ? 0.42 : 0;
+      this.thought.sizeTo = 0.82;
+      this.thought.snap();
+    }
     this.trail = [];
     this.arcs = [];
     this.leg = [];
@@ -391,19 +420,47 @@ export class Double {
       this.pool.push(s.img);
     }
     this.sparks = [];
+    this.thought.hide();
     this.root.setVisible(false);
   }
 
-  /** Stop and turn toward world x (the light of the realization). */
+  /** Stop and turn toward world x (the light of the realization): its thought quiets. */
   halt(towardX: number): void {
     this.halted = true;
     this.haltX = towardX;
     this.moving = false;
+    this.setMind('hushed');
   }
 
-  /** Walk on after a halt. */
+  /** Walk on after a halt: the thought remains, small and faint (it no longer pulls). */
   release(): void {
     this.halted = false;
+    this.setMind('faint');
+  }
+
+  /** The cleared valley at once (a reload): small, faint thoughts. */
+  calm(): void {
+    this.setMind('faint');
+    this.thought.snap();
+  }
+
+  private setMind(m: 'full' | 'hushed' | 'faint'): void {
+    this.mind = m;
+    if (this.kind === 'quiet') return;
+    const b = this.thought;
+    b.presenceTo = m === 'full' ? 1 : m === 'hushed' ? 0 : 0.92;
+    b.sizeTo = m === 'full' ? 1 : m === 'hushed' ? 0.35 : 0.64;
+  }
+
+  /** the icon in its bubble now */
+  private get thoughtIcon(): ThoughtIcon {
+    if (this.kind === 'hurried') return 'ahead';
+    if (this.kind === 'returning') return 'back';
+    if (this.kind === 'uncertain') {
+      const s = this.halted ? undefined : this.step;
+      return s?.kind === 'pause' && s.act === 'around' ? 'ask' : 'fork';
+    }
+    return 'none';
   }
 
   get paused(): boolean {
@@ -483,7 +540,7 @@ export class Double {
     const mv = Math.min(dist, v * dt);
     this.x += (dx / dist) * mv;
     this.y += (dy / dist) * mv;
-    if (Math.abs(dx) > 1.5) this.facing = Math.sign(dx);
+    if (Math.abs(dx) > 1.5) this.facing = this.heading = Math.sign(dx);
     this.moving = true;
     this.phase += (mv / this.k) / 44;
     const sIdx = Math.floor(this.phase * 2);
@@ -567,6 +624,12 @@ export class Double {
       const spread = 1 + 2.2 * this.flash;
       tw.img.setPosition(tw.ox * 0.6 * spread, (tw.oy * 0.9 - this.lift) * (1 + 0.4 * this.flash)).setAlpha(Math.min(1, (0.55 + 0.45 * this.flash) * s * a));
     }
+    // its thought bubble (the quiet one's empty cloud dissolves as it sits)
+    if (this.kind === 'quiet' && !this.walking) {
+      this.thought.presenceTo = 0;
+      this.thought.sizeTo = 0.5;
+    }
+    this.thought.update(dt, { age: this.peelT, time: env.time, reduced: env.reduced, a, bodyY: this.body.y, heading: this.heading, icon: this.thoughtIcon });
     this.root.setPosition(this.x, this.y).setScale(k).setDepth(50 + (this.y - 540) / 1000 - 0.0003);
   }
 
