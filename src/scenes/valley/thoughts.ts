@@ -79,9 +79,9 @@ function drawPuffs(ctx: CanvasRenderingContext2D, lobes: [number, number, number
     ctx.drawImage(c, 0, 0);
     ctx.globalAlpha = 1;
   };
-  // soft blue halo (wide, faint) and a firmer blue edge under the ivory line
-  layer(2.6 * line, 1.2 * line, 'rgb(70,128,236)', 0.28);
-  layer(1.2 * line, 0.55 * line, 'rgb(62,118,232)', 0.62);
+  // a soft halo and edge in the copies' own sky-blue (DBL_TINT / TRAIL family), under the ivory line
+  layer(2.6 * line, 1.2 * line, 'rgb(134,194,255)', 0.3);
+  layer(1.2 * line, 0.55 * line, 'rgb(120,180,248)', 0.55);
   // the translucent body
   layer(0, null, 'rgb(234,244,255)', 0.74);
   // a light inner sheen toward the top
@@ -101,7 +101,7 @@ function drawPuffs(ctx: CanvasRenderingContext2D, lobes: [number, number, number
   layer(0.55 * line, -0.15 * line, 'rgb(250,253,255)', 0.95);
 }
 
-/** stroke helper for the icons (deep blue, round ends, a pale glow under it) */
+/** stroke helper for the icons (the copies' glow blue, softened; round ends, a pale glow under it) */
 function iconCanvas(R: number, draw: (c: CanvasRenderingContext2D) => void): HTMLCanvasElement | null {
   const made = canvasFor(22, 16, R);
   if (!made) return null;
@@ -110,10 +110,10 @@ function iconCanvas(R: number, draw: (c: CanvasRenderingContext2D) => void): HTM
   c.translate(11, 8);
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  // pass 1: a pale halo; pass 2: the deep blue mark
+  // pass 1: a pale halo; pass 2: the mark, in the copies' aura blue (0x5d8cf0) lifted toward their tint
   for (const pass of [0, 1]) {
     c.save();
-    c.strokeStyle = pass ? 'rgb(46,92,206)' : 'rgba(255,255,255,0.85)';
+    c.strokeStyle = pass ? 'rgb(102,158,232)' : 'rgba(222,242,255,0.9)';
     c.fillStyle = c.strokeStyle;
     c.lineWidth = pass ? 1.7 : 3.2;
     if (!pass) c.globalAlpha = 0.7;
