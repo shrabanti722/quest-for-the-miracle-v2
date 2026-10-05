@@ -192,9 +192,11 @@ export class ValleyFog {
     const rt = this.rt;
     rt.setPosition(view.x, view.y).setScale(view.w / RW, view.h / RH);
     rt.clear();
-    const k = RW / view.w; // texels per design px
+    const k = RW / view.w; // texels per design px (x)
+    // y has its own scale: the view's aspect follows the screen (mobile first), not always 16:9
+    const ky = RH / view.h;
     const rx = (wx: number) => (wx - view.x) * k;
-    const ry = (wy: number) => (wy - view.y) * k;
+    const ry = (wy: number) => (wy - view.y) * ky;
     const lift = st.lift;
     const cover = st.cover;
     const open = 1 - cover;
@@ -215,7 +217,7 @@ export class ValleyFog {
     const hole = (x: number, y: number, rw: number, rh: number, a: number, key = 'valley:hole') => {
       if (a < 0.01 || rw < 1) return;
       batch(2);
-      stamp(key, rx(x), ry(y), { scaleX: (2 * rw * k) / 128, scaleY: (2 * rh * k) / 128, alpha: Math.min(1, a) });
+      stamp(key, rx(x), ry(y), { scaleX: (2 * rw * k) / 128, scaleY: (2 * rh * ky) / 128, alpha: Math.min(1, a) });
     };
 
     // 1. the general fog, sampled in strips (its density varies along the valley). While the
@@ -244,7 +246,7 @@ export class ValleyFog {
       for (const b of this.banks) {
         const bx = b.x + Math.sin(time * 0.05 + b.ph) * 60 * drift + lift * 220 * Math.sign(b.x - st.waveAt.x);
         if (bx + b.w / 2 < view.x || bx - b.w / 2 > view.x + view.w) continue;
-        stamp('common:mist', rx(bx), ry(b.y), { scaleX: (b.w * k) / mw, scaleY: (b.h * k) / mh, alpha: b.a * bankK, tint: BANK_TINT });
+        stamp('common:mist', rx(bx), ry(b.y), { scaleX: (b.w * k) / mw, scaleY: (b.h * ky) / mh, alpha: b.a * bankK, tint: BANK_TINT });
       }
     }
 
@@ -274,7 +276,7 @@ export class ValleyFog {
         const px = p.x + Math.sin(time * 0.07 + p.ph) * 10 * drift;
         if (px + p.w / 2 < view.x || px - p.w / 2 > view.x + view.w) continue;
         batch(1);
-        stamp('valley:puff', rx(px), ry(p.y), { scaleX: (p.w * k) / 128, scaleY: (p.h * k) / 128, alpha: a, tint: FOG_TINT });
+        stamp('valley:puff', rx(px), ry(p.y), { scaleX: (p.w * k) / 128, scaleY: (p.h * ky) / 128, alpha: a, tint: FOG_TINT });
       }
     }
 

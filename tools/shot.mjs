@@ -17,7 +17,8 @@
  *   --size <WxH>       viewport in CSS px (default 1280x720)
  *   --scale <n>        device scale factor (default 1)
  *   --reduced          emulate prefers-reduced-motion: reduce
- *   --touch            a touch phone (hasTouch + isMobile: tap-to-walk and the labelled action button)
+ *   --touch            a touch phone (hasTouch + isMobile: tap-to-walk and the labelled action button);
+ *                      a portrait --size (e.g. 390x844) shows the game turned 90° (rotated view)
  *   --out <dir>        output folder (default shots/, gitignored); files are <out>/<prefix><name>.png
  *   --prefix <p>       filename prefix (default "<scene>-")
  *   --steps "<list>"   comma-separated steps (run in order):
@@ -177,7 +178,9 @@ async function main() {
         const rel = /^[+-]/.test(xs);
         const p = await page.evaluate(([x, y, rel]) => {
           const s = window.__quest.scene();
-          return s.rig.worldToScreen(rel ? s.player.x + x : x, y, s.game.canvas);
+          // app-local → page px (the app frame is turned 90° on a portrait phone)
+          const a = s.rig.worldToScreen(rel ? s.player.x + x : x, y, s.game.canvas);
+          return window.__quest.viewport.toClient(a.x, a.y);
         }, [Number(xs), Number(ys), rel]);
         await page.touchscreen.tap(p.x, p.y);
         break;

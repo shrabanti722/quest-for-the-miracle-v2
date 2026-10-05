@@ -66,6 +66,7 @@ import { assetBase, CLEARING_POINTS, type ClearingPoints } from '../data/worlds'
 import { openMeditation } from '../services/meditation';
 import { AFTER, Awakening, SETTLED } from './clearing/Awakening';
 import { Constellation, ensureStarTextures, JOURNEY_STARS, transform, type Pt } from './sky/constellation';
+import { viewport } from '../core/Viewport';
 
 const ID = 'clearing-light';
 /** Framing zoom during the ending (none with reduced motion). */
@@ -284,8 +285,7 @@ export class ClearingScene extends WorldScene {
 
   /** Where the traveller should sit on screen so the centred invitation never covers them. */
   private framingOffset(z: number): number {
-    const canvas = this.game.canvas.getBoundingClientRect();
-    const vw = window.innerWidth;
+    const vw = viewport.w;
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     const pill = Math.min(17 * rem, 0.8 * vw);
     const box = Math.min(760, 0.94 * vw);
@@ -293,9 +293,11 @@ export class ClearingScene extends WorldScene {
     const font = Math.min(32, Math.max(1.35 * rem, 0.03 * vw));
     const text = Math.min(box, font * 17.5);
     const wCss = Math.max(row, text);
-    const wGame = (wCss * 1280) / Math.max(1, canvas.width);
-    const target = Math.max(80, 640 - wGame / 2 - 70);
-    return (640 - target) / z;
+    const SW = viewport.SW;
+    const wGame = (wCss * SW) / Math.max(1, viewport.canvas.w);
+    // (on a phone the invitation spans most of the screen: keep the traveller and the tree in view)
+    const target = Math.max(0.2 * SW, SW / 2 - wGame / 2 - 70);
+    return (SW / 2 - target) / this.crig.eff(z);
   }
 
   private frameEnding(): void {

@@ -32,6 +32,7 @@
  *   placeholder(text, button)      full-screen veil with one line and one button (resolves on click)
  */
 import { settings } from '../core/Settings';
+import { viewport } from '../core/Viewport';
 import { LINES } from '../data/lines';
 
 const wait = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
@@ -271,7 +272,7 @@ export class Overlay {
     }
     this.paintStartSky();
     let resizeTimer = 0;
-    window.addEventListener('resize', () => {
+    viewport.onChange(() => {
       window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => this.startVisible && this.paintStartSky(), 150);
     });
@@ -351,8 +352,8 @@ export class Overlay {
   private paintStartSky(): void {
     const c = this.startCanvas;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = Math.max(320, window.innerWidth);
-    const h = Math.max(240, window.innerHeight);
+    const w = Math.max(320, viewport.w);
+    const h = Math.max(240, viewport.h);
     c.width = Math.round(w * dpr);
     c.height = Math.round(h * dpr);
     const ctx = c.getContext('2d');
@@ -441,6 +442,18 @@ export class Overlay {
     this.startButtons.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = false));
     this.loading.textContent = '';
     (this.startButtons.querySelector('[data-start-primary]') as HTMLElement | null)?.focus({ preventScroll: true });
+  }
+
+  /** A subtle, dismissible tip at the foot of the start screen (iOS Safari: Add to Home Screen). */
+  startTip(text: string, onDismiss: () => void): void {
+    const tip = el('div', { class: 'start-tip interactive', role: 'note' }, this.start);
+    el('span', { text }, tip);
+    const x = el('button', { class: 'close', type: 'button', 'aria-label': LINES.dismiss, text: '×' }, tip);
+    x.addEventListener('click', (e) => {
+      e.stopPropagation();
+      tip.classList.add('gone');
+      onDismiss();
+    });
   }
 
   hideStart(): void {

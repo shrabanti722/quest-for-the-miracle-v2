@@ -4,9 +4,9 @@
  *
  * The journey begins here, at v1's trailhead (the start screen sits over it):
  *   - the older traveller (WorldScene.addNpc, v2.2 §C), a little way along the trail and seen ahead
- *     from the spawn: speaks his three lines as the traveller comes near ("They say the Miracle is
+ *     from the spawn: nods as the traveller comes near; Talk shows his lines in turn ("They say the Miracle is
  *     beyond the mountain." / "If you find it, you will know." / "The forest speaks softly. You
- *     have to stop to hear it."); Talk repeats them
+ *     have to stop to hear it."); he never speaks unasked
  *   - whispering glimmers: warm gold fireflies off the trail; a small group drifts ahead to
  *     the brook beside the path
  *   - the brook: Examine (or a short pause beside it) → the warm light flickers in the water and
@@ -36,7 +36,7 @@
  *     Reduced motion: no moving rings (a static pulse per strike), the sphere fades in, the mist
  *     thins in place step by step, the fireflies dissolve into place.
  *
- * Walk (150 px/s): spawn 150 → the older traveller 780 (~4 s; he speaks from ~630) → brook light
+ * Walk (150 px/s): spawn 150 → the older traveller 780 (~4 s; Talk from ~670) → brook light
  * 1150 (~2.5 s) → chime 2140 (~6.5 s) → exit 2510 (~2.5 s). Cyan appears only in the seven
  * fireflies around the chime.
  */
@@ -176,7 +176,7 @@ export class ForestScene extends WorldScene {
     const P = this.P;
 
     // the older traveller a little way along the trail (v2.2 §C), seen ahead from the spawn, facing the
-    // way the traveller comes; he speaks as they come near; Talk repeats
+    // way the traveller comes; he speaks only when asked (Talk)
     this.addNpc(P.npc.x, P.npc.y, FOREST_TEXT.npc);
 
     this.particles.wind = 30;
@@ -330,7 +330,7 @@ export class ForestScene extends WorldScene {
   // ------------------------------------------------------------------ listening anywhere
   protected override onStillReached(): void {
     // in the clearing itself the Discovery's own stillness response takes over; beside the
-    // brook its own small response does; at the trailhead the older traveller speaks
+    // brook its own small response does
     const P = this.P;
     if (this.chimeFound.resolved || this.player.x < P.npc.x + 160 || this.chimeFound.inZone(this.player.x, this.player.y)) return;
     if (Math.abs(this.player.x - P.glint.x) < 150) return;

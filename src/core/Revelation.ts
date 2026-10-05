@@ -380,7 +380,7 @@ export class Revelation {
     // the camera frame (none with reduced motion)
     if (this.frame) {
       const z = this.frame.zoom ?? VISTA_ZOOM;
-      const half = 640 / z;
+      const half = sc.rig.halfW(z);
       const max = Math.max(0, half - 150);
       sc.rig.targetOffsetX = Phaser.Math.Clamp(this.frame.x - sc.player.x, -max, max);
       sc.rig.targetZ = z;

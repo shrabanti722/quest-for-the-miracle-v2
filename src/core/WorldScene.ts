@@ -64,27 +64,18 @@ const NPC_LINE_OUT = 1000;
 const NPC_NOTICE_AT = 380;
 /** ... and taps his staff (once, a quiet "here I am") within this distance */
 const NPC_TAP_AT = 470;
-/** the slow nod before his first line: the line begins this far into it (s) */
-const NPC_NOD_LEAD = 0.6;
+/** ... and gives a slow nod (no words: he speaks only when asked) within this distance */
+const NPC_NOD_AT = 200;
 
 export interface NpcOpts {
   /** 'stand' (default) or 'sit' (cross-legged on the ground, gazing up: the Silent Sky's cliff) */
   pose?: 'stand' | 'sit';
   /** accessible route: "Talk to <name>" (default LINES.olderTraveller) */
   name?: string;
-  /** he begins to speak when the traveller comes this close (design px, default 150) */
-  near?: number;
-  /** ... and falls silent (to resume later) when they go this far (default 340) */
+  /** a line he is saying fades out when the traveller goes this far away (design px, default 340) */
   far?: number;
-  /**
-   * seconds each line is on screen, its soft fade-in and fade-out included (default: by its length,
-   * ~3.4–4.6 s), and the pause between one line gone and the next (default 0.8)
-   */
+  /** seconds each line is on screen, its soft fade-in and fade-out included (default: by its length, ~3.4–4.6 s) */
   lineSeconds?: number;
-  gapSeconds?: number;
-  /** his first line never begins sooner than this into the chapter (default 4 s: the title card first; his
-   *  nod may begin just before) */
-  after?: number;
   /** which way he faces, always (default true: left, toward where the traveller arrives from). He never
    *  turns: a flipped 2D sprite reads as a flip, not a turn (owner, 3 October 2026) */
   faceLeft?: boolean;
@@ -103,26 +94,18 @@ export interface Npc {
   /** for the accessible route ("Talk to the older traveller") */
   name: string;
   pose: 'stand' | 'sit';
-  opts: { near: number; far: number; lineSeconds: number; gapSeconds: number; after: number };
-  /** the next line he will say */
+  opts: { far: number; lineSeconds: number };
+  /** the next line Talk will show (wraps to the first after the last) */
   next: number;
   /** seconds left on the line he is saying (0 = silent) */
   speaking: number;
-  /** the length (s) of the line he is saying */
-  lineLen: number;
-  /** seconds until he may say the next line */
-  pause: number;
-  /** he is in the middle of saying his lines (keeps going while the traveller is within `far`) */
-  inSequence: boolean;
-  /** he has said every line once on his own */
-  told: boolean;
-  /** Talk asked for the lines again */
-  repeating: boolean;
+  /** he has been talked to in this chapter (no more staff taps) */
+  talked: boolean;
+  /** he has nodded to the traveller on this approach (reset when they go beyond `far`) */
+  greeted: boolean;
   facing: 1 | -1;
   /** he has noticed the traveller (he leans a little toward them while they are near) */
   noticed: boolean;
-  /** seconds until the line that follows his nod (-1: none pending) */
-  pending: number;
   /** gestures (0..1 / px), applied every frame */
   base: number;
   leanK: number;
@@ -462,14 +445,12 @@ export abstract class WorldScene extends Phaser.Scene {
   /**
    * The older traveller at (x, y): stands (or sits, `pose: 'sit'`) aside on a soft neutral pool of
    * light, so he is seen well before he is reached. He keeps one facing (`faceLeft`, default toward
-   * where the traveller arrives from) and never flips. Once the chapter has settled in he taps his
-   * staff (again as the traveller approaches), leans a little toward them as they come near, and when
-   * they are near (and he is on screen, after the chapter's title card) he nods slowly and speaks
-   * `lines` in order (each fades in above him, ~3.5–4.5 s by its length, a short pause between); if
-   * they walk away he falls silent and resumes later from the interrupted line. After he has said
-   * them all (or once a revelation has begun here) he speaks only when asked: Talk says the next
-   * line, or all of them again. Lines live in data/text/<world>.ts (`npc: [...]`). Reduced motion:
-   * no lean, nod or dip.
+   * where the traveller arrives from) and never flips. He never speaks on his own (owner, 5 Oct
+   * 2026): once the chapter has settled in he taps his staff (again as the traveller approaches),
+   * leans a little toward them and gives a slow nod when they come near, and the Talk prompt (the
+   * labelled action button on touch) shows his next line, fading in above him; after the last line
+   * Talk begins again from the first. Lines live in data/text/<world>.ts (`npc: [...]`). Reduced
+   * motion: no lean, nod or dip.
    */
   addNpc(x: number, y: number, lines: string[], opts: NpcOpts = {}): Npc {
     const pose = opts.pose ?? 'stand';
@@ -506,22 +487,15 @@ export abstract class WorldScene extends Phaser.Scene {
       name: opts.name ?? LINES.olderTraveller,
       pose,
       opts: {
-        near: opts.near ?? 150,
         far: opts.far ?? 340,
         lineSeconds: opts.lineSeconds ?? 0,
-        gapSeconds: opts.gapSeconds ?? 0.8,
-        after: opts.after ?? 4,
       },
       next: 0,
       speaking: 0,
-      lineLen: 0,
-      pause: 0,
-      inSequence: false,
-      told: false,
-      repeating: false,
+      talked: false,
+      greeted: false,
       facing: faceLeft ? -1 : 1,
       noticed: false,
-      pending: -1,
       base,
       leanK: 0,
       nodK: 0,
@@ -532,7 +506,7 @@ export abstract class WorldScene extends Phaser.Scene {
       id: `npc-${x}`,
       x,
       y,
-      r: 80,
+      r: 110,
       label: LINES.verbs.talk,
       promptY: y - (pose === 'sit' ? 50 : 62) * k,
       enabled: true,
@@ -542,14 +516,12 @@ export abstract class WorldScene extends Phaser.Scene {
     return npc;
   }
 
-  /** Talk: the next line now, or (when he is silent or has finished) his lines again from the first. */
+  /** Talk: his next line (after the last one, the first again). He never speaks unasked. */
   talk(npc: Npc): void {
     if (this.revelation.quiet) return;
-    const resume = npc.speaking <= 0 && npc.inSequence && npc.next < npc.lines.length;
-    if (!resume && (npc.speaking <= 0 || npc.next >= npc.lines.length)) npc.next = 0;
-    npc.repeating = true;
-    npc.pending = -1;
+    npc.talked = true;
     npc.noticed = true;
+    npc.greeted = true;
     this.npcNod(npc, 0.6);
     this.npcSay(npc);
   }
@@ -562,12 +534,9 @@ export abstract class WorldScene extends Phaser.Scene {
 
   private npcSay(npc: Npc): void {
     const line = npc.lines[npc.next % npc.lines.length];
-    npc.next++;
+    npc.next = (npc.next + 1) % npc.lines.length;
     const s = this.npcLineSeconds(npc, line);
     npc.speaking = s;
-    npc.lineLen = s;
-    npc.pending = -1;
-    npc.inSequence = true;
     const p = this.rig.worldToScreen(npc.x, npc.y - NPC_LINE_DY[npc.pose] * (npc.base / this.npcBase()), this.game.canvas);
     services.overlay.placeLine(p.x, p.y);
     services.overlay.npcLine(line, Math.max(1500, s * 1000 - NPC_LINE_OUT));
@@ -624,65 +593,32 @@ export abstract class WorldScene extends Phaser.Scene {
       n.pool.setAlpha(n.pool.alpha + (poolA - n.pool.alpha) * Math.min(1, dt * 2));
       const free = this.entered && !this.transitioning && !this.revelation.quiet;
       // a quiet staff tap: once the chapter has settled in, and again as the traveller approaches
-      if (free && seen && !sit && !n.noticed && !n.told && !this.revelation.happened) {
+      if (free && seen && !sit && !n.noticed && !n.talked && !this.revelation.happened) {
         if ((n.tapAt < 0 && sinceEntry > 2.6) || (d < NPC_TAP_AT && this.sceneTime - n.tapAt > 4)) this.npcTap(n);
       }
       // he notices the traveller and leans a little toward them while they are near (he never turns)
       if (free && !n.noticed && d < NPC_NOTICE_AT) n.noticed = true;
       const lean = !reduced && n.noticed && d < NPC_NOTICE_AT && Math.sign(dx) === n.facing ? 1 : 0;
       n.leanK += (lean - n.leanK) * Math.min(1, dt * 1.2);
-
-      const allowed = this.entered && !this.transitioning && !this.revelation.active && sinceEntry > o.after - (n.inSequence ? 0 : NPC_NOD_LEAD);
-      // the line that follows his nod
-      if (n.pending >= 0) {
-        if (!allowed || d > o.far) n.pending = -1;
-        else {
-          n.pending -= dt;
-          if (n.pending < 0) this.npcSay(n);
-          any = true;
-          continue;
-        }
+      // a slow nod as they come near (no words: the Talk prompt is there)
+      if (d > o.far) n.greeted = false;
+      else if (free && seen && !n.greeted && d < NPC_NOD_AT && n.speaking <= 0) {
+        n.greeted = true;
+        this.npcNod(n, 1);
       }
+
       if (n.speaking > 0) {
         n.speaking -= dt;
-        if (!allowed || d > o.far) {
-          // the traveller walked away (or the world hushed): fall silent, resume that line later
-          if (n.speaking > n.lineLen * 0.45) n.next = Math.max(0, n.next - 1);
+        if (this.transitioning || this.revelation.quiet || d > o.far) {
+          // the traveller walked away (or the world hushed): the line fades
           n.speaking = 0;
-          n.pause = 0.6;
-          if (d > o.far) n.inSequence = false;
           services.overlay.hideLine();
           continue;
         }
         any = true;
         const p = this.rig.worldToScreen(n.x, n.y - NPC_LINE_DY[n.pose] * (n.base / this.npcBase()), canvas);
         services.overlay.placeLine(p.x, p.y);
-        if (n.speaking <= 0) {
-          n.speaking = 0;
-          n.pause = o.gapSeconds;
-          if (n.next >= n.lines.length) {
-            n.told = true;
-            n.repeating = false;
-            n.inSequence = false;
-          }
-        }
-        continue;
-      }
-      n.pause -= dt;
-      if (!allowed || n.pause > 0 || n.next >= n.lines.length) continue;
-      // on his own only until he has said everything (or a revelation has happened here); Talk repeats
-      const wants = n.repeating || (!n.told && !this.revelation.happened);
-      if (!wants) continue;
-      if (n.inSequence && d < o.far) {
-        // the next line of the sequence, with a small nod
-        this.npcNod(n, 0.4);
-        this.npcSay(n);
-      } else if (!n.inSequence && d < o.near && seen) {
-        // he begins: a slow nod to the traveller, then his first line fades in
-        n.noticed = true;
-        this.npcNod(n, 1);
-        n.pending = reduced ? 0.3 : NPC_NOD_LEAD;
-        any = true;
+        if (n.speaking <= 0) n.speaking = 0;
       }
     }
     this.npcQuietFor = any ? 0 : this.npcQuietFor + dt;

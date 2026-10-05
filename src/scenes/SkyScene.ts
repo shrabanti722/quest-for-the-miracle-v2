@@ -18,8 +18,8 @@
  * stops, hovering just out over the drop, a little above the first star of what is to come.
  *
  * At the edge the path ends: walking on stops the traveller a step before the lip, a pebble falls
- * away and they step back a little. Once the older traveller's last line ("This is where they all
- * end.") has been up ~2.2 s (or he has finished) and they have stood ~1.2 s at the edge (or Look up,
+ * away and they step back a little. Once they have stood ~1.2 s at the edge (the older traveller
+ * speaks only when asked: Talk, e.g. "This is where they all end.") (or Look up,
  * or Show the way), the traveller looks up:
  *
  * The Revelation 'sky-constellation' (core/Revelation.ts):
@@ -302,7 +302,7 @@ export class SkyScene extends WorldScene {
     // the older traveller, sitting a little way back from the edge, gazing up (v2.2 §C); he faces the way
     // the traveller comes and never turns (a flipped sprite reads as a flip, owner 3 October 2026)
     // (visible on arrival; he speaks once the traveller has walked a few steps toward him, never under the title card)
-    this.npc = this.addNpc(P.npc.x, P.npc.y, SKY_TEXT.npc, { pose: 'sit', near: 150, after: 4 });
+    this.npc = this.addNpc(P.npc.x, P.npc.y, SKY_TEXT.npc, { pose: 'sit' });
 
     // the journey constellation past the cliff (sky-layer coords; the warm star is a WarmLight)
     this.stars = placeStars();
@@ -449,7 +449,6 @@ export class SkyScene extends WorldScene {
     pl.x = this.edgeMidX - 30;
     pl.y = this.bandMid(pl.x);
     pl.facing = 1;
-    if (this.npc) this.npc.told = true;
   }
 
   /** The long, gentle veil into the next world (v2.2: no walking after the words). */
@@ -593,8 +592,7 @@ export class SkyScene extends WorldScene {
       this.full.lure(0, near ? 0.26 + (reduced ? 0 : 0.1 * Math.sin(this.lureT * 1.6)) : 0.12);
     }
 
-    // the edge: the first arrival tips a pebble over; once the older traveller has finished and the
-    // traveller has stood there ~1.2 s, they look up
+    // the edge: the first arrival tips a pebble over; once the traveller has stood there ~1.2 s, they look up
     this.edgeCool = Math.max(0, this.edgeCool - dt);
     this.stepBack = Math.max(0, this.stepBack - dt);
     if (this.stepBack > 0) {
@@ -606,12 +604,8 @@ export class SkyScene extends WorldScene {
       const e = this.edgeX(pl.y);
       const atEdge = pl.x >= e - 32;
       if (atEdge && !this.edgeTouched && pl.x >= e - 3) this.reachEdge(pl.y);
-      // the older traveller has had his say: his last line has been up a while (the hush fades it as
-      // the traveller looks up), or he has finished, or the traveller is out of his range
-      const n = this.npc;
-      const lastShown = !!n && n.next >= n.lines.length && n.speaking > 0 && n.opts.lineSeconds - n.speaking >= 2.2;
-      const npcDone = !n || lastShown || ((n.told || !n.inSequence) && this.npcQuietFor > 0.8);
-      if (atEdge && (pl.speed < 25 || this.stepBack > 0) && npcDone) {
+      // (the older traveller speaks only when asked: he never holds the edge back)
+      if (atEdge && (pl.speed < 25 || this.stepBack > 0)) {
         this.edgeT += dt;
         if (this.edgeT >= 1.2) this.found.start('still');
       } else this.edgeT = 0;
@@ -623,7 +617,7 @@ export class SkyScene extends WorldScene {
     const tk = Phaser.Math.Easing.Sine.InOut(this.tilt.v);
     if (tk > 0.001) {
       const rig = this.rig;
-      const top = 360 / rig.z;
+      const top = 360 / rig.ze;
       rig.cy = Phaser.Math.Linear(rig.cy, top, tk);
       this.cameras.main.centerOn(rig.cx, rig.cy);
       // the light overlays follow the tilted view (the base pinned them to the untilted one)
@@ -640,6 +634,6 @@ export class SkyScene extends WorldScene {
 
   protected override debugText(): string {
     const g = this.guide;
-    return `${super.debugText()}\nconstellation ${this.found?.state}  edge ${this.edgeT.toFixed(2)} (x ≥ ${this.edgeMidX.toFixed(0)})  tilt ${this.tilt.v.toFixed(2)}  npc ${this.npc?.told ? 'told' : this.npc?.next}\nlight ${this.lightMode} ${g ? `${g.L.x.toFixed(0)} gap ${(g.L.x - this.player.x).toFixed(0)} v ${g.L.v.toFixed(0)} k ${g.k.v.toFixed(2)}` : ''}`;
+    return `${super.debugText()}\nconstellation ${this.found?.state}  edge ${this.edgeT.toFixed(2)} (x ≥ ${this.edgeMidX.toFixed(0)})  tilt ${this.tilt.v.toFixed(2)}  npc ${this.npc?.next}\nlight ${this.lightMode} ${g ? `${g.L.x.toFixed(0)} gap ${(g.L.x - this.player.x).toFixed(0)} v ${g.L.v.toFixed(0)} k ${g.k.v.toFixed(2)}` : ''}`;
   }
 }

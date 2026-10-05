@@ -12,6 +12,8 @@ export const LINES = {
   beginAnew: 'Begin anew',
   continueFrom: (chapter: string) => `Continue from ${chapter}`,
   loading: 'gathering the light…',
+  /** iOS Safari only, once, on the start screen (pages cannot go full screen there) */
+  iosFullscreenTip: 'For full screen: Share → Add to Home Screen',
 
   // pause menu
   pause: 'Pause',

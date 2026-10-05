@@ -9,7 +9,7 @@
  *
  * v2.2 flow:
  *   - the older traveller beside the trail as the climb begins (WorldScene.addNpc), seen ahead
- *     from the spawn; he speaks once the traveller is within 150 px (~4 s of walking): "...The
+ *     from the spawn; he nods as the traveller comes near and speaks only when asked (Talk): "...The
  *     wind is strong today. Let it pass."
  *   - the climb is hard, like v1: EXACTLY TWO gusts (layout.points.gusts: at x 960 and 1240),
  *     each telegraphed 1.5 s ahead (grass and pines lean, petals and dust streak, the wind
@@ -39,8 +39,8 @@
  *   Restore (reload after the summit): the cloud is gone, the traveller stands a few steps from
  *   the lip and the light waits a step ahead on the ridge.
  *
- * Walk (150 px/s, a little slower uphill): spawn 90 → the older traveller 740 (he speaks from
- * ~590, ~4 s) → overlook 1 ~850 → gust 1 at 960 → gust 2 at 1240 → overlook 2 ~1385 → summit 1690 → the lip 1990
+ * Walk (150 px/s, a little slower uphill): spawn 90 → the older traveller 740 (Talk from
+ * ~630, ~4 s) → overlook 1 ~850 → gust 1 at 960 → gust 2 at 1240 → overlook 2 ~1385 → summit 1690 → the lip 1990
  * (the walk stops at 1982) → after the summit: the ridge, level along the crest → exit 2760 (~5 s; the
  * ridge runs on past the world's end, 3200, so the camera keeps the light in view into the fade).
  *
@@ -395,8 +395,8 @@ export class MountainScene extends WorldScene {
     this.exitOpen = false;
 
     // the older traveller at the foot of the climb (v2.2 §C)
-    // (seen ahead from the spawn; he speaks once the traveller is close, ~4 s of walking, never under the title card)
-    this.addNpc(P.npc.x, P.npc.y, MOUNTAIN_TEXT.npc, { near: 150, after: 4 });
+    // (seen ahead from the spawn, ~4 s of walking; he speaks only when asked: Talk)
+    this.addNpc(P.npc.x, P.npc.y, MOUNTAIN_TEXT.npc);
 
     // the river glinting far below (far layer anchors)
     P.glints.pts.forEach(([lx, ly], i) => {

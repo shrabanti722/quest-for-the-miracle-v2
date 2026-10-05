@@ -2,12 +2,15 @@
  * Pointer controls over the canvas: drag anywhere = floating joystick,
  * quick tap/click = tap-to-move. Plus a large labelled action button on touch
  * ("Listen", "Examine", "Sit", ...) whenever a verb zone is in reach.
+ * Positions are app-local CSS px (viewport.toApp), so drag and tap work in the rotated view too.
  */
+import { viewport } from '../core/Viewport';
+
 export class TouchControls {
   /** joystick vector, each axis −1..1 */
   vec = { x: 0, y: 0 };
   dragging = false;
-  /** a pending tap in CSS px (consumed by Input) */
+  /** a pending tap in app-local CSS px (consumed by Input) */
   tap: { x: number; y: number } | null = null;
   interactQueued = false;
   enabled = false;
@@ -59,16 +62,18 @@ export class TouchControls {
     if (!this.enabled || this.pid !== null) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     this.pid = e.pointerId;
-    this.sx = e.clientX;
-    this.sy = e.clientY;
+    const p = viewport.toApp(e.clientX, e.clientY);
+    this.sx = p.x;
+    this.sy = p.y;
     this.t0 = performance.now();
     this.dragging = false;
   }
 
   private move(e: PointerEvent): void {
     if (e.pointerId !== this.pid) return;
-    const dx = e.clientX - this.sx;
-    const dy = e.clientY - this.sy;
+    const p = viewport.toApp(e.clientX, e.clientY);
+    const dx = p.x - this.sx;
+    const dy = p.y - this.sy;
     if (!this.dragging && Math.hypot(dx, dy) > 14) {
       this.dragging = true;
       this.tap = null;
@@ -90,7 +95,7 @@ export class TouchControls {
 
   private up(e: PointerEvent): void {
     if (e.pointerId !== this.pid) return;
-    if (!this.dragging && performance.now() - this.t0 < 450) this.tap = { x: e.clientX, y: e.clientY };
+    if (!this.dragging && performance.now() - this.t0 < 450) this.tap = viewport.toApp(e.clientX, e.clientY);
     this.pid = null;
     this.dragging = false;
     this.vec.x = 0;

@@ -228,8 +228,8 @@ export class Discovery {
     const inZone = this.inZone(pl.x, pl.y);
     const need = this.opts.stillSeconds ?? 3;
     if (need > 0 && ready && inZone) {
-      // while the older traveller speaks, stillness counts from the end of his line
-      const t = Math.min(1, Math.min(sc.stillness.stillFor, sc.npcQuietFor) / need);
+      // (the older traveller speaks only when asked, so he never holds a stillness discovery back)
+      const t = Math.min(1, sc.stillness.stillFor / need);
       if (t !== this.progressT) this.opts.onProgress?.(t);
       this.progressT = t;
       if (t >= 1) {

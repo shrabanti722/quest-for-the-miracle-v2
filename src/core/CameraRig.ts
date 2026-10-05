@@ -6,8 +6,15 @@
  * zooming in about the camera centre never reveals layer edges. Keep z ≥ 1: below 1
  * the view is taller than the 720 px world and the band under the ground layer shows
  * (the mountain's dolly compensates horizontally only).
+ *
+ * Mobile first (5 Oct): `z` is the scene's framing zoom; the camera uses the effective zoom
+ * `ze = eff(z)` = z × the phone multiplier (viewport.m), and never less than what keeps the visible
+ * world inside 1280 × 720 design px on a wide screen (the design screen is SW × 720, SW = 720 × aspect).
+ * Screen coordinates (worldToScreen / screenToWorld) are app-local CSS px (the turned frame when
+ * the app is rotated on a portrait phone).
  */
 import Phaser from 'phaser';
+import { viewport } from './Viewport';
 
 export const BASE_ZOOM = 1.06;
 export const VISTA_ZOOM = 1.0;
@@ -45,8 +52,28 @@ export class CameraRig {
     return Phaser.Math.Clamp(this.cx - 640, 0, Math.max(0, this.worldW - 1280));
   }
 
+  /**
+   * Effective camera zoom for framing zoom z: the phone multiplier (full while walking, about half
+   * of it in a vista / revelation frame at z = 1, so stillness still opens the view), and never
+   * less than what keeps the visible world inside the 1280 × 720 design window.
+   */
+  eff(z = this.z): number {
+    const k = Phaser.Math.Clamp((z - VISTA_ZOOM) / (BASE_ZOOM - VISTA_ZOOM), 0, 1);
+    const m = 1 + (viewport.m - 1) * (0.45 + 0.55 * k);
+    return Math.max(z * m, viewport.SW / 1280, 1);
+  }
+
+  get ze(): number {
+    return this.eff(this.z);
+  }
+
+  /** half the visible width (design px) at framing zoom z */
+  halfW(z = this.z): number {
+    return viewport.SW / 2 / this.eff(z);
+  }
+
   private clampX(x: number): number {
-    const half = 640 / this.z;
+    const half = this.halfW();
     return Phaser.Math.Clamp(x, half, Math.max(half, this.worldW - half));
   }
 
@@ -67,36 +94,46 @@ export class CameraRig {
     const tx = this.clampX(px + this.lookAhead * (1 - this.focus));
     this.cx += (tx - this.cx) * (1 - Math.exp(-dt * (this.reducedMotion ? 1.4 : 2.2)));
     this.cx = this.clampX(this.cx);
-    const halfH = 360 / this.z;
-    const ty = Phaser.Math.Linear(360, py - 70, Math.max(this.focus, this.followY));
+    const ze = this.ze;
+    const halfH = 360 / ze;
+    // framed closer (phones), the frame sits lower so the ground and the traveller stay in view
+    const low = Math.min(1, Math.max(0, (ze - this.z) / (0.5 * this.z)));
+    const base = Phaser.Math.Linear(360, py - 0.22 * (720 / ze), low);
+    const ty = Phaser.Math.Linear(base, py - 70, Math.max(this.focus, this.followY));
     this.cy = Phaser.Math.Clamp(ty, halfH, 720 - halfH);
     this.apply();
   }
 
   private apply(): void {
-    this.cam.setZoom(this.Q * this.z);
+    this.cam.setZoom(this.Q * this.ze);
     this.cam.centerOn(this.cx, this.cy);
   }
 
-  /** world design px → CSS px on the page */
-  worldToScreen(wx: number, wy: number, canvas: HTMLCanvasElement): { x: number; y: number } {
-    const r = canvas.getBoundingClientRect();
-    const dx = 640 + (wx - this.cx) * this.z;
-    const dy = 360 + (wy - this.cy) * this.z;
-    return { x: r.left + (dx * r.width) / 1280, y: r.top + (dy * r.height) / 720 };
+  /** world design px → app-local CSS px (the canvas argument is kept for callers; the layout comes from viewport) */
+  worldToScreen(wx: number, wy: number, _canvas?: HTMLCanvasElement): { x: number; y: number } {
+    const c = viewport.canvas;
+    const SW = viewport.SW;
+    const ze = this.ze;
+    const dx = SW / 2 + (wx - this.cx) * ze;
+    const dy = 360 + (wy - this.cy) * ze;
+    return { x: c.x + (dx * c.w) / SW, y: c.y + (dy * c.h) / 720 };
   }
 
-  screenToWorld(sx: number, sy: number, canvas: HTMLCanvasElement): { x: number; y: number } {
-    const r = canvas.getBoundingClientRect();
-    const dx = ((sx - r.left) * 1280) / r.width;
-    const dy = ((sy - r.top) * 720) / r.height;
-    return { x: this.cx + (dx - 640) / this.z, y: this.cy + (dy - 360) / this.z };
+  /** app-local CSS px → world design px */
+  screenToWorld(sx: number, sy: number, _canvas?: HTMLCanvasElement): { x: number; y: number } {
+    const c = viewport.canvas;
+    const SW = viewport.SW;
+    const ze = this.ze;
+    const dx = ((sx - c.x) * SW) / c.w;
+    const dy = ((sy - c.y) * 720) / c.h;
+    return { x: this.cx + (dx - SW / 2) / ze, y: this.cy + (dy - 360) / ze };
   }
 
   /** Visible world rect in design px. */
   view(): { x: number; y: number; w: number; h: number } {
-    const w = 1280 / this.z;
-    const h = 720 / this.z;
+    const ze = this.ze;
+    const w = viewport.SW / ze;
+    const h = 720 / ze;
     return { x: this.cx - w / 2, y: this.cy - h / 2, w, h };
   }
 }

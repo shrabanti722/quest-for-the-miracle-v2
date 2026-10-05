@@ -69,8 +69,8 @@
  * words 13.4 (in by 15.9, held to ≥ 22.4, then until the traveller moves) · release (+2.2 s fade).
  *
  * The reveal is the Discovery 'valley-path' (save, restore, Show the way, Help). A reload (even
- * mid-revelation) restores the cleared valley with the copies faint on their loops, never replays,
- * and the older traveller then speaks only when asked.
+ * mid-revelation) restores the cleared valley with the copies faint on their loops and never replays
+ * (the older traveller always speaks only when asked).
  */
 import Phaser from 'phaser';
 import { audio, type Bed, type Material } from '../audio/AudioDirector';
@@ -1525,8 +1525,6 @@ export class ValleyScene extends WorldScene {
     this.resolvedOpen = false;
     this.padAt = 0;
     this.entryK = 0;
-    // the mist he warns of is gone: the older traveller speaks only when asked (Talk)
-    this.npc.told = true;
     this.net.setGate('open', true);
     this.fogState.lift = 1;
     this.fogState.wave = Infinity;
@@ -1602,9 +1600,6 @@ export class ValleyScene extends WorldScene {
         this.seenStone = true;
         this.flowerPulse();
         this.peel('returning');
-        // the older traveller has said his piece: from now on he speaks only when asked
-        this.npc.told = true;
-        this.npc.inSequence = false;
       }
       // the forks: copies split onto the different branches as the traveller reaches each one
       if (!this.looping && !this.merging) this.checkForks(rel);

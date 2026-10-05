@@ -13,9 +13,8 @@
  *              star line that follows the stones, stone reflections and the traveller's own
  *              reflection, all under the lake's ripple shader (lake/LakeWaterPipeline.ts).
  *   The older traveller (v2.2 §C) stands under the blossom tree a few seconds along the shore trail,
- *              before the shore (seen ahead from the spawn), and speaks his three lines as the
- *              traveller passes (the shore's stillness waits until he has finished a line, so
- *              stopping to listen never starts the reveal).
+ *              before the shore (seen ahead from the spawn); Talk shows his three lines in turn
+ *              (he never speaks unasked, so he never holds the shore's stillness back).
  *   The beat (owner, 3 October 2026: "the water is not quiet, it takes some time to become quiet,
  *              then the text appears, then the stones come"):
  *     Before   the lake is restless on its own: a breeze keeps small ripples running across it even
@@ -55,7 +54,7 @@
  *              words (no rise, no camera move).
  *
  * Walk (v2.2 polish, 2640 px at 150 px/s; tools/art/lake.py added 440 px of shore trail on the
- * left): spawn 140 → the older traveller 720 (~4 s; he speaks from ~570) → standing rock 920
+ * left): spawn 140 → the older traveller 720 (~4 s; Talk from ~610) → standing rock 920
  * (shore zone 800–1130) → stones 1240–1940 → landing 2130 → exit 2500.
  */
 import Phaser from 'phaser';
@@ -74,6 +73,7 @@ import { LINES } from '../data/lines';
 import { LAKE_TEXT } from '../data/text/lake';
 import { LakeWaterPipeline, MAX_RINGS } from './lake/LakeWaterPipeline';
 import { makeLakeTextures, STARS_SCROLL, STONE_H, STONE_TOP, STONE_W } from './lake/lakeTextures';
+import { viewport } from '../core/Viewport';
 
 interface Stone {
   img: Phaser.GameObjects.Image;
@@ -750,9 +750,10 @@ export class LakeScene extends WorldScene {
       // the chop slows as the breeze dies, and the still lake is a true mirror
       W.speed = 0.3 + 0.7 * Math.min(1, vis / BREEZE);
       W.rest = 0.05 * (1 - this.settled);
-      const z = this.rig.z;
+      const z = this.rig.ze;
+      const SW = viewport.SW;
       const sy = (wy: number) => (360 + (wy - this.rig.cy) * z) / 720;
-      const sx = (wx: number) => (640 + (wx - this.rig.cx) * z) / 1280;
+      const sx = (wx: number) => (SW / 2 + (wx - this.rig.cx) * z) / SW;
       const fy = (v: number) => (this.uvFlip ? 1 - v : v);
       W.top = fy(sy(WT));
       W.bottom = fy(sy(720));
