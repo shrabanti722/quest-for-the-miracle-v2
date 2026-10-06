@@ -63,7 +63,7 @@ import { droplet, settleSwell, starGlint } from '../audio/synths/lake';
 import { Discovery } from '../core/Discovery';
 import type { Zone } from '../core/Interactables';
 import type { RevelationRun } from '../core/Revelation';
-import { SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT } from '../core/Player';
+import { CHAR_SCALE, SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT } from '../core/Player';
 import { services } from '../core/services';
 import { settings } from '../core/Settings';
 import type { WarmLight } from '../core/WarmLight';
@@ -726,10 +726,11 @@ export class LakeScene extends WorldScene {
     }
     const pl = this.player;
     if (pl.x > this.P.shore.x1 - 80 && pl.x < this.landing.x + 60) {
-      const k = TRAVELLER_HEIGHT / (96 * SPRITE_OVERSAMPLE);
+      const h = TRAVELLER_HEIGHT * CHAR_SCALE;
+      const k = h / (96 * SPRITE_OVERSAMPLE);
       const w = 64 * SPRITE_OVERSAMPLE * k;
       st.setTexture(pl.textureKey).setFlipX(pl.facing < 0).setScale(k).setTint(0xc8c4ee).setAlpha(0.7);
-      rt.batchDraw(st, (pl.x - D - w / 2) * Q, (pl.y + 12 - WT - (4 / 96) * TRAVELLER_HEIGHT) * Q);
+      rt.batchDraw(st, (pl.x - D - w / 2) * Q, (pl.y + 12 - WT - (4 / 96) * h) * Q);
     }
     // 5. the reflected star line
     st.setFlipX(false).setFlipY(false).clearTint().setTexture('lake:pstar').setBlendMode(Phaser.BlendModes.ADD);

@@ -20,7 +20,7 @@
  * and turn toward the light, then `release()` and drift on, fainter (`speedK`, `alpha`).
  */
 import Phaser from 'phaser';
-import { SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT, travellerKey } from '../../core/Player';
+import { CHAR_SCALE, SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT, travellerKey } from '../../core/Player';
 import { depthScale, type NetPt } from './net';
 import { makeThoughtTextures, ThoughtBubble } from './thoughts';
 
@@ -616,7 +616,7 @@ export class Double {
       this.thought.sizeTo = 0.5;
     }
     this.thought.update(dt, { age: this.peelT, time: env.time, reduced: env.reduced, a, bodyY: this.body.y });
-    this.root.setPosition(this.x, this.y).setScale(k).setDepth(50 + (this.y - 540) / 1000 - 0.0003);
+    this.root.setPosition(this.x, this.y).setScale(k * CHAR_SCALE).setDepth(50 + (this.y - 540) / 1000 - 0.0003);
   }
 
   private updateSparks(dt: number, env: DoubleEnv): void {

@@ -78,6 +78,7 @@ import { beckonAir, echoStep, fogBreath, fogWhoosh, ghostStep, mergeAir, mergeSh
 import { BASE_ZOOM, VISTA_ZOOM } from '../core/CameraRig';
 import { tier } from '../core/GameState';
 import { Discovery } from '../core/Discovery';
+import { CHAR_SCALE } from '../core/Player';
 import type { Mote } from '../core/Particles';
 import type { RevelationRun } from '../core/Revelation';
 import { services } from '../core/services';
@@ -1168,7 +1169,7 @@ export class ValleyScene extends WorldScene {
     services.overlay.describe(this.loops === 1 ? VALLEY_TEXT.srLoopFirst : VALLEY_TEXT.srLoop);
     if (this.loops === 1) {
       // "This stone again." — a quiet observation above the traveller
-      this.say(VALLEY_TEXT.loop, () => ({ x: this.player.x, y: this.player.y - 96 * depthScale(this.player.y) }), 3400);
+      this.say(VALLEY_TEXT.loop, () => ({ x: this.player.x, y: this.player.y - 96 * CHAR_SCALE * depthScale(this.player.y) }), 3400);
       // ...and now that the loop is clear, the quiet one steps out and goes to sit by the stone
       this.time.delayedCall(reduced ? 900 : 500, () => this.quietAppears());
     }
@@ -1578,7 +1579,7 @@ export class ValleyScene extends WorldScene {
 
     // perspective: smaller and a little slower further up the valley
     const k = depthScale(pl.y);
-    pl.root.setScale(k);
+    pl.root.setScale(k * CHAR_SCALE);
     pl.maxSpeed = 150 * (0.4 + 0.6 * k);
 
     // sitting on the rock: lift the body onto it; standing up lowers it again

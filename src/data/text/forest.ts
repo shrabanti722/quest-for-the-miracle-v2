@@ -1,7 +1,7 @@
 /** Forest of Whispers copy. Owned by the forest world. GDD §3; v2.1: the journey begins here (v1's trailhead). */
 export const FOREST_TEXT = {
-  /** the older traveller at the trailhead (v2.2 §C: v1's two lines and a third that guides without solving) */
-  npc: ['They say the Miracle is beyond the mountain.', 'If you find it, you will know.', 'The forest speaks softly. You have to stop to hear it.'],
+  /** the older traveller at the trailhead: v1's two lines (owner, 6 Oct 2026: one or two lines, never what comes next) */
+  npc: ['They say the Miracle is beyond the mountain.', 'If you find it, you will know.'],
   /** the revelation's words (two beats) */
   words: ['Some things are heard only', 'when everything else becomes quiet.'],
   hint: 'Stand still a while. Listen.',

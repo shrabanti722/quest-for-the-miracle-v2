@@ -51,6 +51,7 @@ import type { Finale } from '../audio/AudioDirector';
 import { BASE_ZOOM, CameraRig } from '../core/CameraRig';
 import type { CosmicOpts } from '../core/CosmicSky';
 import { Discovery } from '../core/Discovery';
+import { CHAR_SCALE } from '../core/Player';
 import type { RevelationRun } from '../core/Revelation';
 import { gameState } from '../core/GameState';
 import type { Zone } from '../core/Interactables';
@@ -225,7 +226,7 @@ export class ClearingScene extends WorldScene {
     }
 
     // the warm point within the traveller
-    this.inner = this.warmLight(this.player.x, this.player.y - 15, { size: 34, depth: 50.4, intensity: 0, pulse: 0.2, period: 5.2 });
+    this.inner = this.warmLight(this.player.x, this.player.y - 15 * CHAR_SCALE, { size: 34, depth: 50.4, intensity: 0, pulse: 0.2, period: 5.2 });
     // the light of awakening around it (and in the tree, the pool, the sky)
     this.awake = new Awakening(this, {
       tree: P.tree,
@@ -630,7 +631,7 @@ export class ClearingScene extends WorldScene {
     const share = this.share.v;
 
     // the light within follows the traveller; the awakening's glow is centred on it
-    this.inner.setPosition(this.player.x + 3 * this.player.facing, this.player.y - (this.player.sitting ? 15 : 22));
+    this.inner.setPosition(this.player.x + 3 * CHAR_SCALE * this.player.facing, this.player.y - (this.player.sitting ? 15 : 22) * CHAR_SCALE);
     const A = this.awake.L;
     this.player.setGlow(Math.min(0.5, 0.22 * this.inner.intensity * (0.85 + 0.15 * breath) + 0.12 * A.halo));
     this.awake.update(dt, { x: this.inner.x, y: this.inner.y }, this.rig.view(), reduced, breath);

@@ -5,7 +5,7 @@
  */
 export const VALLEY_TEXT = {
   /** the older traveller at the entrance, before the fog (v2.2 §C; place him with addNpc, docs/CHANGES-v2.2.md §D) */
-  npc: ['Careful. The mist here has a way of bringing you back.', 'Every path looks like the way.', 'When you tire of walking, sit with the one who is still.'],
+  npc: ['Every path looks like the way.'],
   /** the revelation's words (one beat, after a 2–3 s pause following the light; v2.2 §A) */
   words: ['Not every thought is a path.'],
 

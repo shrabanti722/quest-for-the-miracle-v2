@@ -4,7 +4,9 @@
  * v2.1 cosmic-day palette (docs/CHANGES-v2.1.md §A): deep navy → indigo → violet with a
  * luminous peach horizon; the start screen is v1's, a translucent cosmic sky with a soft
  * Milky Way over the live trailhead. Text must read over bright land and deep sky alike:
- * every text element carries its own soft dark halo.
+ * every text element carries its own soft dark halo, and (owner, 6 Oct 2026: "the texts are not
+ * readable") every in-game line sits on a soft deep-blue plate (--plate, soft edges from
+ * --plate-edge) in a semibold serif.
  */
 :root {
   --ivory: #f8f0dd;
@@ -19,7 +21,9 @@
   --dusk: #4a3592;
   --panel: rgba(14, 20, 70, 0.86);
   --shade: rgba(10, 14, 50, 0.86);
-  --halo: 0 1px 2px rgba(10, 12, 44, 0.9), 0 0 10px rgba(10, 12, 44, 0.55), 0 0 26px rgba(10, 12, 44, 0.38);
+  --halo: 0 1px 2px rgba(6, 8, 32, 0.95), 0 0 6px rgba(6, 8, 32, 0.8), 0 0 16px rgba(6, 8, 32, 0.5);
+  --plate: rgba(10, 13, 46, 0.68);
+  --plate-edge: 0 0 22px 10px rgba(10, 13, 46, 0.42);
   --serif: 'Cormorant Garamond', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --sans: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --focus: 0 0 0 2px rgba(14, 20, 48, 0.9), 0 0 0 4px var(--warm), 0 0 22px rgba(255, 241, 207, 0.65);
@@ -88,7 +92,13 @@ body { height: 100vh; height: 100dvh; }
 #hud { position: absolute; inset: 0; }
 
 .hidden { opacity: 0 !important; visibility: hidden; }
-.ivory { color: var(--ivory); text-shadow: var(--halo); font-family: var(--serif); }
+.ivory { color: var(--ivory); text-shadow: var(--halo); font-family: var(--serif); font-weight: 600; }
+/* the soft deep-blue plate behind an in-game line */
+.plate, #line, #hint, #clue .text, #held .text, #captions .cap, #prompt, #final .final-line, #choice .prompt {
+  background: var(--plate);
+  box-shadow: var(--plate-edge);
+  border-radius: 18px;
+}
 
 /* ornament: thin rule with a small diamond */
 svg.orn {
@@ -115,7 +125,8 @@ button.pill {
   letter-spacing: 0.04em;
   color: var(--ivory);
   text-shadow: 0 1px 2px rgba(12, 10, 26, 0.8);
-  background: rgba(14, 14, 34, 0.32);
+  font-weight: 600;
+  background: rgba(10, 13, 46, 0.55);
   border: 1px solid var(--ivory-line);
   border-radius: 999px;
   padding: 0.42em 1.9em;
@@ -128,7 +139,7 @@ button.pill {
 button.pill svg { width: 1.35em; height: 1.35em; flex: none; }
 button.pill:hover { background: rgba(255, 241, 207, 0.14); border-color: var(--ivory); }
 button.pill:focus-visible { outline: none; box-shadow: var(--focus); background: rgba(255, 241, 207, 0.16); }
-button.pill.primary { border-color: var(--ivory); background: rgba(255, 241, 207, 0.1); }
+button.pill.primary { border-color: var(--ivory); background: rgba(10, 13, 46, 0.5); }
 button.pill:disabled { opacity: 0.45; cursor: default; }
 button.pill small { font-family: var(--sans); font-size: 0.7rem; letter-spacing: 0.06em; opacity: 0.75; }
 
@@ -137,7 +148,7 @@ button.round {
   height: 44px;
   border-radius: 50%;
   border: 1px solid var(--ivory-line);
-  background: rgba(14, 14, 34, 0.22);
+  background: rgba(10, 13, 46, 0.5);
   color: var(--ivory);
   padding: 9px;
   cursor: pointer;
@@ -206,7 +217,9 @@ button.round:focus-visible { outline: none; box-shadow: var(--focus); }
   font-style: italic;
   font-size: clamp(1.05rem, calc(2.2 * var(--vw)), 1.35rem);
   margin: 0 0 0.6rem;
-  color: var(--ivory-soft);
+  font-weight: 500;
+  color: var(--ivory);
+  text-shadow: var(--halo);
 }
 #start .start-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.9rem 1.1rem; }
 #start .start-buttons button { flex-direction: column; gap: 0; min-width: 12rem; }
@@ -279,8 +292,12 @@ html.short #start .start-card { margin-top: calc(-6 * var(--vh)); }
 /* ---------- chapter title card (top left) ---------- */
 #chapter {
   position: absolute;
-  left: max(30px, var(--sal));
-  top: max(20px, var(--sat));
+  left: max(22px, var(--sal));
+  top: max(16px, var(--sat));
+  padding: 0.35rem 1.1rem 0.45rem;
+  background: var(--plate);
+  box-shadow: var(--plate-edge);
+  border-radius: 18px;
   opacity: 0;
   transform: translateX(-10px);
   transition: opacity 2.2s ease, transform 2.6s ease;
@@ -290,10 +307,10 @@ html.short #start .start-card { margin-top: calc(-6 * var(--vh)); }
 #chapter .title {
   font-family: var(--serif);
   font-size: clamp(1.25rem, calc(2.3 * var(--vw)), 1.75rem);
+  font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--ivory);
   text-shadow: var(--halo);
-  padding-right: 1.4rem;
 }
 #chapter svg.orn { width: 140px; margin: 0.25rem 0 0 -4px; }
 
@@ -310,6 +327,8 @@ html.short #start .start-card { margin-top: calc(-6 * var(--vh)); }
   transition: opacity 2.2s ease, filter 2.4s ease;
 }
 #clue .text {
+  display: inline-block;
+  padding: 0.3em 0.9em;
   font-style: italic;
   font-size: clamp(1.35rem, calc(3 * var(--vw)), 2rem);
   line-height: 1.32;
@@ -334,9 +353,11 @@ html.short #start .start-card { margin-top: calc(-6 * var(--vh)); }
 #line {
   position: absolute;
   transform: translate(-50%, -100%);
-  max-width: min(440px, calc(72 * var(--vw)));
+  max-width: min(460px, calc(72 * var(--vw)));
+  padding: 0.3em 0.9em;
   font-style: italic;
-  font-size: clamp(1.05rem, calc(2 * var(--vw)), 1.35rem);
+  font-size: clamp(1.15rem, calc(2 * var(--vw)), 1.4rem);
+  line-height: 1.3;
   text-align: center;
   text-wrap: balance;
   opacity: 0;
@@ -366,15 +387,16 @@ html.short #start .start-card { margin-top: calc(-6 * var(--vh)); }
   isolation: isolate;
 }
 #hint {
+  padding: 0.25em 0.9em;
   font-style: italic;
-  font-size: clamp(1.1rem, calc(2.1 * var(--vw)), 1.4rem);
+  font-size: clamp(1.15rem, calc(2.1 * var(--vw)), 1.4rem);
   opacity: 0;
   filter: blur(2px);
   transition: opacity 2.2s ease, filter 2.4s ease;
   text-align: center;
   max-width: calc(80 * var(--vw));
 }
-#hint.show { opacity: 0.95; filter: blur(0); }
+#hint.show { opacity: 1; filter: blur(0); }
 #way {
   font-size: 1.02rem;
   min-height: 40px;
@@ -400,6 +422,8 @@ html.short #start .start-card { margin-top: calc(-6 * var(--vh)); }
   opacity: 0;
   transition: opacity 0.9s ease;
   white-space: nowrap;
+  padding: 0.2em 0.7em;
+  font-weight: 600;
 }
 #prompt.show { opacity: 1; }
 #prompt kbd {
@@ -432,10 +456,8 @@ html.short #start .start-card { margin-top: calc(-6 * var(--vh)); }
   font-style: italic;
   color: var(--ivory);
   text-shadow: var(--halo);
-  background: rgba(12, 10, 26, 0.26);
-  border-left: 1px solid var(--ivory-line);
-  padding: 0.12em 0.7em;
-  border-radius: 0 8px 8px 0;
+  font-weight: 600;
+  padding: 0.16em 0.8em;
   opacity: 0;
   transition: opacity 1.6s ease;
 }
@@ -520,7 +542,7 @@ html.short #pause .note { margin-top: 0.5rem; }
   isolation: isolate;
 }
 #choice.show { opacity: 1; visibility: visible; }
-#choice .prompt { font-size: clamp(1.35rem, calc(3 * var(--vw)), 2rem); text-align: center; text-wrap: balance; }
+#choice .prompt { font-size: clamp(1.35rem, calc(3 * var(--vw)), 2rem); text-align: center; text-wrap: balance; padding: 0.25em 1em; }
 #choice .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 1rem 1.4rem; margin-top: 1.1rem; }
 #choice .row button { min-width: min(17rem, calc(80 * var(--vw))); min-height: 52px; }
 
@@ -584,6 +606,8 @@ html.short #pause .note { margin-top: 0.5rem; }
   pointer-events: none;
 }
 #held .text {
+  display: inline-block;
+  padding: 0.3em 0.9em;
   font-style: italic;
   font-size: clamp(1.1rem, min(calc(3 * var(--vw)), calc(4.6 * var(--vh))), 2rem);
   letter-spacing: 0.05em;
@@ -631,6 +655,7 @@ html.short #pause .note { margin-top: 0.5rem; }
   padding: 1rem;
 }
 #final .final-line {
+  padding: 0.3em 1em;
   text-wrap: balance;
   text-align: center;
   font-size: clamp(1.7rem, calc(4 * var(--vw)), 2.9rem);
@@ -643,29 +668,35 @@ html.short #pause .note { margin-top: 0.5rem; }
 /* ---------- revelation words (v2.2, overlay.reveal) ---------- */
 #reveal {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
   top: max(14%, calc(var(--sat) + 50px));
-  transform: translateX(-50%);
-  width: min(860px, calc(92 * var(--vw)));
-  padding: 0.4rem 0;
+  /* as wide as the words, so the plate behind them hugs them */
+  width: fit-content;
+  max-width: min(860px, calc(92 * var(--vw)));
+  padding: 0.5rem 1.4rem 0.6rem;
   text-align: center;
   visibility: hidden;
   isolation: isolate;
 }
 #reveal.on { visibility: visible; }
-#reveal.centre { top: 50%; transform: translate(-50%, -50%); }
+#reveal.centre { top: 50%; transform: translateY(-50%); }
 #reveal .backdrop {
   position: absolute;
-  inset: -50% -10%;
+  inset: 0;
   z-index: -1;
   opacity: 0;
-  background: radial-gradient(closest-side, rgba(12, 10, 26, 0.36), rgba(12, 10, 26, 0.14) 58%, transparent);
+  background: var(--plate);
+  box-shadow: var(--plate-edge);
+  border-radius: 26px;
   pointer-events: none;
 }
 #reveal .beat {
   display: block;
   font-family: var(--serif);
   font-style: italic;
+  font-weight: 600;
   color: var(--ivory);
   text-shadow: var(--halo);
   font-size: clamp(1.45rem, min(calc(3.3 * var(--vw)), calc(6.4 * var(--vh))), 2.45rem);

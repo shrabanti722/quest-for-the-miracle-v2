@@ -1,7 +1,7 @@
 /** Lake of Reflections copy. Owned by the lake world. GDD §3. */
 export const LAKE_TEXT = {
   /** the older traveller, a few seconds along the shore trail, before the shore (v2.2 §C) */
-  npc: ['I searched for years. Perhaps I was looking in the wrong way.', 'Some hear it. Some see it. Some say it cannot be found.', 'Water shows the most when it is left alone.'],
+  npc: ['I searched for years.', 'Perhaps I was looking the wrong way.'],
   /** the revelation's words (two beats) */
   words: ['What you seek becomes visible', 'when you stop chasing it.'],
   hint: 'Let the water settle.',

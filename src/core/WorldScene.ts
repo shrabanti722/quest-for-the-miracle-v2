@@ -44,7 +44,7 @@ import { CosmicSky, type CosmicOpts } from './CosmicSky';
 import { Interactables, type Zone } from './Interactables';
 import { Parallax } from './Parallax';
 import { Particles } from './Particles';
-import { Player, SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT } from './Player';
+import { CHAR_SCALE, Player, SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT } from './Player';
 import { Revelation } from './Revelation';
 import { save } from './Save';
 import { services } from './services';
@@ -454,7 +454,9 @@ export abstract class WorldScene extends Phaser.Scene {
    */
   addNpc(x: number, y: number, lines: string[], opts: NpcOpts = {}): Npc {
     const pose = opts.pose ?? 'stand';
-    const base = ((TRAVELLER_HEIGHT * 1.02) / (96 * this.Q * SPRITE_OVERSAMPLE)) * (opts.scale ?? 1);
+    // drawn larger on phones, like the traveller (CHAR_SCALE); his line rises with him (base / npcBase)
+    const k = (opts.scale ?? 1) * CHAR_SCALE;
+    const base = ((TRAVELLER_HEIGHT * 1.02) / (96 * this.Q * SPRITE_OVERSAMPLE)) * k;
     const img = this.add
       .image(x, y, pose === 'sit' ? 'common:npc-sit' : 'common:npc')
       .setOrigin(0.5, 92 / 96)
@@ -463,7 +465,6 @@ export abstract class WorldScene extends Phaser.Scene {
     // the contract draws characters facing right
     const faceLeft = opts.faceLeft ?? true;
     img.setFlipX(faceLeft);
-    const k = opts.scale ?? 1;
     // a soft neutral pool of light on the ground around his feet (not the warm ivory light motif)
     const pool = this.add
       .image(x, y + 1, 'engine:softdisc')

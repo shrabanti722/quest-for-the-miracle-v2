@@ -1,7 +1,7 @@
 /** The Silent Sky copy. Owned by the sky world. GDD §6. v2.2: the cliff; captions only with gameplay meaning. */
 export const SKY_TEXT = {
   /** the older traveller, sitting a little way back from the cliff edge, gazing up (v2.2 §C) */
-  npc: ['I have walked every road there is.', 'This is where they all end.'],
+  npc: ['I have walked every road there is.'],
   /** the cliff revelation's words (two beats, v2.2 §A) */
   words: ['You have looked everywhere.', 'Now it’s time to look within.'],
   hint: 'Look up.',

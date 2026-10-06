@@ -56,7 +56,7 @@ import type { CosmicOpts } from '../core/CosmicSky';
 import { Discovery } from '../core/Discovery';
 import { SCENE_FOR_WORLD } from '../core/GameState';
 import type { Mote } from '../core/Particles';
-import { SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT } from '../core/Player';
+import { CHAR_SCALE, SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT } from '../core/Player';
 import type { RevelationRun } from '../core/Revelation';
 import { services } from '../core/services';
 import { settings } from '../core/Settings';
@@ -414,7 +414,7 @@ export class MountainScene extends WorldScene {
     this.tufts = new Tufts(this, P.tufts);
     this.threads = new Threads(this, P.threads);
     this.streaks = new Streaks(this, Q, 1);
-    this.shadow = new LongShadow(this, this.player, TRAVELLER_HEIGHT / (96 * Q * SPRITE_OVERSAMPLE));
+    this.shadow = new LongShadow(this, this.player, (TRAVELLER_HEIGHT * CHAR_SCALE) / (96 * Q * SPRITE_OVERSAMPLE));
     this.gusts = (P.gusts ?? []).slice(0, 2).map((at) => ({ at, phase: 'wait' as GustPhase, t: 0, pushed: 0, crouched: false }));
 
     // drifting motes; a few petals carried up from the forest

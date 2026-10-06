@@ -1,7 +1,7 @@
 /** Mountain of Echoes copy. Owned by the mountain world. GDD §4. v2.1: nature only. v2.2: captions only with gameplay meaning. */
 export const MOUNTAIN_TEXT = {
   /** the older traveller at the foot of the climb (v2.2 §C) */
-  npc: ['I reached the top once. I came down to look again.', 'Up there, they say, you can see everything.', 'The wind is strong today. Let it pass.'],
+  npc: ['I reached the top once.', 'I came down to look again.'],
   /** the summit revelation's words (two beats, v2.2 §A) */
   words: ['You came a long way.', 'Were you ever far from it?'],
   /** caption as each of the two gusts gathers (it changes what the player should do: stop and let it pass) */

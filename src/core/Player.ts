@@ -11,6 +11,25 @@ export const TRAVELLER_HEIGHT = 46;
 /** Textures are rasterized at this multiple of Q for crispness when the camera zooms in. */
 export const SPRITE_OVERSAMPLE = 1.5;
 
+/**
+ * Phones (owner, 6 Oct 2026: "the characters are too small"): the traveller, the older traveller and
+ * the valley's copies are drawn larger on a small touch screen, on top of the closer phone framing
+ * (viewport.m): ×1.5 up to a 430 px short side, easing to ×1 at 640 px (tablets, desktop: ×1).
+ * Applied as the scale of each character's container, so glows, shadows and bubbles grow with them.
+ * `?cs=<1..2>` overrides it (testing).
+ */
+export const CHAR_SCALE = charScale();
+
+function charScale(): number {
+  if (typeof window === 'undefined') return 1;
+  const q = Number(new URLSearchParams(window.location.search).get('cs'));
+  if (q >= 1 && q <= 2) return q;
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  if (!coarse) return 1;
+  const short = Math.min(window.screen?.width || 9999, window.screen?.height || 9999);
+  return 1 + 0.5 * Math.min(1, Math.max(0, (640 - short) / 210));
+}
+
 export interface Constraint {
   (x: number, y: number, prevX: number, prevY: number): { x: number; y: number };
 }
@@ -62,7 +81,7 @@ export class Player extends Phaser.Events.EventEmitter {
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0);
     this.root = scene.add.container(x, y, [this.shadow, this.halo, this.body, this.glow]);
-    this.root.setDepth(50);
+    this.root.setDepth(50).setScale(CHAR_SCALE);
   }
 
   get speed(): number {
