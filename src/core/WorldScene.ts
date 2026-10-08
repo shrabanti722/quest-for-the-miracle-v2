@@ -48,6 +48,7 @@ import { CHAR_SCALE, Player, SPRITE_OVERSAMPLE, TRAVELLER_HEIGHT } from './Playe
 import { Revelation } from './Revelation';
 import { save } from './Save';
 import { services } from './services';
+import { track } from '../services/analytics';
 import { settings } from './Settings';
 import { Stillness } from './Stillness';
 import { WarmLight, type WarmLightOpts } from './WarmLight';
@@ -301,6 +302,7 @@ export abstract class WorldScene extends Phaser.Scene {
     this.enteredAt = this.sceneTime;
     const ch = CHAPTERS[this.world];
     save.checkpoint(this.world);
+    track('chapter_start', { chapter: this.world });
     const ov = services.overlay;
     ov.setMenuNote(save.failed ? LINES.saveFailed : null);
     ov.chapter(ch.name);
@@ -533,6 +535,7 @@ export abstract class WorldScene extends Phaser.Scene {
       npc.queued--;
     } else {
       // a new conversation: from his first line
+      track('npc_talk', { chapter: this.world });
       this.npcNod(npc, 0.6);
       npc.next = 0;
       npc.queued = npc.lines.length - 1;

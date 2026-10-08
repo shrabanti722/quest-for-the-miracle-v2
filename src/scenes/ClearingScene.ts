@@ -63,6 +63,7 @@ import { WorldScene, type WorldSceneData } from '../core/WorldScene';
 import { LINES } from '../data/lines';
 import { CLEARING_TEXT } from '../data/text/clearing';
 import { assetBase, CLEARING_POINTS, type ClearingPoints } from '../data/worlds';
+import { track } from '../services/analytics';
 import { openMeditation } from '../services/meditation';
 import { AFTER, Awakening, SETTLED } from './clearing/Awakening';
 import { Constellation, ensureStarTextures, JOURNEY_STARS, transform, type Pt } from './sky/constellation';
@@ -407,6 +408,7 @@ export class ClearingScene extends WorldScene {
     this.lockInput(true);
     this.player.sitting = true;
     save.setFinaleSeen();
+    track('finale_seen');
     if (this.echo) this.echo.level = 0;
     // the invitation follows gently, ~3 s after the line is fully in (control returns 0.6 s after it is
     // in); the line stays above it until a choice is made
@@ -469,6 +471,7 @@ export class ClearingScene extends WorldScene {
       this.scene.start('Clearing', { warm: true });
       return;
     }
+    track('meditation_failed');
     audio.setSoundscape(this.soundscape);
     services.overlay.choice(LINES.meditationFailed, [
       { label: LINES.tryAgain, icon: 'retry', onClick: () => void this.beginMeditation() },

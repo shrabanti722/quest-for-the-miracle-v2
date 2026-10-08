@@ -23,6 +23,7 @@ import { audio } from '../audio/AudioDirector';
 import { save } from '../core/Save';
 import { services } from '../core/services';
 import { LINES } from '../data/lines';
+import { track } from './analytics';
 
 declare global {
   interface Window {
@@ -66,6 +67,7 @@ async function reachable(url: string, ms = 4000): Promise<boolean> {
 export async function openMeditation(): Promise<MeditationResult> {
   save.setAfter(true);
   audio.setSoundscape('silence');
+  track('meditation_begin');
   const ev = new CustomEvent('miracle:meditation', { cancelable: true, detail: { from: 'clearing' } });
   if (!window.dispatchEvent(ev)) return 'opened';
 

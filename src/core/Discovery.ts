@@ -45,6 +45,7 @@
 import { LINES } from '../data/lines';
 import { save } from './Save';
 import { services } from './services';
+import { track } from '../services/analytics';
 import type { WorldScene } from './WorldScene';
 import type { Zone } from './Interactables';
 
@@ -178,6 +179,7 @@ export class Discovery {
     if (this.verbZone) this.verbZone.enabled = false;
     this.clearHelp();
     save.discover(this.id);
+    track('discovery_found', { discovery: this.id, chapter: this.scene.world, assisted: this.assisted });
     let result: void | Promise<unknown> = undefined;
     try {
       result = this.opts.onStart(how);
