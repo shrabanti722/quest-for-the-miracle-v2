@@ -898,7 +898,7 @@ export class Overlay {
   // ------------------------------------------------------------ choice (ending pills)
   /**
    * A centred prompt (ivory serif + ornament) with outlined pill buttons, e.g.
-   *   overlay.choice(LINES.invitation, [{ label: LINES.beginMeditation, icon: 'lotus', onClick }, ...])
+   *   overlay.choice(null, [{ label: LINES.beginMeditation, icon: 'lotus', onClick }])
    * Buttons are keyboard focusable (the first gets focus). Clicking one closes the
    * choice, then calls its onClick. Returns a function that closes it.
    */

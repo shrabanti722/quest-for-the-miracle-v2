@@ -9,8 +9,8 @@
  *
  * v2.2 flow:
  *   - the older traveller beside the trail as the climb begins (WorldScene.addNpc), seen ahead
- *     from the spawn; he nods as the traveller comes near and speaks only when asked (Talk): "...The
- *     wind is strong today. Let it pass."
+ *     from the spawn; he nods as the traveller comes near and speaks only when asked (Talk): "Many
+ *     hurdles come on the way up. · Pause when you must, then keep going."
  *   - the climb is hard, like v1: EXACTLY TWO gusts (layout.points.gusts: at x 960 and 1240),
  *     each telegraphed 1.5 s ahead (grass and pines lean, petals and dust streak, the wind
  *     sound rises; caption "a gust of wind is coming"). Walking into a gust pushes the traveller
@@ -159,6 +159,8 @@ const PUSH_SPEED = 54;
 const EDGE_SIT_AFTER = 1.0;
 /** the light: warm ivory, its halo */
 const LIGHT_SIZE = 78;
+/** "Follow the light." goes once the traveller is this far along the ridge (lip 0 → exit 1) */
+const FOLLOW_HINT_GONE = 0.4;
 /** the soft, quicker fade into the cliff (ms) */
 const RIDGE_VEIL = 1500;
 
@@ -221,6 +223,9 @@ export class MountainScene extends WorldScene {
   private edgeTouched = false;
   private stepBack = 0;
   private edgeSaid = false;
+  // "Follow the light." after the summit: sceneTime it shows (-1: not waiting), and whether it is up
+  private followAt = -1;
+  private followUp = false;
   // places
   private overlook = -1;
   private shadowK = { v: 0 };
@@ -256,6 +261,8 @@ export class MountainScene extends WorldScene {
     this.edgeTouched = false;
     this.stepBack = 0;
     this.edgeSaid = false;
+    this.followAt = -1;
+    this.followUp = false;
     this.overlook = -1;
     this.shadowK = { v: 0 };
   }
@@ -553,6 +560,8 @@ export class MountainScene extends WorldScene {
     g.y = this.leadY(g.x);
     g.startLead(pl.x);
     this.setGlow('lead');
+    // after the chapter title and the restored description
+    this.followAt = this.sceneTime + 6;
   }
 
   // ------------------------------------------------------------ the summit
@@ -610,6 +619,8 @@ export class MountainScene extends WorldScene {
     if (this.guide) this.tweens.add({ targets: this.guide.k, v: 1, aura: 0.6, duration: 1800, ease: 'Sine.easeInOut' });
     // control is back while the last words hold; the light begins to move a moment later
     this.time.delayedCall(800, () => this.glow.mode === 'beside' && this.setGlow(r.reduced ? 'fadeTo' : 'lift'));
+    // once the light is on its way, say plainly that it is to be followed
+    this.followAt = this.sceneTime + 2.6;
     // the world breathes again, softly
     audio.duck('ambience', 0.7, 6);
     audio.duck('music', 1, 8);
@@ -681,6 +692,22 @@ export class MountainScene extends WorldScene {
     if (!this.edgeSaid) {
       this.edgeSaid = true;
       services.overlay.announce(MOUNTAIN_TEXT.srEdge);
+    }
+  }
+
+  /** "Follow the light." shows once the light leads, and goes once the traveller is well along the ridge after it. */
+  private updateFollowHint(): void {
+    const along = this.player.x >= this.P.edgeX + (this.layout.exit.x - this.P.edgeX) * FOLLOW_HINT_GONE;
+    if (this.followAt >= 0 && this.sceneTime >= this.followAt && !this.revelation.quiet && !this.transitioning) {
+      this.followAt = -1;
+      if (!along) {
+        this.followUp = true;
+        services.overlay.hint(MOUNTAIN_TEXT.hintFollow);
+      }
+    }
+    if (this.followUp && along) {
+      this.followUp = false;
+      if (services.overlay.hintText === MOUNTAIN_TEXT.hintFollow) services.overlay.hint(null);
     }
   }
 
@@ -1004,6 +1031,7 @@ export class MountainScene extends WorldScene {
     this.updateWind(dt);
     this.poseInWind();
     this.updateGlow(dt);
+    this.updateFollowHint();
     // the scene changing at the ridge's exit: the traveller walks on into the fade (input is off by then)
     if (this.transitioning && this.exitCarry > 0) pl.vx = this.exitCarry;
 

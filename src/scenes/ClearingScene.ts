@@ -12,7 +12,7 @@
  * stone 822): the stone glows softly and Sit is offered at once; 3 s of stillness (counted once
  * the veil has lifted) also works, as do Show the way and the accessible Continue.
  *
- * The Revelation 'clearing-light' (core/Revelation.ts; Skip reveal offered). v2.3 (owner, 4 October
+ * The Revelation 'clearing-light' (core/Revelation.ts; no Skip reveal). v2.3 (owner, 4 October
  * 2026: "the final revelation lacked sound … it needs to be more prominent"): the whole ending is one
  * piece of music (audio/synths/finale.ts), from the sit to the invitation, the fullest moment of the
  * journey; the tune returns here once, slowly, as the finale's own statement ('finale' variant):
@@ -30,9 +30,8 @@
  *                     quiet glowing tail
  *   Words            "The Miracle was never somewhere else." fades in slowly (3 s) with its own
  *                    soft cue (an open "ooh", four harp notes rising), and stays
- *   Release          ~3 s after the line is fully in, the invitation fades in below it: Begin
- *                    meditation / Stay in the clearing; the line holds until a choice is made
- * Skip reveal: the settled image at once, a short release, the invitation (no tune).
+ *   Release          ~3 s after the line is fully in, the invitation fades in below it: a single
+ *                    Begin meditation button; the line holds until it is chosen
  * Reduced motion: settled images through short fades (no zoom, no drifting leaves, no gathering
  * lights, rings or turning rays), same pacing. The traveller never disappears and the world stays
  * intact (every glow is behind the traveller except the small warm core).
@@ -347,13 +346,6 @@ export class ClearingScene extends WorldScene {
       onWords: () => this.fin?.line(),
       // the finale's glowing tail carries the line and the invitation (the clearing's music waits)
       musicAfter: 'rest',
-      skip: {
-        label: CLEARING_TEXT.skipReveal,
-        onSkip: () => {
-          this.settled(false);
-          this.fin?.skipToTail();
-        },
-      },
       release: (r) => this.releaseAwakening(r),
     });
   }
@@ -402,8 +394,6 @@ export class ClearingScene extends WorldScene {
     this.fin?.bloom();
     r.peak({ level: 'full', variant: 'finale' });
     if (!(await r.wait(reduced ? 1200 : 1400))) return;
-    // nothing left to skip: the words arrive alone
-    services.overlay.hideSkip();
     // the glow begins to settle (through Wonder) into a lasting gentle light
     this.awake.to(SETTLED, reduced ? 1200 : 3200);
     this.tw(this.share, { v: 0.55 }, 3200);
@@ -462,13 +452,10 @@ export class ClearingScene extends WorldScene {
     this.player.sitting = true;
   }
 
-  /** Invitation: Begin meditation / Stay in the clearing. */
+  /** Invitation: Begin meditation (a single button, no line above it). */
   private invite(): void {
     services.overlay.hint(null);
-    services.overlay.choice(LINES.invitation, [
-      { label: LINES.beginMeditation, icon: 'lotus', onClick: () => void this.beginMeditation() },
-      { label: LINES.stayInClearing, icon: 'leaf', onClick: () => this.stay() },
-    ]);
+    services.overlay.choice(null, [{ label: LINES.beginMeditation, icon: 'lotus', onClick: () => void this.beginMeditation() }]);
   }
 
   private async beginMeditation(): Promise<void> {

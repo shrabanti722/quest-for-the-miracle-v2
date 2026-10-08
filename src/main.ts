@@ -207,10 +207,7 @@ window.addEventListener('miracle:return', () => {
             ]);
         });
       };
-      overlay.choice(LINES.invitation, [
-        { label: LINES.beginMeditation, icon: 'lotus', onClick: begin },
-        { label: LINES.stayInClearing, icon: 'leaf', onClick: () => {} },
-      ]);
+      overlay.choice(null, [{ label: LINES.beginMeditation, icon: 'lotus', onClick: begin }]);
     },
   },
   scene: () => currentScene(),

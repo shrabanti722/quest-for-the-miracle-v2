@@ -4,7 +4,6 @@ export const CLEARING_TEXT = {
   words: ['The Miracle was never somewhere else.'],
   hint: 'Sit beneath the tree.',
   seatName: 'the stone beneath the tree',
-  skipReveal: 'Skip reveal',
   /** accessible route: starts the ending, like Sit */
   continue: 'Continue',
   // screen readers only (nothing visible during a revelation)

@@ -61,7 +61,6 @@ export const LINES = {
   continueTo: (where: string) => `Continue to ${where}`,
 
   // meditation handoff (GDD §6, §11)
-  invitation: 'You have travelled far. Rest here a while.',
   beginMeditation: 'Begin meditation',
   stayInClearing: 'Stay in the clearing',
   meditationFailed: 'The meditation couldn’t open.',

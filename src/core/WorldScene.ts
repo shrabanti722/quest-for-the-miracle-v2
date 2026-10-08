@@ -10,9 +10,9 @@
  *                                (r.peak() = the tune, the only place it plays) → Wonder → Words →
  *                                Release; `await this.revelation.run({...})` (docs/CHANGES-v2.2.md §D)
  *   addNpc(x, y, lines, opts?)   the older traveller (v2.2 §C): stands or sits, faces the traveller,
- *                                speaks his lines in order as they come near (each fades in above
- *                                him, ~4.5 s, a short pause between), stops if they walk away and
- *                                resumes later; Talk says them again
+ *                                speaks when asked (Talk): all his lines in order, each following on
+ *                                its own once read (~5.5–9 s each); Talk again skips to the next; he
+ *                                stops if they walk away
  *   warmLight(x, y, opts)        the recurring ivory light (core/WarmLight.ts)
  *   autoWalkTo(x, y?)            walk the traveller under control; resolves true on arrival
  *   registerA11y([{label, run, when?}])  the accessible action route (default: discoveries + Continue)
@@ -74,7 +74,7 @@ export interface NpcOpts {
   name?: string;
   /** a line he is saying fades out when the traveller goes this far away (design px, default 340) */
   far?: number;
-  /** seconds each line is on screen, its soft fade-in and fade-out included (default: by its length, ~3.4–4.6 s) */
+  /** seconds each line is on screen, its soft fade-in and fade-out included (default: by its length, ~5.5–9 s) */
   lineSeconds?: number;
   /** which way he faces, always (default true: left, toward where the traveller arrives from). He never
    *  turns: a flipped 2D sprite reads as a flip, not a turn (owner, 3 October 2026) */
@@ -95,8 +95,10 @@ export interface Npc {
   name: string;
   pose: 'stand' | 'sit';
   opts: { far: number; lineSeconds: number };
-  /** the next line Talk will show (wraps to the first after the last) */
+  /** the next line he will say (wraps to the first after the last) */
   next: number;
+  /** lines still to come in this conversation, after the one he is saying (they follow on their own) */
+  queued: number;
   /** seconds left on the line he is saying (0 = silent) */
   speaking: number;
   /** he has been talked to in this chapter (no more staff taps) */
@@ -492,6 +494,7 @@ export abstract class WorldScene extends Phaser.Scene {
         lineSeconds: opts.lineSeconds ?? 0,
       },
       next: 0,
+      queued: 0,
       speaking: 0,
       talked: false,
       greeted: false,
@@ -517,20 +520,30 @@ export abstract class WorldScene extends Phaser.Scene {
     return npc;
   }
 
-  /** Talk: his next line (after the last one, the first again). He never speaks unasked. */
+  /**
+   * Talk: he says all his lines, one after another, each following on its own once read. Talk again
+   * while he speaks: the next line at once (on the last line, he begins again). He never speaks unasked.
+   */
   talk(npc: Npc): void {
     if (this.revelation.quiet) return;
     npc.talked = true;
     npc.noticed = true;
     npc.greeted = true;
-    this.npcNod(npc, 0.6);
+    if (npc.speaking > 0 && npc.queued > 0) {
+      npc.queued--;
+    } else {
+      // a new conversation: from his first line
+      this.npcNod(npc, 0.6);
+      npc.next = 0;
+      npc.queued = npc.lines.length - 1;
+    }
     this.npcSay(npc);
   }
 
-  /** How long a line stays on screen (s): longer lines a little longer (fades included). */
+  /** How long a line stays on screen (s): long enough to read slowly, longer lines longer (fades included). */
   private npcLineSeconds(npc: Npc, line: string): number {
     if (npc.opts.lineSeconds > 0) return npc.opts.lineSeconds;
-    return Phaser.Math.Clamp(2.4 + line.length * 0.035, 3.4, 4.6);
+    return Phaser.Math.Clamp(4.5 + line.length * 0.07, 5.5, 9);
   }
 
   private npcSay(npc: Npc): void {
@@ -613,13 +626,21 @@ export abstract class WorldScene extends Phaser.Scene {
         if (this.transitioning || this.revelation.quiet || d > o.far) {
           // the traveller walked away (or the world hushed): the line fades
           n.speaking = 0;
+          n.queued = 0;
           services.overlay.hideLine();
           continue;
         }
         any = true;
         const p = this.rig.worldToScreen(n.x, n.y - NPC_LINE_DY[n.pose] * (n.base / this.npcBase()), canvas);
         services.overlay.placeLine(p.x, p.y);
-        if (n.speaking <= 0) n.speaking = 0;
+        if (n.speaking <= 0) {
+          n.speaking = 0;
+          // the next line follows on its own (the last one has faded by now)
+          if (n.queued > 0) {
+            n.queued--;
+            this.npcSay(n);
+          }
+        }
       }
     }
     this.npcQuietFor = any ? 0 : this.npcQuietFor + dt;
