@@ -1,7 +1,30 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-export default defineConfig({
+/**
+ * Google Analytics 4: Google's own gtag.js snippet, written into index.html's <head> in production
+ * builds only (VITE_GA_ID in .env.production), so Google's tag checker finds it in the page source.
+ * Game events go through src/services/analytics.ts.
+ */
+function googleTag(id: string | undefined): Plugin {
+  return {
+    name: 'google-tag',
+    apply: 'build',
+    transformIndexHtml() {
+      if (!id) return [];
+      return [
+        { tag: 'script', attrs: { async: true, src: `https://www.googletagmanager.com/gtag/js?id=${id}` }, injectTo: 'head-prepend' },
+        {
+          tag: 'script',
+          children: `window.dataLayer = window.dataLayer || [];\n  function gtag(){dataLayer.push(arguments);}\n  gtag('js', new Date());\n\n  gtag('config', '${id}');`,
+          injectTo: 'head-prepend',
+        },
+      ];
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
   base: './',
   server: { port: 5180, strictPort: true },
   build: {
@@ -10,6 +33,7 @@ export default defineConfig({
     assetsInlineLimit: 0,
   },
   plugins: [
+    googleTag(loadEnv(mode, '.', 'VITE_').VITE_GA_ID?.trim()),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: null, // registered manually in src/main.ts (production only)
@@ -52,4 +76,4 @@ export default defineConfig({
       devOptions: { enabled: false },
     }),
   ],
-});
+}));

@@ -19,7 +19,7 @@ import { LakeScene } from './scenes/LakeScene';
 import { MountainScene } from './scenes/MountainScene';
 import { SkyScene } from './scenes/SkyScene';
 import { ValleyScene } from './scenes/ValleyScene';
-import { initAnalytics, track } from './services/analytics';
+import { track } from './services/analytics';
 import { meditationUrl, openMeditation } from './services/meditation';
 import { Overlay } from './ui/Overlay';
 import { TouchControls } from './ui/TouchControls';
@@ -28,7 +28,6 @@ const params = gameState.params;
 gameState.debug = params.has('debug') && params.get('debug') !== '0';
 const tier = detectTier(params);
 gameState.tier = tier;
-initAnalytics();
 
 // the app frame fills the visible screen (turned 90° on a portrait phone) before anything is laid out
 viewport.init(document.getElementById('app')!, tier.isTouch, params);
