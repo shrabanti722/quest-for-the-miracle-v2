@@ -41,7 +41,7 @@ export default defineConfig(({ mode }) => ({
       manifest: {
         name: 'The Quest for the Miracle',
         short_name: 'The Quest',
-        description: 'A peaceful story walk: a traveller looking for a miracle.',
+        description: 'A traveller’s journey in search of the miracle.',
         theme_color: '#0d1748',
         background_color: '#0d1748',
         display: 'fullscreen',
