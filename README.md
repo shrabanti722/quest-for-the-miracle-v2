@@ -55,7 +55,7 @@ Dev URL params:
 | `?art=0` | built-in placeholder art and fallback layouts (`src/data/worlds.ts`) |
 | `?tier=low\|mid\|high`, `?q=1\|1.5\|2` | device tier, raster quality |
 
-**Begin meditation** opens https://miracleofmind.sadhguru.org/meditation/ in the same tab (`MEDITATION_URL` in `src/services/meditation.ts`; a host can override it with `window.MIRACLE_CONFIG.meditationUrl`). If it can't be reached: "The meditation couldn't open." with Try again / Stay in the clearing.
+**Begin meditation** opens https://uat-miracleofmind.sadhguru.org/meditation/?autoplay=1 in the same tab (`MEDITATION_URL` in `src/services/meditation.ts`; a host can override it with `window.MIRACLE_CONFIG.meditationUrl`). If it can't be reached: "The meditation couldn't open." with Try again / Stay in the clearing.
 
 `window.__quest` exposes the game, current scene (`scene()`), save, audio, overlay, the meditation service and `test.choice()` (an ending-style choice wired to the meditation service).
 

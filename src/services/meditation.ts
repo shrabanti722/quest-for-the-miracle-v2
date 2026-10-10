@@ -36,7 +36,7 @@ export type MeditationResult = 'opened' | 'placeholder' | 'failed';
 const PLACEHOLDER_VEIL = 'radial-gradient(90% 90% at 50% 50%, #2b2858 0%, #1a1b44 60%, #0e1430 100%)';
 
 /** Where "Begin meditation" goes (same tab). A host can override it via MIRACLE_CONFIG / ?meditation=. */
-export const MEDITATION_URL = 'https://miracleofmind.sadhguru.org/meditation/';
+export const MEDITATION_URL = 'https://uat-miracleofmind.sadhguru.org/meditation/?autoplay=1';
 
 /** The destination ('fail' is the test path for the failure state; `?meditation=none` shows the placeholder). */
 export function meditationUrl(): string | null {

@@ -8,6 +8,9 @@
  * settings keys stay music / ambience / sfx). Ambience also has a stillness gain,
  * so the ambience bed softens as the player becomes still.
  * Audio starts only after `unlock()` is called from a user gesture.
+ * Phones: the page asks for the 'playback' audio session (iOS 17+: navigator.audioSession; older iOS:
+ * a silent looping <audio>), so the iPhone ring/silent switch does not mute the game, and any later
+ * tap brings back a context the system interrupted or suspended (a call, Siri, a notification).
  *
  * Shared v2.2 API:
  *   audio.motif(level, pan?, info?, variant?)  the recurring tune G4 → D5 → B4 on a warm low bell
@@ -82,6 +85,27 @@ export interface MotifEvent {
   audible: boolean;
 }
 
+/** A short silent WAV (looped by older iOS so Web Audio plays in the 'playback' session). */
+function silentWav(): string {
+  const n = 2205; // 0.05 s at 44.1 kHz, 8-bit mono
+  const b = new DataView(new ArrayBuffer(44 + n));
+  const str = (o: number, t: string) => [...t].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF');
+  b.setUint32(4, 36 + n, true);
+  str(8, 'WAVEfmt ');
+  b.setUint32(16, 16, true);
+  b.setUint16(20, 1, true);
+  b.setUint16(22, 1, true);
+  b.setUint32(24, 44100, true);
+  b.setUint32(28, 44100, true);
+  b.setUint16(32, 1, true);
+  b.setUint16(34, 8, true);
+  str(36, 'data');
+  b.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
+  return URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }));
+}
+
 export type BedFactory = (ctx: AudioContext, dest: AudioNode, noise: NoiseBank) => Bed;
 export type OneShot = (ctx: AudioContext, dest: AudioNode, noise: NoiseBank) => void;
 
@@ -120,6 +144,8 @@ class AudioDirectorImpl {
   private birdDensity = 0;
   /** paused by the game (pause menu / background); only resume() restarts audio */
   paused = false;
+  /** older iOS (no navigator.audioSession): a silent loop that keeps the 'playback' session */
+  private keepAlive: HTMLAudioElement | null = null;
 
   get ready(): boolean {
     return !!this.ctx && this.ctx.state === 'running';
@@ -129,17 +155,49 @@ class AudioDirectorImpl {
   pause(): void {
     this.paused = true;
     void this.ctx?.suspend();
+    this.keepAlive?.pause();
   }
 
   /** Resume after pause (never automatic on tab return: the game shows Resume first). */
   resume(): void {
     this.paused = false;
-    if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume();
+    this.wake();
+  }
+
+  /** Restart a context that is not running (call inside a user gesture on phones). */
+  private wake(): void {
+    if (!this.ctx || this.paused || document.hidden) return;
+    if (this.ctx.state !== 'running') void this.ctx.resume();
+    if (this.keepAlive?.paused) void this.keepAlive.play().catch(() => {});
+  }
+
+  /** iPhone: play through the ring/silent switch (Web Audio is muted by it in the default session). */
+  private playbackSession(): void {
+    const nav = navigator as Navigator & { audioSession?: { type: string } };
+    if (nav.audioSession) {
+      try {
+        nav.audioSession.type = 'playback';
+      } catch {
+        /* not allowed here */
+      }
+      return;
+    }
+    const ua = navigator.userAgent;
+    const iOS = /iPhone|iPod|iPad/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (!iOS) return;
+    const el = document.createElement('audio');
+    el.src = silentWav();
+    el.loop = true;
+    el.setAttribute('playsinline', '');
+    el.setAttribute('x-webkit-airplay', 'deny');
+    this.keepAlive = el;
+    void el.play().catch(() => {});
   }
 
   /** Must be called from a user gesture (the Begin button). */
   async unlock(): Promise<void> {
     if (!this.ctx) {
+      this.playbackSession();
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
       const ctx = new AC({ latencyHint: 'playback' });
@@ -182,11 +240,19 @@ class AudioDirectorImpl {
       settings.onChange(() => this.applyVolumes());
       // hidden tab: always suspend; coming back is the game's decision (Resume screen)
       document.addEventListener('visibilitychange', () => {
-        if (this.ctx && document.hidden) void this.ctx.suspend();
+        if (this.ctx && document.hidden) {
+          void this.ctx.suspend();
+          this.keepAlive?.pause();
+        }
       });
+      // phones: the system can interrupt or suspend the context (a call, Siri, a notification);
+      // any later tap brings it back (only taps count as the gesture the browser needs)
+      for (const type of ['touchend', 'pointerup', 'click', 'keydown'])
+        document.addEventListener(type, () => this.wake(), { capture: true, passive: true });
       this.timer = window.setInterval(() => this.tick(), 120);
     }
     if (this.ctx.state !== 'running' && !this.paused) await this.ctx.resume();
+    if (this.keepAlive?.paused && !this.paused) void this.keepAlive.play().catch(() => {});
     this.buildScape();
   }
 
