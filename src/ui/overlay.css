@@ -751,9 +751,20 @@ html.short #pause .note { margin-top: 0.5rem; }
   min-height: 60px;
   font-size: 1.3rem;
   opacity: 0;
-  transition: opacity 0.5s ease;
+  visibility: hidden;
+  transition: opacity 0.5s ease, visibility 0s linear 0.5s;
 }
-#touch-act.show { opacity: 1; }
+#touch-act.show { opacity: 1; visibility: visible; transition: opacity 0.5s ease, visibility 0s; }
+
+/* the buttons shown over live play: no backdrop blur (it re-blurs the moving game under them every
+   frame, costly on phones); a little more opaque instead */
+#touch-act, #way, #skip {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(10, 13, 46, 0.64);
+}
+#touch-act:hover, #way:hover, #skip:hover { background: rgba(255, 241, 207, 0.14); }
+#touch-act:focus-visible, #way:focus-visible, #skip:focus-visible { background: rgba(255, 241, 207, 0.16); }
 
 /* ---------- debug ---------- */
 #debug {

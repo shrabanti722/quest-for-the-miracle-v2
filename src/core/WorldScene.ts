@@ -261,6 +261,9 @@ export abstract class WorldScene extends Phaser.Scene {
     });
 
     this.setup();
+    // the sky's skyline (where shooting stars may cross) is read back from the layer textures:
+    // do it now, behind the veil, not mid-play at the first shooting star
+    this.cosmicSky?.prime();
     for (const d of this.discoveries) d.restoreIfDone();
     this.rig.snapTo(this.player.x);
     this.parallax.update(this.rig.D);
@@ -413,10 +416,10 @@ export abstract class WorldScene extends Phaser.Scene {
 
     this.sceneUpdate(dt);
 
-    // preload the next world at 75 % of the width
+    // preload the next world at 75 % of the width (in the background: a little each frame)
     if (this.next && !this.preloaded && this.player.x > this.layout.width * 0.75) {
       this.preloaded = true;
-      void loadWorld(this.textures, this.next, this.Q, tier().maxTextureSize);
+      void loadWorld(this.textures, this.next, this.Q, tier().maxTextureSize, { background: true });
     }
     if (this.next && this.exitOpen && !this.transitioning && this.player.x >= this.layout.exit.x) this.goTo(this.next);
 

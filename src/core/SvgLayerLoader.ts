@@ -25,6 +25,13 @@ export interface TiledTexture {
 
 export type Painter = (ctx: CanvasRenderingContext2D, x0: number, x1: number) => void;
 
+/**
+ * Called between the heavy synchronous steps of a rasterization (draw into a canvas, upload to the
+ * GPU): a background load waits for the next frame here, so a world loading during play never
+ * stalls a frame for long (see Assets.loadWorld).
+ */
+export type Pace = () => Promise<void>;
+
 const cache = new Map<string, TiledTexture>();
 
 /** `?art=0` forces the procedural placeholders (to test the no-art path). */
@@ -84,12 +91,21 @@ function withRoot(svg: string, tag: string, attrs: Record<string, string>): stri
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error(`image decode failed: ${url.slice(0, 64)}`));
     img.src = url;
+  }).then(async (img) => {
+    // decode ahead of drawImage where the browser can (off the main thread), so the draw is cheaper
+    // (never waits long: a decode that stalls must not hold up the world)
+    try {
+      await Promise.race([img.decode(), new Promise((r) => window.setTimeout(r, 1500))]);
+    } catch {
+      /* not supported for this image: drawImage decodes it */
+    }
+    return img;
   });
 }
 
@@ -114,6 +130,7 @@ export async function rasterizeSvg(
   designH: number,
   Q: number,
   maxTextureSize: number,
+  pace?: Pace,
 ): Promise<TiledTexture | null> {
   const cached = cache.get(keyPrefix);
   if (cached && cached.tiles.every((t) => textures.exists(t.key))) return cached;
@@ -137,7 +154,9 @@ export async function rasterizeSvg(
       canvas.height = pxH;
       const ctx = canvas.getContext('2d');
       if (!ctx) return null;
+      if (pace) await pace();
       ctx.drawImage(img, 0, 0, pxW, pxH);
+      if (pace) await pace();
       const key = `${keyPrefix}#${i}`;
       addCanvas(textures, key, canvas);
       tiles.push({ key, x, w });
@@ -195,12 +214,13 @@ export async function loadLayerTexture(
   Q: number,
   maxTextureSize: number,
   painter: Painter | null,
+  pace?: Pace,
 ): Promise<TiledTexture | null> {
   const cached = cache.get(keyPrefix);
   if (cached && cached.tiles.every((t) => textures.exists(t.key))) return cached;
   const svg = await fetchSvg(url);
   if (svg) {
-    const t = await rasterizeSvg(textures, keyPrefix, svg, designW, designH, Q, maxTextureSize);
+    const t = await rasterizeSvg(textures, keyPrefix, svg, designW, designH, Q, maxTextureSize, pace);
     if (t) return t;
   }
   return painter ? paintTiles(textures, keyPrefix, designW, designH, Q, maxTextureSize, painter) : null;
@@ -259,7 +279,17 @@ export async function loadSprite(
 export function releasePrefix(textures: Phaser.Textures.TextureManager, prefix: string): void {
   for (const [k, v] of cache) {
     if (k.startsWith(prefix)) {
-      v.tiles.forEach((t) => textures.exists(t.key) && textures.remove(t.key));
+      for (const t of v.tiles) {
+        if (!textures.exists(t.key)) continue;
+        const src = textures.get(t.key).getSourceImage();
+        textures.remove(t.key);
+        // free the canvas's pixels now: Safari keeps a dropped canvas's memory until a later GC,
+        // and it counts against the page's canvas memory limit on iPhone
+        if (src instanceof HTMLCanvasElement) {
+          src.width = 0;
+          src.height = 0;
+        }
+      }
       cache.delete(k);
     }
   }

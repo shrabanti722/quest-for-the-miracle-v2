@@ -150,6 +150,9 @@ export class Overlay {
   private wayCb: (() => void) | null = null;
   private promptEl: HTMLElement;
   private promptLabel: HTMLElement;
+  /** what the prompt and the NPC line show now (they are set every frame; the DOM only on a change) */
+  private promptState = '';
+  private linePos = '';
   private captions: HTMLElement;
   private pauseBtn: HTMLButtonElement;
   private menu: HTMLElement;
@@ -638,8 +641,13 @@ export class Overlay {
   }
 
   placeLine(x: number, y: number): void {
-    this.lineEl.style.left = `${x}px`;
-    this.lineEl.style.top = `${y}px`;
+    const lx = Math.round(x);
+    const ly = Math.round(y);
+    const pos = `${lx}|${ly}`;
+    if (pos === this.linePos) return;
+    this.linePos = pos;
+    this.lineEl.style.left = `${lx}px`;
+    this.lineEl.style.top = `${ly}px`;
   }
 
   hideLine(): void {
@@ -695,13 +703,19 @@ export class Overlay {
   /** Verb prompt near an object: desktop shows key + verb; touch uses the action button instead. */
   prompt(label: string | null, x = 0, y = 0): void {
     if (!label || !this.hudVisible || this.hushed || this.isTouch) {
-      this.promptEl.classList.remove('show');
+      if (this.promptState) this.promptEl.classList.remove('show');
+      this.promptState = '';
       return;
     }
-    this.promptLabel.textContent = label;
-    this.promptEl.style.left = `${x}px`;
-    this.promptEl.style.top = `${y}px`;
-    this.promptEl.classList.add('show');
+    const lx = Math.round(x);
+    const ly = Math.round(y);
+    const state = `${label}|${lx}|${ly}`;
+    if (state === this.promptState) return;
+    if (!this.promptState.startsWith(`${label}|`)) this.promptLabel.textContent = label;
+    this.promptEl.style.left = `${lx}px`;
+    this.promptEl.style.top = `${ly}px`;
+    if (!this.promptState) this.promptEl.classList.add('show');
+    this.promptState = state;
   }
 
   /**

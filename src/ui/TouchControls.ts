@@ -17,6 +17,8 @@ export class TouchControls {
   private stick: HTMLElement;
   private knob: HTMLElement;
   private act: HTMLButtonElement;
+  private actOn = false;
+  private actLabel = '';
   private pid: number | null = null;
   private sx = 0;
   private sy = 0;
@@ -51,11 +53,18 @@ export class TouchControls {
     target.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  /** Called every frame: touches the DOM only when the button's state or label changes. */
   showAction(label: string | null): void {
     const on = !!label && this.enabled;
-    this.act.classList.toggle('show', on);
-    this.act.style.pointerEvents = on ? 'auto' : 'none';
-    if (label) this.act.textContent = label;
+    if (on !== this.actOn) {
+      this.actOn = on;
+      this.act.classList.toggle('show', on);
+      this.act.style.pointerEvents = on ? 'auto' : 'none';
+    }
+    if (label && label !== this.actLabel) {
+      this.actLabel = label;
+      this.act.textContent = label;
+    }
   }
 
   private down(e: PointerEvent): void {

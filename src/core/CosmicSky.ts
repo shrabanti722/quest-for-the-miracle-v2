@@ -235,6 +235,11 @@ export class CosmicSky {
     }
   }
 
+  /** Build the skylines now (they are read back from the layer textures: a one-off cost). */
+  prime(): void {
+    this.lines();
+  }
+
   private lines(): { sf: number; line: Float32Array }[] {
     if (!this.skylines) this.skylines = this.land.map((l) => ({ sf: l.def.scrollFactor, line: buildSkyline(this.scene.textures, l) }));
     return this.skylines;
